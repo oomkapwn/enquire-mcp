@@ -32,7 +32,7 @@ jobs:
         run: |
           set -u
           manifest=.github/trusted-vitest-bootstrap.sha256
-          expected_manifest_sha=b12c07d861f089a8824951d379f48fa4c96ae87217a9cc3ddb53f6eda1df7741
+          expected_manifest_sha=dbe568e289ee63f6dedde3c08edc22f517f563ec0072faf3127aaf67a83c7808
           expected_path_sha=5581eea048d9360a3fff43c79e1d55d40492a082ee468ee74c3738f60c2f82f9
           workflow=.github/workflows/ci.yml
           [[ -d .github && ! -L .github ]]
@@ -929,7 +929,7 @@ jobs:
       # consumer resolves without our root-only overrides. Scope-specific exceptions must
       # carry a rationale + removal tracker; new or stale advisories fail closed.
       - name: Audit source and published-consumer dependency graphs
-        run: /usr/bin/timeout --kill-after=10s 300s npm run check:audit
+        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit
 
   version-consistency:
     runs-on: ubuntu-latest

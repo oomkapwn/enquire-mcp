@@ -4107,7 +4107,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         replaceExactly(
           replaceExactly(
             ciWithLegacyInstall,
-            "        run: /usr/bin/timeout --kill-after=10s 300s npm run check:audit",
+            "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit",
             "        run: npm run check:audit"
           ),
           "    runs-on: ubuntu-latest\n    timeout-minutes: 12\n    steps:",
@@ -4283,7 +4283,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         replaceExactly(
           releaseWithoutTrustedPublishingOidc,
           "      - name: Audit source and published-consumer dependency graphs\n" +
-            "        run: /usr/bin/timeout --kill-after=10s 300s npm run check:audit",
+            "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit",
           "      - name: Poison audit shell\n" +
             "        run: |\n" +
             "          # npm publish --provenance (inert comment decoy)\n" +
@@ -4291,7 +4291,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
             "          printf '%s\\n' 'exit 0' > \"$RUNNER_TEMP/audit-bypass.sh\"\n" +
             '          printf \'%s\\n\' "BASH_ENV=$RUNNER_TEMP/audit-bypass.sh" >> "$GITHUB_ENV"\n' +
             "      - name: Audit source and published-consumer dependency graphs\n" +
-            "        run: /usr/bin/timeout --kill-after=10s 300s npm run check:audit"
+            "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit"
         )
       );
       const npmCiHelperFixture = path.join(fixtureRoot, "scripts", "npm-ci-with-retry.mjs");

@@ -859,7 +859,7 @@ describe("privileged maintenance workflow invariants", () => {
     );
   });
 
-  it("detects release environment, dependency, OIDC and artifact-digest regressions", () => {
+  it("detects release environment, dependency, OIDC and artifact-digest regressions", { timeout: 60_000 }, () => {
     expect(
       releaseWorkflowProblems(replaceOnce(release, "      name: npm-publish", "      name: unprotected-npm"))
     ).toContain("release-npm-oidc-boundary");

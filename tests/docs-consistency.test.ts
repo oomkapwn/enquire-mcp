@@ -4110,8 +4110,8 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
             "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit",
             "        run: npm run check:audit"
           ),
-          "    runs-on: ubuntu-latest\n    timeout-minutes: 12\n    steps:",
-          "    runs-on: ubuntu-latest\n    timeout-minutes: 12\n    continue-on-error: true\n    steps:"
+          "    runs-on: ubuntu-latest\n    timeout-minutes: 16\n    steps:",
+          "    runs-on: ubuntu-latest\n    timeout-minutes: 16\n    continue-on-error: true\n    steps:"
         )
       );
       const yamlBypassFixture = path.join(fixtureRoot, ".github", "workflows", "npm-ci-bypass.yaml");

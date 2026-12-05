@@ -1,6 +1,7 @@
 name: Regenerate the dependency lockfile
 
-# One-shot maintenance workflow, added 2026-10-11.
+# Permanent regeneration tool, added 2026-10-11 as a one-shot and kept since SEAL-01
+# (2026-12-05): every dependency regeneration goes through it.
 #
 # Why it exists: D-45 forbids package-manager commands on the maintainer MacBook, so
 # package-lock.json cannot be regenerated there. package-lock.json still carried 106
@@ -17,9 +18,11 @@ name: Regenerate the dependency lockfile
 # SEAL-01 (2026-12-05) — the artifact is a CONSISTENT TREE, not three loose files. The
 # receipt rewrite moves the ci.yml carrier, so package.json, the lockfile and ci.yml
 # all move their release-mutation transition witnesses; this workflow now emits that
-# authority and applies it, so the reviewed pull request carries one coherent diff and
-# nobody re-derives a pin by hand. The bytes still land through a reviewed pull
-# request: this workflow only uploads an artifact and never pushes.
+# authority and applies it, repins the three owner digests the applied authority
+# invalidates, stages every listed file at its repository-relative path and uploads
+# that one directory with hidden files included. A failed file listing aborts the job,
+# and a run that changes nothing uploads nothing. The bytes still land through a
+# reviewed pull request: this workflow only uploads an artifact and never pushes.
 
 on:
   workflow_dispatch:
@@ -63,6 +66,7 @@ jobs:
       - name: Apply the emitted transition authority
         run: |
           set -euo pipefail
+          cp -- tests/release-mutation-identity-audit.ts "$RUNNER_TEMP/audit-before.ts"
           moved="$(node --input-type=module -e '
           import { readFileSync } from "node:fs";
           const [artifactPath, committedPath] = process.argv.slice(1);
@@ -76,13 +80,15 @@ jobs:
           ' "$RUNNER_TEMP/transition/release-mutation-transition.v3.json" tests/fixtures/release-mutation-transition.v3.json)"
           node scripts/apply-transition-artifact.mjs "$RUNNER_TEMP/transition" --allow="$moved"
       - name: Repin the owner digests the applied authority moved
-        run: node scripts/repin-release-mutation-owner-digests.mjs
+        run: node scripts/repin-release-mutation-owner-digests.mjs --before "$RUNNER_TEMP/audit-before.ts"
       - name: Check the regenerated tree's version surfaces
         run: node scripts/check-version-consistency.mjs
       - name: Stage the regenerated files at their repository paths
         id: regenerated
         run: |
           set -euo pipefail
+          listing="$RUNNER_TEMP/regenerated-files.txt"
+          git diff --name-only > "$listing"
           staging="$RUNNER_TEMP/regenerated-tree"
           rm -rf "$staging"
           mkdir -p "$staging"
@@ -92,7 +98,7 @@ jobs:
             mkdir -p "$staging/$(dirname "$path")"
             cp -- "$path" "$staging/$path"
             count=$((count + 1))
-          done < <(git diff --name-only)
+          done < "$listing"
           {
             echo "staging=$staging"
             echo "count=$count"

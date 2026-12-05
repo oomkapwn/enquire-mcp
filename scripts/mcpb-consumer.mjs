@@ -344,13 +344,13 @@ export async function verifyBasicMcpb(artifact) {
   assert.deepEqual([...componentRefs].sort(), [...archivedPackageRefs].sort(), "SBOM misses installed packages");
   assert.deepEqual(
     [...(archivedPackageVersions.get("@hono/node-server") ?? [])],
-    ["2.1.3"],
-    "MCPB must bundle only patched @hono/node-server 2.1.3"
+    ["2.1.11"],
+    "MCPB must bundle only patched @hono/node-server 2.1.11"
   );
   assert.deepEqual(
     [...(archivedPackageVersions.get("hono") ?? [])],
-    ["4.13.11"],
-    "MCPB must bundle only patched hono 4.13.11"
+    ["4.13.23"],
+    "MCPB must bundle only patched hono 4.13.23"
   );
   for (const entry of licenses.packages) {
     assert.equal(typeof entry.declared_license, "string");
@@ -428,8 +428,8 @@ export async function verifyBasicMcpb(artifact) {
     "version"
   ]);
   assert.deepEqual(runtimePackage.overrides, {
-    "@hono/node-server": "^2.1.3",
-    hono: "^4.13.11"
+    "@hono/node-server": "^2.1.8",
+    hono: "^4.13.18"
   });
 
   const scratch = createOwnedScratch();

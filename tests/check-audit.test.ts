@@ -94,12 +94,16 @@ describe("check-audit scoped gate (rc.50)", () => {
     // package's root overrides, so their exact temporary exceptions are tracked
     // separately and may neither grow nor silently outlive the current audit evidence.
     //
-    // 2026-10-03 — ONE source exception is carried, not an open-ended set: GHSA-86w9-cpqp-85rv
-    // (CVE-2026-85393) has no patched node-forge at all, and its only dependent is the dev-only
-    // @anthropic-ai/mcpb build gate. Pinning the EXACT key list is what keeps this a drift guard:
-    // a second, unplanned waiver still fails here, so widening the allowlist can never be an
-    // unreviewed side effect of fixing something else.
-    expect(Object.keys(ALLOWLIST)).toEqual(["GHSA-86w9-cpqp-85rv"]);
+    // 2026-12-04 — the node-forge exception (GHSA-86w9-cpqp-85rv) is retired: the advisory was
+    // updated on 2026-12-01 with a first patched version (1.4.1, vulnerable range `<= 1.4.0`), so
+    // the waiver's premise was false and the tree carries a root override instead.
+    //
+    // 2026-12-05 — ONE source exception is carried again, and it is a different one:
+    // GHSA-mrhx-c7xc-m3w5 is reported for the zod 3.25.76 copy the dev-only @anthropic-ai/mcpb
+    // packaging gate requires, and npm reports `fixAvailable: false`. Pinning the EXACT key list
+    // is what keeps this a drift guard in both directions: a second, unplanned waiver fails here,
+    // and so does a waiver that outlives its advisory.
+    expect(Object.keys(ALLOWLIST)).toEqual(["GHSA-mrhx-c7xc-m3w5"]);
     expect(Object.keys(CONSUMER_ALLOWLIST)).toEqual([]);
     // The source allowlist was empty until now, so the "rationale + upstream tracker" rule was
     // vacuously satisfied for it and never asserted. With a live entry it must be checked, or the

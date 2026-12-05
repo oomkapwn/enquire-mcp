@@ -92,7 +92,8 @@ export const ALLOWLIST = {
 /**
  * Temporary exceptions that apply only to the dependency graph a registry
  * consumer resolves. npm ignores an installed package's `overrides`, so this
- * list is intentionally separate from the empty source-tree allowlist above.
+ * list is intentionally separate from the source-tree allowlist above: that one
+ * covers the source checkout's own graph, this one the graph a consumer resolves.
  * Every entry must name the unreachable surface and an upstream removal trigger.
  */
 // 2026-10-01: registry consumers can resolve Transformers 4.3.0, whose

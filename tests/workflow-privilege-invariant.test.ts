@@ -1031,8 +1031,11 @@ describe("privileged maintenance workflow invariants", () => {
         rmSync(root, { recursive: true, force: true });
       }
     };
-    const movedAudit = auditSource.replace(
-      /^const CURRENT_HYBRID_SOURCE_SHA256 = "[0-9a-f]{64}";$/mu,
+    const matrixPinLine = /^const CURRENT_HYBRID_SOURCE_SHA256 = "[0-9a-f]{64}";$/mu.exec(auditSource)?.[0];
+    expect(matrixPinLine, "the audit file must declare the matrix pin exactly once").toBeDefined();
+    const movedAudit = replaceOnce(
+      auditSource,
+      matrixPinLine ?? "",
       `const CURRENT_HYBRID_SOURCE_SHA256 = "${"0".repeat(64)}";`
     );
     expect(movedAudit, "the control must actually move the matrix pin").not.toBe(auditSource);
@@ -1049,7 +1052,8 @@ describe("privileged maintenance workflow invariants", () => {
     expect(authorized.meta).not.toContain(ownerDigest(ownerIds[0], auditSource));
 
     // A comment holding the old tuple plus a reformatted live tuple must not capture the repin.
-    const decoyMeta = metaSource.replace(
+    const decoyMeta = replaceOnce(
+      metaSource,
       liveCaseTuple,
       `// ${liveCaseTuple}\n  ["release case-id normalization",  "${ownerDigest(ownerIds[0], auditSource)}"]`
     );
@@ -1063,12 +1067,12 @@ describe("privileged maintenance workflow invariants", () => {
     expect(stray.status).toBe(1);
     expect(stray.meta).toBe(metaSource);
 
-    const staleMeta = metaSource.replace(liveCaseTuple, `["release case-id normalization", "${"0".repeat(64)}"]`);
+    const staleMeta = replaceOnce(metaSource, liveCaseTuple, `["release case-id normalization", "${"0".repeat(64)}"]`);
     const stale = runRepin(movedAudit, staleMeta, auditSource);
     expect(stale.status).toBe(1);
     expect(stale.meta).toBe(staleMeta);
 
-    const missingMeta = metaSource.replace(liveCaseTuple, "");
+    const missingMeta = replaceOnce(metaSource, liveCaseTuple, "");
     const missing = runRepin(movedAudit, missingMeta, auditSource);
     expect(missing.status).toBe(1);
     expect(missing.meta).toBe(missingMeta);

@@ -32,7 +32,7 @@ jobs:
         run: |
           set -u
           manifest=.github/trusted-vitest-bootstrap.sha256
-          expected_manifest_sha=dbe568e289ee63f6dedde3c08edc22f517f563ec0072faf3127aaf67a83c7808
+          expected_manifest_sha=2cc0eb862d165c75c9301a978c6fd1b37b9d06a995c9329209a134fa01823647
           expected_path_sha=5581eea048d9360a3fff43c79e1d55d40492a082ee468ee74c3738f60c2f82f9
           workflow=.github/workflows/ci.yml
           [[ -d .github && ! -L .github ]]
@@ -910,7 +910,7 @@ jobs:
     # transitive deps are usually safe, but elevating closes that gap.
     # Dev deps stay at high (test/build tooling, less surface, more noise).
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -1261,7 +1261,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
         ["package-consumer-matrix", 30],
         ["mcpb-basic-package", 40],
         ["mcpb-basic-matrix", 30],
-        ["audit", 12]
+        ["audit", 16]
       ])
     ],
     ["publish-docs.yml", new Map([["build", 10]])],

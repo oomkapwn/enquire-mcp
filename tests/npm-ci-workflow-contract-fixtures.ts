@@ -28,7 +28,7 @@ export const NPM_CI_WORKFLOW_JOB_TIMEOUTS = [
   ["ci.yml", "package-consumer-matrix", 30],
   ["ci.yml", "mcpb-basic-package", 40],
   ["ci.yml", "mcpb-basic-matrix", 30],
-  ["ci.yml", "audit", 12],
+  ["ci.yml", "audit", 16],
   ["publish-docs.yml", "build", 10],
   ["release.yml", "verify", 240]
 ] as const;

@@ -85,7 +85,8 @@ export const ALLOWLIST = {
     "fixAvailable: false because no 3.x release satisfies the `< 4.6.6` range while the " +
     "dependent is at its newest release. The published package neither ships zod 3 nor runs " +
     "this code, so only the dev threshold trips. Remove when @anthropic-ai/mcpb drops zod 3, " +
-    "or once a zod-4 override is proven against the MCPB gates in hosted CI."
+    "or once a zod-4 override is proven against the MCPB gates in hosted CI. Upstream tracker " +
+    "for the advisory itself: https://github.com/colinhacks/zod/issues/1872"
 };
 
 /**

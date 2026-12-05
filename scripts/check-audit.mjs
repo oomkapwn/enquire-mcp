@@ -118,12 +118,14 @@ const AUDIT_RETRY_BACKOFF_MS = 5_000;
  *  is 405 s — plus the consumer scope's `npm pack` and
  *  `npm install --package-lock-only`.
  *
- *  A11-3a — the three scopes do NOT fit under the outer 300 s bound, so when
- *  the registry hangs (the 2026-09-03 incident) the third scope is killed by
+ *  A11-3a — the three scopes did NOT fit under the outer 300 s bound, so when
+ *  the registry hung (the 2026-09-03 incident) the third scope was killed by
  *  the outer timeout with a bare exit 124 — exactly the "indistinguishable
  *  from a broken audit" ambiguity the per-attempt bound exists to remove. The
- *  outer bound is a REVIEWED literal npm command in both workflows, so raising
- *  it is a reviewed-inventory change (a card of its own), not a comment away. */
+ *  outer bound is a REVIEWED literal npm command in both workflows; it is 600 s
+ *  since 2026-12-05, which covers the 405 s of attempts plus the consumer
+ *  scope's `npm pack` and `npm install --package-lock-only`, and the literal
+ *  moved in both workflows together with the reviewed digests that pin it. */
 const AUDIT_ATTEMPT_TIMEOUT_MS = 40_000;
 const AUDIT_ATTEMPT_TIMEOUT_SOURCE = "check-audit-attempt-timeout";
 const RETRYABLE_AUDIT_CODES = new Set([

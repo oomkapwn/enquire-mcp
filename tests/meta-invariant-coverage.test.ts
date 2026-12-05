@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 53, sha256: "b14dc8b822e263dbfd02bcd73eb1a6a302ca4c2ab0dafac48a83ee5a1359fb3d" }
+    { count: 53, sha256: "f0be8db8d970dc47d3731d59c8de5e345bb4e8fc41a408ccffc8eec5278371cb" }
   ],
   [
     "enforcement-guard-invariant.test.ts",

@@ -925,14 +925,6 @@ jobs:
         # process-tree deadline, kill grace and retry policy. OIA Check 10
         # requires this exact invocation instead of accepting an inline loop.
         run: node scripts/npm-ci-with-retry.mjs
-      # v4.0.0-rc.8 — the npm bundled with Node 22 reports GHSA-rmxm-3fg6-px4f for
-      # @hono/node-server 2.1.11, whose advisory range is `>= 1.19.10, < 2.1.3`: the
-      # installed version is outside it, and npm 11 does not report it. A gate that fails
-      # on the registry's stale advisory data cannot be passed by any bump, so the audit
-      # reads its advisories through a current npm. The preaudit and npm-command digests
-      # move with this step; both are re-derived from the reviewed bytes.
-      - name: Use a current npm for the advisory data
-        run: npm install --global npm@11.12.1
       # v3.11.7-rc.8 — audit both this root lockfile and the dependency graph a registry
       # consumer resolves without our root-only overrides. Scope-specific exceptions must
       # carry a rationale + removal tracker; new or stale advisories fail closed.

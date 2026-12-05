@@ -4,6 +4,18 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [4.0.0-rc.7] — 2026-08-31
 
+### The last audit waiver is retired — node-forge ships the fix it was waiting for (DEP-05)
+
+> **TL;DR:** **The audit gate carried exactly one waiver, for `GHSA-86w9-cpqp-85rv` (node-forge, high), and that waiver's stated premise is no longer true.** Its rationale read "the advisory declares no patched version and 1.4.0 is the newest node-forge on the registry, so no bump exists". On 2026-12-01 the advisory was updated: the vulnerable range is `<= 1.4.0` and the **first patched version is 1.4.1**. The tree now carries a root override that pins node-forge above it, and the allowlist entry is deleted exactly as its own comment instructed — "Remove this entry the moment upstream ships a release that validates the element count."
+>
+> **What was wrong, in the waiver's own words.** node-forge does not validate the element count of nested `DigestAlgorithm` sequences during RSA PKCS#1 v1.5 signature verification, so a crafted signature can be accepted; it is an incomplete fix for CVE-2026-33894 rather than a fresh regression. The waiver was the only available move when it was written — there was no version to bump to — and it was bounded on purpose: the single dependent is the dev-only `@anthropic-ai/mcpb` build gate, the affected primitive is signature verification inside a build-time tool, and node-forge is not reachable from the published package. What expired is not the risk assessment but the *availability* claim.
+>
+> **Why an override and not a direct dependency.** node-forge is transitive — it arrives through `@anthropic-ai/mcpb`, whose own range allows the patched version. A root override is the only way to move a transitive dependency in a tree whose lockfile is regenerated from `package.json` alone, and the repository already carries such overrides for exactly that reason.
+>
+> **Bounded claim.** One `overrides` entry in `package.json`, the `ALLOWLIST` object in `scripts/check-audit.mjs` (now empty, with the resolution recorded where the waiver was), and the two expectations in `tests/check-audit.test.ts` that pin the exact key list. No threshold, no retry policy, no scope rule and no other allowlist changes; the consumer allowlist was already empty and stays empty. The published package was never affected by the retired waiver.
+>
+> **Method note:** the premise was checked against the advisory itself before anything changed — `GHSA-86w9-cpqp-85rv` now reports `vulnerable_version_range: <= 1.4.0` and `first_patched_version: 1.4.1`, updated 2026-12-01 — and the registry's newest release is 1.4.4. Under D-45 no local test or build was run; hosted CI is the validation authority.
+
 ### The audit gate no longer calls a cyclic advisory chain an incomplete trace (A13)
 
 > **TL;DR:** **The audit gate failed closed on a report npm itself produces. npm reports a package and the sub-package that depends on it as each other's `via` — `vitest` and `@vitest/coverage-v8` for one — and the severity of such a pair is a fixed point. The gate read that cycle as an incomplete advisory trace, refused to treat the report as clean, and turned the `audit` required context red — on `main` as well, not only on the branch that carried the change. The cycle now resolves to the severity the pair declares; every other branch of the chain still has to agree with the declared severity, and a report whose chain really disagrees still fails closed.**

@@ -53,7 +53,10 @@ function ownerDigest(ts, ownerId, auditSource) {
     ts.ScriptKind.TS
   );
   return createHash("sha256")
-    .update(JSON.stringify({ id: ownerId, source: sourceFile.getFullText(), start: sourceFile.getStart(sourceFile) }), "utf8")
+    .update(
+      JSON.stringify({ id: ownerId, source: sourceFile.getFullText(), start: sourceFile.getStart(sourceFile) }),
+      "utf8"
+    )
     .digest("hex");
 }
 
@@ -190,11 +193,11 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
-    if (arg !== undefined && arg.startsWith("--before=")) {
+    if (arg?.startsWith("--before=")) {
       before = arg.slice("--before=".length);
       continue;
     }
-    if (arg !== undefined && arg.startsWith("-")) fail(`unknown option ${arg}`);
+    if (arg?.startsWith("-")) fail(`unknown option ${arg}`);
     if (arg !== undefined) positional.push(arg);
   }
   if (before === undefined || positional.length > 1) {

@@ -553,7 +553,7 @@ function regenerateLockWorkflowProblems(source: string): string[] {
   if (upload.if !== "steps.regenerated.outputs.count != '0'") problems.push("regenerate-lock-upload-condition");
   const inputs = record(upload.with);
   if (inputs?.name !== "regenerated-lock-inputs") problems.push("regenerate-lock-upload-name");
-  if (inputs?.path !== "${{ steps.regenerated.outputs.staging }}") problems.push("regenerate-lock-upload-path");
+  if (inputs?.path !== `\${{ steps.regenerated.outputs.staging }}`) problems.push("regenerate-lock-upload-path");
   if (inputs?.["include-hidden-files"] !== true) problems.push("regenerate-lock-upload-hidden-files");
   if (inputs?.["if-no-files-found"] !== "error") problems.push("regenerate-lock-upload-empty");
   return problems;
@@ -955,8 +955,8 @@ describe("privileged maintenance workflow invariants", () => {
       regenerateLockWorkflowProblems(
         replaceOnce(
           regenerateLock,
-          "          path: ${{ steps.regenerated.outputs.staging }}",
-          "          path: ${{ steps.regenerated.outputs.files }}"
+          `          path: \${{ steps.regenerated.outputs.staging }}`,
+          `          path: \${{ steps.regenerated.outputs.files }}`
         )
       )
     ).toContain("regenerate-lock-upload-path");
@@ -976,9 +976,7 @@ describe("privileged maintenance workflow invariants", () => {
       )
     ).toContain("regenerate-lock-staging-listing-status");
     expect(
-      regenerateLockWorkflowProblems(
-        replaceOnce(regenerateLock, ' --before "$RUNNER_TEMP/audit-before.ts"', "")
-      )
+      regenerateLockWorkflowProblems(replaceOnce(regenerateLock, ' --before "$RUNNER_TEMP/audit-before.ts"', ""))
     ).toContain("regenerate-lock-owner-repin-command");
     expect(
       regenerateLockWorkflowProblems(

@@ -58,7 +58,7 @@ export const SPLIT_CONTRACT_SHA256 = Object.freeze({
   npmArtifactSource: "673b0c2ad935b052f348c7a63e8c1b464dd944520ebcfc62a238b5b4f29df0a8",
   entrypointSource: "31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b",
   githubTransactionSource: "7c0e384376eab7c7c37f4372164d729f61e50078812b5ec5eaead0d3afba58af",
-  verifySteps: "43f0861dc7347b86d3ce0fee770405f5d8d4c14633aa3b4aed08be39e459f916",
+  verifySteps: "534f612e94e722fa1091533c6a6d05e09948c02dbfc49375e1b143a8502d53a5",
   handoffAssembly: "f49b2c2d0606904e119a3efc624d218cc7069aa5d72edfbee06d16495dc136b0",
   handoffDownload: "ee5b5d8684995ee24286368da80bf58180077b310571173ef5b42fc1020d1569",
   npmPublishRun: "06bc8ccfdd3a34e4c13a189b767eacda6db0c698ad027fd1577d2dfde9008483",

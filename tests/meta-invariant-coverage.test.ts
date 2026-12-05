@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "461071158be24ed2f05c843b7358ccd260d6ca8e37c4492ea2fe5216ec07c793";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "f7261c790f57790ab8dbb66817a5068052ed118e61341d70c06a652ea93046cb";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 53, sha256: "b14dc8b822e263dbfd02bcd73eb1a6a302ca4c2ab0dafac48a83ee5a1359fb3d" }
+    { count: 53, sha256: "bb98b7c1eaba54be7df96ae3d4f32c528e4fbcf5cab863e44b14ce40dd6ee0f9" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "eec278c582ebb03cfbf0b4d8a6d087c5f380b519d8b0fa22dd769f3801790f00"],
-  ["pdf OCR whitespace normalization", "eec278c582ebb03cfbf0b4d8a6d087c5f380b519d8b0fa22dd769f3801790f00"],
-  ["lifecycle whitespace normalization", "ec0bf535e444e6141228295dad593f24e783a9b9ec79e9a4687f5b4319e18ea3"],
-  ["release gate parenthesis unescape", "41e176394d4beb7b0b0ec68c89a0e05cd811c498374c72a5a822d0500ac1ae11"],
+  ["pdf OCR quote normalization", "4788600db6842aee1b6903772a7b71064d2c62fe33ead2cf91e3a35a63f544f6"],
+  ["pdf OCR whitespace normalization", "4788600db6842aee1b6903772a7b71064d2c62fe33ead2cf91e3a35a63f544f6"],
+  ["lifecycle whitespace normalization", "93ac9f216b2a06d85ae7782ab0a89a71992358fe35d09e4ec150b1be1e8cf6a2"],
+  ["release gate parenthesis unescape", "a8dffd33585147483cab5fcf1ff369e0e75321dfdc65a6ad0d8b30de91542da1"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],
@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "f2868a4d5894d7f4e1ade95eca1c15618da9a74dbb832a564ab59b90ad4d9441"],
-  ["release expectation-id normalization", "fa49a2029a39f5aca9684b6a0d967a18576efb6af395eee8424cbf5f2a56747f"],
-  ["release root-id normalization", "e930f58a52084d46244950bdc13993992a08c5507172dd0c36eac97172615213"]
+  ["release case-id normalization", "371dc23f30aab18f1882f15e01f5d9809ea8ca17d7f60abdf30b8fce043a7cb4"],
+  ["release expectation-id normalization", "c01b023ada7132095a7d6b365ca11a678d6ca2706818bee9d4d04a8ff59b1073"],
+  ["release root-id normalization", "f6b8bfbd63b5d3b0dcfb337cf50559d7ab1b193a0aa21f74e2d16173f6ec54ec"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES

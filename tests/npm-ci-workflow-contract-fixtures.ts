@@ -5,7 +5,7 @@ export const NPM_CI_HELPER_COMMAND = "node scripts/npm-ci-with-retry.mjs";
 export const NPM_CI_INSTALL_STEP_NAME = "Install deps (npm ci with retry)";
 
 /** Canonical bounded workflow command for the dependency audit. */
-export const NPM_CI_AUDIT_COMMAND = "/usr/bin/timeout --kill-after=10s 300s npm run check:audit";
+export const NPM_CI_AUDIT_COMMAND = "/usr/bin/timeout --kill-after=10s 600s npm run check:audit";
 
 /** Reviewed byte identity of the bounded npm-ci helper source. */
 export const NPM_CI_HELPER_SOURCE_SHA256 = "e2984fee26d261069446231feedbe7776ce3343e4c8dacde666cb77ab72e4298";
@@ -28,7 +28,7 @@ export const NPM_CI_WORKFLOW_JOB_TIMEOUTS = [
   ["ci.yml", "package-consumer-matrix", 30],
   ["ci.yml", "mcpb-basic-package", 40],
   ["ci.yml", "mcpb-basic-matrix", 30],
-  ["ci.yml", "audit", 12],
+  ["ci.yml", "audit", 16],
   ["publish-docs.yml", "build", 10],
   ["release.yml", "verify", 240]
 ] as const;
@@ -187,11 +187,11 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
   ["ci.yml#package-consumer-matrix", "f46f0ccb90328555e5e9f898433db6bbb6b23930aa52170916f60e2b2c6e1d73"],
   ["ci.yml#mcpb-basic-package", "72f8f9db912e223c63e5245d948adc6c23299a60262bd7ba22d2c106654181f6"],
   ["ci.yml#mcpb-basic-matrix", "428a7037595e3943656994b9fd69aec7639287929316ef9ffbe017c37490ae82"],
-  ["ci.yml#audit", "257a09114a4e895df831ace40f70115b66d7ae38a41eb166ff5dca10df1b245c"],
+  ["ci.yml#audit", "33699ced18ec2e83eaa81b42f84e9727fed6b47d4ed97186b4c20f5fd7013937"],
   ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
   ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
   ["regenerate-lock.yml#regenerate", "2e9a5e307c587c23d04edc450afe7a5ebd98b323596bc481f43cf250ce181e04"],
-  ["release.yml#verify", "d99c2e59a073a1f2ef5f670be90ab5662c2b45c2800b215e9259d9d6e1353496"],
+  ["release.yml#verify", "1e66d5768f160dfd790570700d0c438da9012b7a56239437ac84dba6726ff02d"],
   ["release.yml#npm_publish", "2486876be9061db2f8004e4923042784ea13f2a7de780861a50d6959ab651a8d"],
   ["release.yml#github_release", "108ecb3285e85905af15541a079ba1877e7713da88bb51e3c0f8f00f30aa5dec"],
   ["release.yml#mcp_registry", "d70a7be8dfcff2a2e062a88235709adc0186487cda56100c9e33f3ec423f385a"]

@@ -18,6 +18,7 @@ const repoRoot = resolve(__dirname, "..");
 const cleanupPath = resolve(repoRoot, ".github/workflows/dist-tag-cleanup.yml");
 const publishDocsPath = resolve(repoRoot, ".github/workflows/publish-docs.yml");
 const releasePath = resolve(repoRoot, ".github/workflows/release.yml");
+const regenerateLockPath = resolve(repoRoot, ".github/workflows/regenerate-lock.yml");
 const policyScriptPath = resolve(repoRoot, "scripts/npm-dist-tag-policy.mjs");
 const MAIN_REF_GUARD = `\${{ github.ref == 'refs/heads/main' }}`;
 const CLEANUP_GUARD = `\${{ github.ref == 'refs/heads/main' && inputs.confirm == 'REMOVE' }}`;
@@ -497,6 +498,59 @@ function releaseWorkflowProblems(source: string): string[] {
   return problems;
 }
 
+function regenerateLockWorkflowProblems(source: string): string[] {
+  const document = workflow(source);
+  if (document === null) return ["regenerate-lock-invalid-yaml"];
+  const problems: string[] = [];
+  const job = record(record(document.jobs)?.regenerate);
+  if (job === null) return ["regenerate-lock-job-missing"];
+  if (job["runs-on"] !== "ubuntu-latest") problems.push("regenerate-lock-execution-boundary");
+
+  const jobSteps = steps(job);
+  const indexOf = (name: string): number => jobSteps.findIndex((step) => step.name === name);
+  const applyIndex = indexOf("Apply the emitted transition authority");
+  const repinIndex = indexOf("Repin the owner digests the applied authority moved");
+  const stageIndex = indexOf("Stage the regenerated files at their repository paths");
+  const uploadIndex = indexOf("Upload the regenerated dependency inputs");
+  const apply = jobSteps[applyIndex];
+  const repin = jobSteps[repinIndex];
+  const stage = jobSteps[stageIndex];
+  const upload = jobSteps[uploadIndex];
+  if (apply === undefined || repin === undefined || stage === undefined || upload === undefined) {
+    return [...problems, "regenerate-lock-step-inventory"];
+  }
+  if (!(applyIndex < repinIndex && repinIndex < stageIndex && stageIndex < uploadIndex)) {
+    problems.push("regenerate-lock-step-order");
+  }
+  if (run(repin) !== "node scripts/repin-release-mutation-owner-digests.mjs") {
+    problems.push("regenerate-lock-owner-repin-command");
+  }
+
+  const stageBody = run(stage);
+  if (stage.id !== "regenerated") problems.push("regenerate-lock-staging-id");
+  for (const [needle, problem] of [
+    ['staging="$RUNNER_TEMP/regenerated-tree"', "regenerate-lock-staging-root"],
+    ['rm -rf "$staging"', "regenerate-lock-staging-reset"],
+    ['mkdir -p "$staging/$(dirname "$path")"', "regenerate-lock-staging-relative-paths"],
+    ['cp -- "$path" "$staging/$path"', "regenerate-lock-staging-copy"],
+    ["git diff --name-only", "regenerate-lock-staging-source"],
+    ['echo "staging=$staging"', "regenerate-lock-staging-output"],
+    ['echo "count=$count"', "regenerate-lock-staging-count"],
+    ['} >> "$GITHUB_OUTPUT"', "regenerate-lock-staging-output-redirect"]
+  ] as const) {
+    if (!stageBody.includes(needle)) problems.push(problem);
+  }
+
+  if (!pinnedAction(upload, "actions/upload-artifact")) problems.push("regenerate-lock-upload-unpinned-action");
+  if (upload.if !== "steps.regenerated.outputs.count != '0'") problems.push("regenerate-lock-upload-condition");
+  const inputs = record(upload.with);
+  if (inputs?.name !== "regenerated-lock-inputs") problems.push("regenerate-lock-upload-name");
+  if (inputs?.path !== "${{ steps.regenerated.outputs.staging }}") problems.push("regenerate-lock-upload-path");
+  if (inputs?.["include-hidden-files"] !== true) problems.push("regenerate-lock-upload-hidden-files");
+  if (inputs?.["if-no-files-found"] !== "error") problems.push("regenerate-lock-upload-empty");
+  return problems;
+}
+
 function replaceOnce(source: string, needle: string, replacement: string): string {
   const first = source.indexOf(needle);
   if (first < 0 || source.indexOf(needle, first + needle.length) >= 0) {
@@ -632,6 +686,7 @@ describe("privileged maintenance workflow invariants", () => {
   const cleanup = readFileSync(cleanupPath, "utf8");
   const docs = readFileSync(publishDocsPath, "utf8");
   const release = readFileSync(releasePath, "utf8");
+  const regenerateLock = readFileSync(regenerateLockPath, "utf8");
 
   it("keeps cleanup on protected main with strict pre/post observations and exact mutations", () => {
     expect(cleanupWorkflowProblems(cleanup)).toEqual([]);
@@ -881,5 +936,40 @@ describe("privileged maintenance workflow invariants", () => {
         )
       )
     ).toContain("release-npm-trusted-publishing");
+
+    // The lockfile regeneration workflow uploads repository-relative paths, keeps hidden files and repins
+    // the owner digests the applied authority moved.
+    expect(regenerateLockWorkflowProblems(regenerateLock)).toEqual([]);
+    expect(
+      regenerateLockWorkflowProblems(replaceOnce(regenerateLock, "          include-hidden-files: true\n", ""))
+    ).toContain("regenerate-lock-upload-hidden-files");
+    expect(
+      regenerateLockWorkflowProblems(
+        replaceOnce(
+          regenerateLock,
+          "          path: ${{ steps.regenerated.outputs.staging }}",
+          "          path: ${{ steps.regenerated.outputs.files }}"
+        )
+      )
+    ).toContain("regenerate-lock-upload-path");
+    expect(
+      regenerateLockWorkflowProblems(
+        replaceOnce(regenerateLock, "        if: steps.regenerated.outputs.count != '0'\n", "")
+      )
+    ).toContain("regenerate-lock-upload-condition");
+    expect(
+      regenerateLockWorkflowProblems(
+        replaceOnce(regenerateLock, '          mkdir -p "$staging/$(dirname "$path")"\n', "")
+      )
+    ).toContain("regenerate-lock-staging-relative-paths");
+    expect(
+      regenerateLockWorkflowProblems(
+        replaceOnce(
+          regenerateLock,
+          "        run: node scripts/repin-release-mutation-owner-digests.mjs",
+          "        run: node scripts/repin-release-mutation-owner-digests.mjs --force"
+        )
+      )
+    ).toContain("regenerate-lock-owner-repin-command");
   });
 });

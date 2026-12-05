@@ -75,24 +75,36 @@ jobs:
           process.stdout.write(moved.join(","));
           ' "$RUNNER_TEMP/transition/release-mutation-transition.v3.json" tests/fixtures/release-mutation-transition.v3.json)"
           node scripts/apply-transition-artifact.mjs "$RUNNER_TEMP/transition" --allow="$moved"
+      - name: Repin the owner digests the applied authority moved
+        run: node scripts/repin-release-mutation-owner-digests.mjs
       - name: Check the regenerated tree's version surfaces
         run: node scripts/check-version-consistency.mjs
-      - name: Collect the regenerated files
+      - name: Stage the regenerated files at their repository paths
         id: regenerated
         run: |
           set -euo pipefail
+          staging="$RUNNER_TEMP/regenerated-tree"
+          rm -rf "$staging"
+          mkdir -p "$staging"
+          count=0
+          while IFS= read -r path; do
+            [[ -n "$path" ]] || continue
+            mkdir -p "$staging/$(dirname "$path")"
+            cp -- "$path" "$staging/$path"
+            count=$((count + 1))
+          done < <(git diff --name-only)
           {
-            echo "files<<REGENERATED_EOF"
-            git diff --name-only
-            echo "REGENERATED_EOF"
+            echo "staging=$staging"
+            echo "count=$count"
           } >> "$GITHUB_OUTPUT"
       - name: Report the dependency-input delta
         run: git --no-pager diff --stat
       - name: Upload the regenerated dependency inputs
+        if: steps.regenerated.outputs.count != '0'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: regenerated-lock-inputs
-          path: ${{ steps.regenerated.outputs.files }}
+          path: ${{ steps.regenerated.outputs.staging }}
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3

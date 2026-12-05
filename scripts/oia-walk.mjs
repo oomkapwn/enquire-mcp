@@ -1380,7 +1380,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
     ["ci.yml#audit", "33699ced18ec2e83eaa81b42f84e9727fed6b47d4ed97186b4c20f5fd7013937"],
     ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
     ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
-    ["regenerate-lock.yml#regenerate", "2e9a5e307c587c23d04edc450afe7a5ebd98b323596bc481f43cf250ce181e04"],
+    ["regenerate-lock.yml#regenerate", "8889f0e043c9917c8faf97442386b3db864287df17cfeba24664e946d02ce624"],
     ["release.yml#verify", "1e66d5768f160dfd790570700d0c438da9012b7a56239437ac84dba6726ff02d"],
     ["release.yml#npm_publish", "2486876be9061db2f8004e4923042784ea13f2a7de780861a50d6959ab651a8d"],
     ["release.yml#github_release", "108ecb3285e85905af15541a079ba1877e7713da88bb51e3c0f8f00f30aa5dec"],

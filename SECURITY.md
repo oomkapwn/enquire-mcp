@@ -331,22 +331,23 @@ The `obsidian_embeddings_search` tool plus the `install-model` and `build-embedd
 
 npm applies `overrides` only from the root project performing an install. The overrides in enquire's source `package.json` keep its development/release lockfile on patched transitive versions, but they are ignored when the published package is installed as somebody else's dependency. Release CI therefore audits two distinct graphs:
 
-- **Source checkout:** production advisories at moderate+ fail without exceptions. Development advisories at high+ consult the source-only allowlist. Its sole accepted exception is `GHSA-86w9-cpqp-85rv` in dev-only node-forge, required by the MCPB packaging tool; its rationale and removal condition are recorded in `scripts/check-audit.mjs`. It does not waive a production or published-consumer advisory.
+- **Source checkout:** production advisories at moderate+ fail without exceptions. Development advisories at high+ consult the source-only allowlist. Its sole accepted exception is `GHSA-mrhx-c7xc-m3w5` in the dev-only zod 3.25.76 copy the MCPB packaging tool requires; its rationale and removal condition are recorded in `scripts/check-audit.mjs`. It does not waive a production or published-consumer advisory.
 - **Published consumer:** CI packs the actual npm tarball with scripts disabled, uses that artifact as a file dependency in a clean temporary root with no overrides, resolves a lockfile from scratch without running lifecycle scripts, and audits production dependencies at moderate+. This preserves future peer/bundled dependency semantics instead of copying a hand-selected subset of manifest fields. A new advisory fails; a temporary exception also fails once its advisory disappears, forcing removal instead of becoming permanent.
 
-After the 2026-10-03 maintenance update, the production source graph and the consumer graph have no exceptions; only the development graph carries the node-forge exception above. Registry consumers can resolve
+After the 2026-10-03 maintenance update, the production source graph and the consumer graph have no exceptions; only the development graph carries the zod exception above. Registry consumers can resolve
 Transformers 4.3.0, which depends on patched Sharp and an ONNX Runtime generation that admits patched
 adm-zip. The previous Sharp and adm-zip exceptions are removed; any moderate-or-higher production
 advisory must fail the clean-consumer gate. Hosted CI must prove the actual newly resolved graph.
 This policy does not repair historical installations or alter the already-published rc.3.
 
-The source/MCPB override for Node-server is not inherited by an installed npm dependency. Registry
-metadata checked on 2026-10-01 still shows `@modelcontextprotocol/node@2.1.0` requiring
-`@hono/node-server ^1.19.9`; that range cannot admit the 2.1.3 fix for
+The source/MCPB override for Node-server is not inherited by an installed npm dependency, so the
+consumer residual is closed through the declared range instead: `@modelcontextprotocol/node@2.1.2`
+declares `@hono/node-server ^1.19.9 || ^2.1.3`, and a registry consumer therefore resolves the patched
+2.x rather than the 1.x copy that `@modelcontextprotocol/node@2.1.0` pinned with `^1.19.9` for
 [`GHSA-rmxm-3fg6-px4f`](https://github.com/honojs/node-server/security/advisories/GHSA-rmxm-3fg6-px4f).
-Enquire does not invoke its `serveStatic` helper, but the consumer dependency residual remains and
-must be adjudicated before publication. A green npm audit only certifies advisories visible to its
-current index and severity policy; it is not proof that this independently identified residual vanished.
+Enquire does not invoke its `serveStatic` helper, and the hosted clean-consumer audit must keep proving
+the newly resolved graph. A green npm audit only certifies advisories visible to its current index and
+severity policy; it is not proof that this independently identified residual vanished.
 
 A consumer may report multiple vulnerable package nodes because npm propagates advisories through
 parent packages. Promotion to npm `@latest` still requires a clean published-consumer audit plus the
@@ -356,7 +357,7 @@ separate compatibility, independent-audit and maintainer-authorization gates.
 
 The Basic bundle is an intentionally narrower distribution profile, not the full npm edition. Its manifest grants one user-selected vault directory and launches a fixed surface of exactly 13 read-only tools with zero prompts. It disables write tools, watcher controls, persistent/on-disk indexes, embedding-model discovery, PDF, and OCR. Recommended search falls back to live in-memory TF-IDF, and the fixed launch contract also refuses to consult a full edition's existing embedding database or watcher-startup guard.
 
-The archive contains the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. The isolated dependency graph pins patched `@hono/node-server@2.1.3` and `hono@4.13.11`; the remote consumer contract verifies the versions actually present in the archive along with its content inventory, CycloneDX SBOM, and license/notice inventory. Those controls do not claim a real desktop GUI acceptance run, signing, or directory approval.
+The archive contains the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. The isolated dependency graph pins patched `@hono/node-server@2.1.11` and `hono@4.13.23`; the remote consumer contract verifies the versions actually present in the archive along with its content inventory, CycloneDX SBOM, and license/notice inventory. Those controls do not claim a real desktop GUI acceptance run, signing, or directory approval.
 
 enquire initiates no outbound calls while serving, but requested note content is returned to the MCP client. The host's directory approval and the client's own cloud/privacy behavior remain separate trust boundaries. Review the manifest and the published checksum/provenance before granting a vault.
 

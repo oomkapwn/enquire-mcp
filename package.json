@@ -225,7 +225,7 @@
     "@resvg/resvg-wasm": "2.6.2",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^26.4.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "fflate": "0.8.3",
     "github-slugger": "^2.0.0",
     "husky": "^9.1.7",
@@ -233,7 +233,7 @@
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "typescript-native": "npm:typescript@7.0.2",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   },
   "optionalDependencies": {
     "@huggingface/transformers": "^4.3.0",

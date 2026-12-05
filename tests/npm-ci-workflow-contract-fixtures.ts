@@ -187,7 +187,7 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
   ["ci.yml#package-consumer-matrix", "f46f0ccb90328555e5e9f898433db6bbb6b23930aa52170916f60e2b2c6e1d73"],
   ["ci.yml#mcpb-basic-package", "72f8f9db912e223c63e5245d948adc6c23299a60262bd7ba22d2c106654181f6"],
   ["ci.yml#mcpb-basic-matrix", "428a7037595e3943656994b9fd69aec7639287929316ef9ffbe017c37490ae82"],
-  ["ci.yml#audit", "257a09114a4e895df831ace40f70115b66d7ae38a41eb166ff5dca10df1b245c"],
+  ["ci.yml#audit", "7cea5f32174973344614cf450f064ddd9db9b2910708b4684a3759ca33d3d4fc"],
   ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
   ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
   ["regenerate-lock.yml#regenerate", "2e9a5e307c587c23d04edc450afe7a5ebd98b323596bc481f43cf250ce181e04"],
@@ -199,7 +199,7 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
 
 /** Reviewed semantic digests of every step before each bounded dependency audit. */
 export const NPM_CI_PREAUDIT_DIGESTS = new Map<string, string>([
-  ["ci.yml#audit", "4df5b579cbd641a18492f14c12acf4c35174769e8646f1ed6de027eca130e9a3"],
+  ["ci.yml#audit", "6bbeed12ffe2d4122692bc3744704a3fc771a52c75efe6947283bea7c964a594"],
   ["release.yml#verify", "cc04209af39705adeddc6e5eaa10f53a6a259bd0b84efefb2dd5d5c0471f31c7"]
 ]);
 

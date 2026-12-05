@@ -468,9 +468,9 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   >
 > = Object.freeze({
   "release.m696": {
-    caseNodeSha256: "1b2db4125a3a1f0b125cbb86187603bf1575d170c8d89693b8fd1c5911cdbb7a",
-    logicalProjectionSha256: "efeaf650c633d027fde2e5038bbdc660c57836b9f2e02061b2f48167bf5edbe6",
-    nodeSha256: "0f200ef03c0f52052f60c8063fceaf27316ba2c3dace9ac46c113968652652f7"
+    caseNodeSha256: "c628bc2eb49478f4862a13954516581349d3e04b0a6b0e089cdc90f59ac94367",
+    logicalProjectionSha256: "64a419b7f7a53bb8c5bee8875179a5b0d5bde7437703b67c8d59cb387413bd90",
+    nodeSha256: "380a874ddf3725bf83aa77b44738e4f05eef9999338870d06c7a5c2c3de94e3c"
   },
   "release.m563": {
     caseNodeSha256: "51bc26b0be01072b7df492b509f631b14ba5393f47132b5b71b35dde6fec4e8f",

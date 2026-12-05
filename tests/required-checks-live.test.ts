@@ -100,15 +100,33 @@ function workflowContexts(source: string): string[] {
   return contexts.sort();
 }
 
-/** Read a public GitHub API endpoint with no credential of any kind. */
+/** Statuses an anonymous caller may hit because of a limit shared per IP. */
+const TRANSIENT_PROBE_STATUSES = new Set([403, 429, 500, 502, 503, 504]);
+/** One initial read plus two retries; the backoff stays inside the live tests' own timeout. */
+const PROBE_BACKOFF_MS = [1_000, 2_000] as const;
+
+/**
+ * Read a public GitHub API endpoint with no credential of any kind.
+ *
+ * Anonymous callers share one per-IP rate limit with every other job on the
+ * same runner address, so a 403/429/5xx is a limit rather than a verdict about
+ * the ruleset. The read is retried a bounded number of times and still fails
+ * closed afterwards: an exhausted retry throws exactly as a first-attempt
+ * failure did, so a probe that cannot read the list can never pass silently.
+ */
 async function anonymousApi(endpoint: string): Promise<unknown> {
-  const response = await fetch(`${API_ROOT}${endpoint}`, {
-    headers: { accept: "application/vnd.github+json", "user-agent": "enquire-mcp-required-checks-probe" }
-  });
-  if (!response.ok) {
-    throw new Error(`required-checks probe: GET ${endpoint} returned ${response.status}`);
+  let status = 0;
+  for (let attempt = 0; attempt <= PROBE_BACKOFF_MS.length; attempt++) {
+    const response = await fetch(`${API_ROOT}${endpoint}`, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "enquire-mcp-required-checks-probe" }
+    });
+    if (response.ok) return (await response.json()) as unknown;
+    status = response.status;
+    const backoff = PROBE_BACKOFF_MS[attempt];
+    if (backoff === undefined || !TRANSIENT_PROBE_STATUSES.has(status)) break;
+    await new Promise((resolve) => setTimeout(resolve, backoff));
   }
-  return (await response.json()) as unknown;
+  throw new Error(`required-checks probe: GET ${endpoint} returned ${status}`);
 }
 
 /** The contexts the live ruleset demands, sorted. */
@@ -186,7 +204,7 @@ describe("live required-checks lists against the canonical release gate (A8-1)",
     ]);
   });
 
-  it("the main-protection ruleset requires exactly the canonical contexts", async () => {
+  it("the main-protection ruleset requires exactly the canonical contexts", { timeout: 30_000 }, async () => {
     if (!process.env.CI) {
       console.warn(
         "[required-checks-live] the live ruleset probe runs in CI only; skipping the live assertion locally"
@@ -200,7 +218,7 @@ describe("live required-checks lists against the canonical release gate (A8-1)",
     ).toEqual({ missing: [], unexpected: [] });
   });
 
-  it("CI GUARD — the live ruleset probe ran, and it matched the canon exactly", async () => {
+  it("CI GUARD — the live ruleset probe ran, and it matched the canon exactly", { timeout: 30_000 }, async () => {
     if (!process.env.CI) {
       console.warn("[required-checks-live] the CI GUARD runs in CI only; skipping locally");
       return;

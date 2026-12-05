@@ -62,6 +62,30 @@ export const ALLOWLIST = {
   // inside a build-time tool, and node-forge is not reachable from the package.
   //
   // Upstream tracker, kept for the record: https://github.com/digitalbazaar/forge/issues/1149
+  //
+  // 2026-12-05 — GHSA-mrhx-c7xc-m3w5 (high, zod). The advisory's range is `< 4.6.6`, and the
+  // tree carries zod 4.6.7 at the root, so the report that reaches this gate is about a
+  // DIFFERENT copy: `node_modules/@anthropic-ai/mcpb/node_modules/zod` at 3.25.76, which the
+  // dev-only MCPB packaging gate pulls in through its own `zod: ^3.25.67` range. npm reports
+  // `fixAvailable: false` — no 3.x release can satisfy a `< 4.6.6` range, and the dependent is
+  // already at its newest release (2.1.2), so there is no version to bump to.
+  //
+  // The affected primitive is memory exhaustion while validating oversized constrained
+  // collections, inside a build-time packaging tool; the published package neither ships zod 3
+  // nor runs this code, so the production threshold (prod >= moderate) is untouched and only the
+  // dev threshold (dev >= high) trips.
+  //
+  // Remove this entry the moment @anthropic-ai/mcpb drops its zod 3 range, or once an override
+  // to zod 4 is proven against the MCPB packaging gates in hosted CI. Do not let it outlive
+  // that: the staleness check reports a waiver whose advisory left the report, and the exact
+  // key list is pinned in the test.
+  "GHSA-mrhx-c7xc-m3w5":
+    "The tree carries zod 4.6.7; the advisory is reported for the zod 3.25.76 copy that the " +
+    "dev-only @anthropic-ai/mcpb packaging gate requires (`zod: ^3.25.67`), and npm reports " +
+    "fixAvailable: false because no 3.x release satisfies the `< 4.6.6` range while the " +
+    "dependent is at its newest release. The published package neither ships zod 3 nor runs " +
+    "this code, so only the dev threshold trips. Remove when @anthropic-ai/mcpb drops zod 3, " +
+    "or once a zod-4 override is proven against the MCPB gates in hosted CI."
 };
 
 /**

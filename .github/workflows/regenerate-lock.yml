@@ -93,6 +93,7 @@ jobs:
         with:
           name: regenerated-lock-inputs
           path: ${{ steps.regenerated.outputs.files }}
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

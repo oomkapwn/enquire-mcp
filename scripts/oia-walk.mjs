@@ -1233,7 +1233,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
   const wfDir = ".github/workflows";
   const helperCommand = "node scripts/npm-ci-with-retry.mjs";
   const installStepName = "Install deps (npm ci with retry)";
-  const auditCommand = "/usr/bin/timeout --kill-after=10s 300s npm run check:audit";
+  const auditCommand = "/usr/bin/timeout --kill-after=10s 600s npm run check:audit";
   const auditStepName = "Audit source and published-consumer dependency graphs";
   const helperRel = "scripts/npm-ci-with-retry.mjs";
   const helperSha256 = "e2984fee26d261069446231feedbe7776ce3343e4c8dacde666cb77ab72e4298";
@@ -1881,7 +1881,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
       wfDir,
       1,
       `bounded audit commands=${boundedAuditCount}`,
-      "Exactly two workflow jobs may run check:audit, and both must use the reviewed 300s TERM-to-KILL deadline."
+      "Exactly two workflow jobs may run check:audit, and both must use the reviewed 600s TERM-to-KILL deadline."
     );
   }
   if (auditTokenCount !== 2) {

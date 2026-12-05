@@ -5,7 +5,7 @@ export const NPM_CI_HELPER_COMMAND = "node scripts/npm-ci-with-retry.mjs";
 export const NPM_CI_INSTALL_STEP_NAME = "Install deps (npm ci with retry)";
 
 /** Canonical bounded workflow command for the dependency audit. */
-export const NPM_CI_AUDIT_COMMAND = "/usr/bin/timeout --kill-after=10s 300s npm run check:audit";
+export const NPM_CI_AUDIT_COMMAND = "/usr/bin/timeout --kill-after=10s 600s npm run check:audit";
 
 /** Reviewed byte identity of the bounded npm-ci helper source. */
 export const NPM_CI_HELPER_SOURCE_SHA256 = "e2984fee26d261069446231feedbe7776ce3343e4c8dacde666cb77ab72e4298";

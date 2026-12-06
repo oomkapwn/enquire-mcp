@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  RUSSIAN_ANALYZER_VERSION,
   isEligibleRussianToken,
+  RUSSIAN_ANALYZER_VERSION,
   ruFold,
   ruStem,
   russianDerivedKeys

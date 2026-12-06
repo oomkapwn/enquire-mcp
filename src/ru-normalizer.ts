@@ -401,12 +401,14 @@ class SnowballRussianStemmer {
     const saved = this.limit - this.cursor;
     this.ket = this.cursor;
     const ending = this.findEnding(PARTICIPLE);
-    if (ending === null) {
-      this.cursor = this.limit - saved;
-      return true;
+    if (ending !== null) {
+      this.bra = this.cursor;
+      if (this.applyAction(ending.action)) return true;
     }
-    this.bra = this.cursor;
-    return this.applyAction(ending.action);
+    // The participle list sits inside a `try`: a failed lookup or action restores
+    // the cursor and the routine still succeeds, keeping the adjective's deletion.
+    this.cursor = this.limit - saved;
+    return true;
   }
 
   private reflexive(): boolean {

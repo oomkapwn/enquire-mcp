@@ -4,6 +4,14 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [4.0.0-rc.7] — 2026-08-31
 
+### The Russian lexical normalizer lands as a pure leaf analyzer, proved against the official Snowball corpus (5j.1)
+
+> **TL;DR:** **The project's own morphology study (D-80) recorded the class gap: in the default `unicode61` mode `проект` does not find `проекты` or `проектами` in either lexical signal. This card adds the missing leaf — and nothing else.** `src/ru-normalizer.ts` exports `ruFold` (ё → е), `ruStem` (the official Snowball Russian stemmer, ported), the eligibility rule and `russianDerivedKeys`, which yields at most two derived keys per eligible whole-Cyrillic token. No dictionary, no model, no network, no new dependency, and no index, ranking or query-path change: the sibling FTS5 channel and the derived TF-IDF vector are 5j.2.
+>
+> **Bounded claim.** One new source module and one new test file. The official `snowballstem/snowball-data` Russian corpus (`voc.txt` + `output.txt`, 49 785 pairs) and its BSD-3 `COPYING` are vendored under `tests/fixtures/snowball-russian/` and pinned by SHA-256 in the test, so the oracle cannot be swapped silently. Eligibility is whole-Cyrillic tokens of at least three letters without Ukrainian/Belarusian-only letters (і, ї, ґ, ў); `russianDerivedKeys` lowercases, folds, stems, drops keys equal to the raw token and de-duplicates, so an eligible token yields at most two keys and an ineligible token yields none. The analyzer exports `RUSSIAN_ANALYZER_VERSION`; recording it in the FTS meta — where a change forces a rebuild — belongs to 5j.2. The declared test count moved 2367 → 2373 through `scripts/bump-test-count.mjs`. No threshold, no allowlist, no index schema, no ranking weight, no version, tag or publication action.
+>
+> **Method note:** by the owner's call the slice is the leaf only, the corpus is vendored whole, and the stemmer is a port rather than a dependency. The port follows the official `russian.sbl`, read from the Snowball repository, and its control flow follows the generated reference implementation: longest-suffix `among` lookup inside the backward limit, the region check after the match in `derivational`, `bra` fixed before the `а`/`я` test so only the matched suffix is deleted, and cursor restores expressed as offsets from the limit so a slice that already ran stays applied when a later action fails. The corpus is the only oracle: the stemmer's documented errors (`мир` and `мира` → `мир` while `мирный` → `мирн`, `лук`, `иванов` → `иван`, `иван` → `ива`) are asserted exactly as the corpus expects them and are never patched by hand. Under D-45 no local package-manager, build, lint or test workload was run; hosted CI is the validation authority.
+
 ### The vitest floor moves to 4.1.12, and the lockfile regenerates under a pinned npm 11 (DEP-03)
 
 > **TL;DR:** **Two moderate advisories on `@vitest/mocker` were reachable from this tree, and Dependabot could not close them — its security run on `main` reported `security_update_not_possible`.** `vitest` and `@vitest/coverage-v8` now declare `^4.1.12`, and the regenerated lockfile resolves `vitest`, `@vitest/coverage-v8`, `@vitest/mocker` and the rest of the `@vitest/*` family at 4.1.12. The lockfile was produced by the repository's own `.github/workflows/regenerate-lock.yml`, which now installs a pinned npm 11 before it regenerates: the npm 10.9.x that Node 22.13.0 ships crashes in arborist on this graph with `Cannot read properties of null (reading 'edgesOut')`, so no regeneration could complete at all.
@@ -682,12 +690,12 @@ hosted CI is the validation authority.
 
 - FTS5 schema **v7**: a sibling FTS5 table `chunk_parts` carries, for every identifier-bearing chunk, the words each compound identifier is spelled from (camelCase, upper-case runs, digit edges; NFC; bounded by truncation) next to a copy of that chunk's text. A search runs `chunks` exactly as v6 did and appends `chunk_parts`-only hits after every ranked hit with score 0 — found, never ranked — so `poolDayData` becomes reachable by "pool day data" while no rank moves for any query. (A weight-0 column inside `chunks` was measured on CI to move ranks: FTS5's bm25() normalises by the whole row's length.) An existing persistent index rebuilds once on first open; both schema admission maps admit v7.
 
-### Tests (2367)
+### Tests (2373)
 
-**2228 → 2367 source tests.** Sixty-one new causal contracts cover the audit closures and staged embedding replacement above; table-driven phases additionally exercise rollback, authority ordering, fail-fast sync operations, clear/replacement interlocks, and promotion refusal without inflating the declared `it()` count.
-### Tests (2367)
+**2228 → 2373 source tests.** Sixty-one new causal contracts cover the audit closures and staged embedding replacement above; table-driven phases additionally exercise rollback, authority ordering, fail-fast sync operations, clear/replacement interlocks, and promotion refusal without inflating the declared `it()` count.
+### Tests (2373)
 
-**2228 → 2367 source tests.** Sixty-one new causal contracts cover the audit closures and staged embedding replacement above; table-driven phases additionally exercise rollback, authority ordering, fail-fast sync operations, clear/replacement interlocks, and promotion refusal without inflating the declared `it()` count.
+**2228 → 2373 source tests.** Sixty-one new causal contracts cover the audit closures and staged embedding replacement above; table-driven phases additionally exercise rollback, authority ordering, fail-fast sync operations, clear/replacement interlocks, and promotion refusal without inflating the declared `it()` count.
 ### Maintainer handoff reflects the post-AH-4 repository state
 
 > **TL;DR:** **The agent handoff now starts from the shipped AH-4 boundary instead of the earlier rc.6 release attempt.** `CLAUDE.md` records that PR #565 completed staged embedding replacement, that its candidate and squash-main checks passed, that no product implementation is currently in flight, and that distribution remains deferred. The next bounded action is a read-only AH-4 sibling sweep before one backlog card is selected.

@@ -237,7 +237,9 @@ class SnowballRussianStemmer {
     this.limitBackward = this.cursor;
     this.cursor = this.limit;
     const atEnd = this.limit - this.cursor;
+    const beforeGerund = this.limit - this.cursor;
     if (!this.perfectiveGerund()) {
+      this.cursor = this.limit - beforeGerund;
       const beforeReflexive = this.limit - this.cursor;
       if (!this.reflexive()) this.cursor = this.limit - beforeReflexive;
       const beforeMain = this.limit - this.cursor;

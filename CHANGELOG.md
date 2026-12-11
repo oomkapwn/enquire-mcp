@@ -4,6 +4,18 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [4.0.0-rc.8] — 2026-12-11
 
+### The never-released rc.7 cycle keeps its own section, so the rc.8 release body fits the 125,000 ceiling
+
+> **TL;DR:** **The tag-push release workflow refuses a release body above 125,000 UTF-8 bytes or Unicode code points, and the accumulated rc.8 section measured 173,412 bytes / 172,587 code points.** The section that PR #682 renamed from `4.0.0-rc.7` to `4.0.0-rc.8` carried every unreleased entry since rc.6. This revision returns the older entries to a `## [4.0.0-rc.7] — 2026-08-31` heading and keeps the current cycle in `## [4.0.0-rc.8] — 2026-12-11`. No existing entry is deleted, reordered or reworded: the change is one inserted heading line plus this entry. No version, tag, publication, threshold, allowlist, waiver, gate or pin changes.
+>
+> **Bounded claim.** `scripts/check-release-integrity.mjs` (`RELEASE_BODY_LIMIT = 125_000`, `extractReleaseBody`) refuses an over-limit body, and `.github/workflows/release.yml` runs `release-body-create` before any npm or GitHub write, so the tag would have failed closed with nothing published. The rc.8 body is now 94,916 bytes / 94,367 code points. The `## [4.0.0-rc.7]` heading is the heading this section carried before PR #682; rc.7 stays untagged and unpublished, so its section is history that no release body extracts. The latest-section invariants keep their claims: this entry declares the current registration census, and no coverage claim is introduced.
+>
+> **Method note:** the boundary sits at an entry boundary, chosen so that the rc.8 body stays under the ceiling with margin while keeping as many entries as possible in the release notes; the split adds no text to any existing entry and removes none. `node scripts/check-release-integrity.mjs release-body-create 4.0.0-rc.8 <path> < CHANGELOG.md` was run before and after the edit and returned the exact byte/code-point receipt. Under D-45 no local package-manager, build, lint, test, coverage, audit, or benchmark workload was used; hosted CI remains the validation authority.
+
+### Tests (2373)
+
+**2373 → 2373 source tests.** This revision changes no test declaration: the frozen registration census is unchanged and table-driven cases remain additional. Executable release evidence still belongs to the exact candidate and squash-main SHAs.
+
 ### The Russian lexical normalizer lands as a pure leaf analyzer, proved against the official Snowball corpus (5j.1)
 
 > **TL;DR:** **The project's own morphology study (D-80) recorded the class gap: in the default `unicode61` mode `проект` does not find `проекты` or `проектами` in either lexical signal. This card adds the missing leaf — and nothing else.** `src/ru-normalizer.ts` exports `ruFold` (ё → е), `ruStem` (the official Snowball Russian stemmer, ported), the eligibility rule and `russianDerivedKeys`, which yields at most two derived keys per eligible whole-Cyrillic token. No dictionary, no model, no network, no new dependency, and no index, ranking or query-path change: the sibling FTS5 channel and the derived TF-IDF vector are 5j.2.
@@ -397,6 +409,8 @@ hosted CI is the validation authority.
 > **Bounded claim.** One new unexported helper plus its two call sites. The catalogs' entries, keys, `Object.keys` order and freeze state are unchanged — `Object.keys(EMBEDDING_MODELS)` still returns exactly `["multilingual", "bge"]` — and the resolver error messages, the CLI's unknown-alias branch, doctor's read, the default aliases and every model id are untouched. Three controls: five inherited keys refused by both resolvers with the unknown-alias error; `in` false and bracket lookup `undefined` for the same five on both catalogs; and the known aliases still resolving with the catalog shape and frozen state asserted, so the admission change is pinned not to over-tighten. **Not proven and not claimed:** no arbitrary model download or offline-bypass was demonstrated reachable — the resolvers still throw before any model id is handed onward, and the inherited member was a `Function`, not a plausible id.
 >
 > **Method note:** the premise was mirrored before any edit rather than taken from the finding: a stdlib stand-in of the frozen literal plus `resolveModel`'s exact read-then-truthiness shape admits `toString`, `constructor`, `valueOf` and `__proto__` and returns `hfId=undefined` for each, while the known alias resolves normally. Every lookup site of both catalogs was then read in source — `Object.keys`, optional-chained reads, `in` routing, doctor's read — to confirm none of them depends on a prototype member of the catalog object itself, which is what makes the null prototype safe rather than merely effective. Under D-45 no local test or build was run; hosted CI is the validation authority.
+
+## [4.0.0-rc.7] — 2026-08-31
 
 ### `bump-test-count --check` rejects partial scoped drift even when the anchors agree (P02)
 

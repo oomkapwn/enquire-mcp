@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0-rc.7] — 2026-08-31
+## [4.0.0-rc.8] — 2026-12-11
 
 ### The Russian lexical normalizer lands as a pure leaf analyzer, proved against the official Snowball corpus (5j.1)
 

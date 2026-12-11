@@ -116,6 +116,7 @@ Basic ist auf **13 schreibgeschützte Tools** und **0 Prompts** festgelegt: kein
 
 ```bash
 npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8      # exact prerelease package
+# 4.0.0-rc.8 is not published to the npm registry: install the MCPB bundle attached to the v4.0.0-rc.8 GitHub Release
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>

@@ -110,8 +110,19 @@ function releasePlatformGateProblems(ciText: string, releaseText: string, requir
   const releaseGate = releaseGates[0];
   const releaseGateRun = typeof releaseGate?.run === "string" ? releaseGate.run : "";
   const privilegedJobs = [
-    { id: "npm_publish", needs: ["verify"], condition: null },
-    { id: "github_release", needs: ["verify", "npm_publish"], condition: null },
+    {
+      id: "npm_publish",
+      needs: ["verify"],
+      condition: ["$", "{{ needs.verify.outputs.npm_publication == 'publish' }}"].join("")
+    },
+    {
+      id: "github_release",
+      needs: ["verify", "npm_publish"],
+      condition: [
+        "$",
+        "{{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}"
+      ].join("")
+    },
     {
       id: "mcp_registry",
       needs: ["verify", "npm_publish", "github_release"],

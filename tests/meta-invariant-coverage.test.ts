@@ -288,7 +288,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["cli-parity.test.ts", { count: 6, sha256: "5b349c27f85149d25d497e65ba9d40319cde20ceb1bb81f349cecbaf4d27b90b" }],
   [
     "docker-glama-invariant.test.ts",
-    { count: 1, sha256: "5aaae89a44328f99d976c3d582430e10fb7653a328fb503ce74b960cd74b565f" }
+    { count: 1, sha256: "178fb64e74ffed4d8236c2afcfeb8dfccae616326a4b9921054367ce75f09408" }
   ],
   [
     "docs-consistency.test.ts",
@@ -1012,11 +1012,11 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["release gate parenthesis unescape", "16583318444082ad3aeb51ac8539043867e351417325e5b173db1ea2ea0b48bc"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
-  ["release-check open-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],
-  ["release-check close-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],
-  ["Docker COPY prefix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
-  ["Docker local COPY dot-prefix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
-  ["Docker local COPY slash-suffix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
+  ["release-check open-parenthesis unescape", "ff0deeeaa309c8a70da50d254d91bcdcd858efa99c27f716eb8ffa7afbd81166"],
+  ["release-check close-parenthesis unescape", "ff0deeeaa309c8a70da50d254d91bcdcd858efa99c27f716eb8ffa7afbd81166"],
+  ["Docker COPY prefix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
+  ["Docker local COPY dot-prefix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
+  ["Docker local COPY slash-suffix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
   ["fence block-comment stripping", "6881fea8cc7ad196182cddf064bf3f51f0d3951cef21b4f797b14be121d29017"],
   ["fence line-comment stripping", "6881fea8cc7ad196182cddf064bf3f51f0d3951cef21b4f797b14be121d29017"],
   ["GitHub response CRLF normalization", "6307ef49718eda14526a8dc9b64ed064bb82f48c2ee46c8583f6b149aa0f9ef2"],

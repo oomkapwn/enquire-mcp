@@ -31,10 +31,11 @@ This source guide also documents the `v4.0.0-rc.8` preview. It keeps the v3 tool
 
 ```bash
 npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8
+# 4.0.0-rc.8 is not published to the npm registry: install the MCPB bundle attached to the v4.0.0-rc.8 GitHub Release
 enquire-mcp --version
 ```
 
-Expected output: the newest `@latest` version for the stable path, or exactly `4.0.0-rc.8` after selecting the preview. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each channel.
+Expected output: the newest `@latest` version for the stable path, or exactly `4.0.0-rc.8` after selecting the preview. `4.0.0-rc.8` is not published to the npm registry, so this npm path is unavailable for it: use the MCPB Basic bundle below. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each channel.
 
 ### Alternative preview path — MCPB Basic
 

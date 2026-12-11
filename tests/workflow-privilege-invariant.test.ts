@@ -920,7 +920,7 @@ describe("privileged maintenance workflow invariants", () => {
         replaceOnce(
           release,
           `    if: ${NPM_PUBLICATION_GUARD}\n`,
-          "    if: \${{ needs.verify.outputs.channel == 'latest' }}\n"
+          `    if: \${{ needs.verify.outputs.channel == 'latest' }}\n`
         )
       )
     ).toContain("release-channel-boundary");
@@ -929,7 +929,7 @@ describe("privileged maintenance workflow invariants", () => {
         replaceOnce(
           release,
           `    if: ${GITHUB_RELEASE_GUARD}\n`,
-          "    if: \${{ !cancelled() && needs.verify.result == 'success' }}\n"
+          `    if: \${{ !cancelled() && needs.verify.result == 'success' }}\n`
         )
       )
     ).toContain("release-channel-boundary");

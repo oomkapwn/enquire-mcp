@@ -157,7 +157,7 @@ function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   if (!/v4\.0\.0-rc\.1[\s\S]{0,180}kept on-disk persistence formats compatible/u.test(context)) {
     problems.push("llms-ctx.txt: rc.1 compatibility boundary missing");
   }
-  if (!/current `v4\.0\.0-rc\.7`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
+  if (!/current `v4\.0\.0-rc\.8`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
     problems.push("llms-ctx.txt: current rc.8 persistence boundary missing");
   }
   return problems;

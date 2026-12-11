@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 53, sha256: "9a4a1502ba629b66051b7b59f7812ad13f1f3c2fa1e187f098b63301293d1103" }
+    { count: 53, sha256: "9153984197e919baa57c133adda38e3f5cee5388fd2b5328b775d6cb407857d1" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "31db72cb1610e44b392111a6425d5699062f85bf8b63736fc21739adb8898aea"],
-  ["pdf OCR whitespace normalization", "31db72cb1610e44b392111a6425d5699062f85bf8b63736fc21739adb8898aea"],
-  ["lifecycle whitespace normalization", "b5bf2335ded41f574fbdb5a35dad4439e897019cf827849eb063ff860229d1f4"],
-  ["release gate parenthesis unescape", "9d3f931f66546b9e313c6f6036e2d34c857e6daa74fc5c3407df9e873eeaa9e2"],
+  ["pdf OCR quote normalization", "bd775a78707da6daccd6c601faf6d9867aafc1486a2b55a18d385bc6e9059e04"],
+  ["pdf OCR whitespace normalization", "bd775a78707da6daccd6c601faf6d9867aafc1486a2b55a18d385bc6e9059e04"],
+  ["lifecycle whitespace normalization", "34fd302d71b0fdb4924a192bdf4584241edfc44a3a6b2fc5f3087b10a34c9885"],
+  ["release gate parenthesis unescape", "16583318444082ad3aeb51ac8539043867e351417325e5b173db1ea2ea0b48bc"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],

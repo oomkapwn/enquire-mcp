@@ -29,6 +29,10 @@ const RUNNER_TEMP = `\${{ runner.temp }}`;
 const NPM_TOKEN_SECRET = `\${{ secrets.NPM_TOKEN }}`;
 const PAGES_URL = `\${{ steps.deployment.outputs.page_url }}`;
 const SHA_ARTIFACT_NAME = `pages-\${{ github.sha }}`;
+// D-98 (2026-12-11): the only two reviewed job-level conditions on the release chain. Both are
+// pinned exactly so a future edit cannot widen the decline path without failing this invariant.
+const NPM_PUBLICATION_GUARD = `\${{ needs.verify.outputs.npm_publication == 'publish' }}`;
+const GITHUB_RELEASE_GUARD = `\${{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}`;
 
 function fileSha256(relativePath: string): string {
   return createHash("sha256")
@@ -341,8 +345,8 @@ function releaseWorkflowProblems(source: string): string[] {
     problems.push("release-publication-order");
   }
   if (
-    npmPublish.if !== undefined ||
-    githubRelease.if !== undefined ||
+    npmPublish.if !== NPM_PUBLICATION_GUARD ||
+    githubRelease.if !== GITHUB_RELEASE_GUARD ||
     mcpRegistry.if !== `\${{ needs.verify.outputs.channel == 'latest' }}`
   ) {
     problems.push("release-channel-boundary");
@@ -915,8 +919,17 @@ describe("privileged maintenance workflow invariants", () => {
       releaseWorkflowProblems(
         replaceOnce(
           release,
-          "  npm_publish:\n    name:",
-          `  npm_publish:\n    if: \${{ needs.verify.outputs.channel == 'latest' }}\n    name:`
+          `    if: ${NPM_PUBLICATION_GUARD}\n`,
+          `    if: \${{ needs.verify.outputs.channel == 'latest' }}\n`
+        )
+      )
+    ).toContain("release-channel-boundary");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          `    if: ${GITHUB_RELEASE_GUARD}\n`,
+          `    if: \${{ !cancelled() && needs.verify.result == 'success' }}\n`
         )
       )
     ).toContain("release-channel-boundary");

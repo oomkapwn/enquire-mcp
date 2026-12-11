@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "c668d5e59bb99482711e5adb2fd4fb129fb182828d08b5ea764d0d79429cc6a4";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "a5793d9aa249b0be1c38940a5d16844ef0cf3ace721dbf12a0e96e885ca2beb2";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -288,7 +288,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["cli-parity.test.ts", { count: 6, sha256: "5b349c27f85149d25d497e65ba9d40319cde20ceb1bb81f349cecbaf4d27b90b" }],
   [
     "docker-glama-invariant.test.ts",
-    { count: 1, sha256: "5aaae89a44328f99d976c3d582430e10fb7653a328fb503ce74b960cd74b565f" }
+    { count: 1, sha256: "178fb64e74ffed4d8236c2afcfeb8dfccae616326a4b9921054367ce75f09408" }
   ],
   [
     "docs-consistency.test.ts",
@@ -1012,11 +1012,11 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["release gate parenthesis unescape", "16583318444082ad3aeb51ac8539043867e351417325e5b173db1ea2ea0b48bc"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
-  ["release-check open-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],
-  ["release-check close-parenthesis unescape", "e12c9f3c715151d4535e1531ca2c067e426973eae147b325fbac7b990bd36108"],
-  ["Docker COPY prefix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
-  ["Docker local COPY dot-prefix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
-  ["Docker local COPY slash-suffix stripping", "7fd4250de723b6b6097bc96e159dc3d2c42021f112a37a7aaf08afd0c88e3fc8"],
+  ["release-check open-parenthesis unescape", "ff0deeeaa309c8a70da50d254d91bcdcd858efa99c27f716eb8ffa7afbd81166"],
+  ["release-check close-parenthesis unescape", "ff0deeeaa309c8a70da50d254d91bcdcd858efa99c27f716eb8ffa7afbd81166"],
+  ["Docker COPY prefix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
+  ["Docker local COPY dot-prefix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
+  ["Docker local COPY slash-suffix stripping", "915c8fe2e9c89262a2609f7ac6756aea79046341b8db2d92ad47afb253a9d170"],
   ["fence block-comment stripping", "6881fea8cc7ad196182cddf064bf3f51f0d3951cef21b4f797b14be121d29017"],
   ["fence line-comment stripping", "6881fea8cc7ad196182cddf064bf3f51f0d3951cef21b4f797b14be121d29017"],
   ["GitHub response CRLF normalization", "6307ef49718eda14526a8dc9b64ed064bb82f48c2ee46c8583f6b149aa0f9ef2"],
@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "4372b5de041ed819699a72e2eb9742252ea4288f8017d304e94b020e7c3f85be"],
-  ["release expectation-id normalization", "216eff9af7314736fd58baad1cc76d60c2297e1e56d8174eaa3f049aae4cb1d1"],
-  ["release root-id normalization", "e09e7c3519a5ce59bfae255fd5279116472cd7974d372106b18e4d77dc460417"]
+  ["release case-id normalization", "eac91e5d6c2fb86b11e0a81db6f8bb2bc614750e01f4ad60892a9bf5bc55ee6f"],
+  ["release expectation-id normalization", "2e8bdd8dc15a6771bff52cf7b3fec9f1d4f050a9e591d8db987ea3c23375cc86"],
+  ["release root-id normalization", "498e4d2338dc7fbcb18b7b303426312660221dbe3ed56395d4c784706c1b0b81"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES

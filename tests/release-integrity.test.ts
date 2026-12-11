@@ -82,9 +82,9 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "5345c9c8cf7aabac634703ed294d5ff1284f42db52c21e88c83c987f87e5d8a3";
-const SPLIT_PROJECTION_SHA256 = "25bbf9100be58628432b9b2a0fe17c1b39feaddfad3ddd67858703f119d9dd90";
-const NPM_CI_CONTRACT_FIXTURE_SHA256 = "fa3e0cf4ab4e8c4bb1a28e1ffe1cf4d596eb63ac77839d6466a13a052fc496c2";
+const SPLIT_FIXTURE_SHA256 = "b43907fa6df59980879d14c09e4b90fcb89a06f38508b29db4a00b83b465a3c3";
+const SPLIT_PROJECTION_SHA256 = "7799facfb2539ae8f2cc4e41514b481c87d9a40e374b0f82093cb1a205dee086";
+const NPM_CI_CONTRACT_FIXTURE_SHA256 = "5d846f3bf2706fef71835fa570da257cfcaf684217585fe9e57aa28dad5544aa";
 
 interface WorkflowJob {
   id: number;
@@ -9877,6 +9877,7 @@ function mcpbSplitReleaseProblems(inputs: {
     !exactRecord(verify.permissions, { actions: "read", contents: "read" }) ||
     !exactKeys(npmPublish, [
       "environment",
+      "if",
       "name",
       "needs",
       "outputs",
@@ -9894,13 +9895,25 @@ function mcpbSplitReleaseProblems(inputs: {
     Number(npmPublish["timeout-minutes"]) !== 120 ||
     !exactRecord(npmPublish.permissions, { actions: "read", contents: "read", "id-token": "write" }) ||
     !exactRecord(npmPublish.environment, { name: "npm-publish" }) ||
-    !exactKeys(githubRelease, ["environment", "name", "needs", "permissions", "runs-on", "steps", "timeout-minutes"]) ||
+    npmPublish.if !== `\${{ needs.verify.outputs.npm_publication == 'publish' }}` ||
+    !exactKeys(githubRelease, [
+      "environment",
+      "if",
+      "name",
+      "needs",
+      "permissions",
+      "runs-on",
+      "steps",
+      "timeout-minutes"
+    ]) ||
     githubRelease.name !== "Publish exact GitHub Release assets" ||
     githubRelease["runs-on"] !== "ubuntu-latest" ||
     !exactArray(githubRelease.needs, ["verify", "npm_publish"]) ||
     Number(githubRelease["timeout-minutes"]) !== 120 ||
     !exactRecord(githubRelease.permissions, { actions: "read", contents: "write" }) ||
     !exactRecord(githubRelease.environment, { name: "github-release" }) ||
+    githubRelease.if !==
+      `\${{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}` ||
     !exactKeys(mcpRegistry, [
       "environment",
       "if",
@@ -10199,7 +10212,12 @@ function mcpbContractProblems(inputs: Parameters<typeof legacyMcpbContractProble
     const jobs = yamlRecord(yamlRecord(load(inputs.release))?.jobs);
     splitCandidate = ["verify", "npm_publish", "github_release", "mcp_registry"].some((jobId) => jobId in (jobs ?? {}));
   } catch {
-    return legacyProblems;
+    // D-98 (2026-12-11): a release workflow that cannot be parsed cannot satisfy the exact split
+    // topology either, so it reports the split contract problem next to the parse diagnostic.
+    // The frozen matrix's `github_release` guard mutant lands here because that job now carries
+    // one reviewed job-level `if:`, and a second `if:` key is not parseable YAML. No mutation
+    // call, matcher or case node changed.
+    return [...legacyProblems, MCPB_SPLIT_RELEASE_CONTRACT_PROBLEM];
   }
   if (!splitCandidate) return legacyProblems;
   const replacedLegacyProblems = new Set([

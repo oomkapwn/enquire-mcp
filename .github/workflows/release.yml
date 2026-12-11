@@ -24,6 +24,7 @@ jobs:
       tag: ${{ steps.handoff.outputs.tag }}
       source_sha: ${{ steps.handoff.outputs.source_sha }}
       channel: ${{ steps.handoff.outputs.channel }}
+      npm_publication: ${{ steps.dist_tag.outputs.npm_publication }}
       build_run_id: ${{ steps.mcpb_candidate.outputs.build_run_id }}
       npm_build_run_attempt: ${{ steps.mcpb_candidate.outputs.npm_build_run_attempt }}
       release_body_sha256: ${{ steps.release_body.outputs.sha256 }}
@@ -589,7 +590,46 @@ jobs:
             console.log(releaseChannelForVersion(v));
           ")
           echo "tag=$CHANNEL" >> "$GITHUB_OUTPUT"
-          echo "Publishing $VERSION under dist-tag '$CHANNEL'"
+          # D-98 (2026-12-11): one reviewed, version-bound directive may decline the
+          # registry publication for exactly this release. No file = publish, exactly as
+          # before. A directive naming another version fails closed, so a stale decline
+          # can never silently apply to a later release; a stable channel can never
+          # decline because the MCP Registry record is validated against the published
+          # package.
+          DIRECTIVE_PATH=".github/release-directive.json"
+          NPM_PUBLICATION="publish"
+          if [ -f "$DIRECTIVE_PATH" ]; then
+            if ! /usr/bin/jq -e '
+              type == "object" and
+              (keys | sort) == ["npmPublication", "reason", "schemaVersion", "version"] and
+              .schemaVersion == 1 and
+              (.version | type == "string") and
+              (.npmPublication == "publish" or .npmPublication == "declined") and
+              (.reason | type == "string" and length > 0)
+            ' "$DIRECTIVE_PATH" >/dev/null; then
+              echo "::error::Release publication directive $DIRECTIVE_PATH is malformed; refusing to guess"
+              exit 1
+            fi
+            DIRECTIVE_VERSION=$(/usr/bin/jq -er '.version' "$DIRECTIVE_PATH")
+            DIRECTIVE_DECISION=$(/usr/bin/jq -er '.npmPublication' "$DIRECTIVE_PATH")
+            if [ "$DIRECTIVE_VERSION" != "$VERSION" ]; then
+              echo "::error::Release publication directive names $DIRECTIVE_VERSION but this release is $VERSION; remove or update $DIRECTIVE_PATH"
+              exit 1
+            fi
+            if [ "$DIRECTIVE_DECISION" = "declined" ]; then
+              if [ "$CHANNEL" = "latest" ]; then
+                echo "::error::A stable release cannot decline the registry publication: the MCP Registry record requires the published package"
+                exit 1
+              fi
+              NPM_PUBLICATION="declined"
+            fi
+          fi
+          echo "npm_publication=$NPM_PUBLICATION" >> "$GITHUB_OUTPUT"
+          if [ "$NPM_PUBLICATION" = "publish" ]; then
+            echo "Publishing $VERSION under dist-tag '$CHANNEL'"
+          else
+            echo "Publication of $VERSION to the registry is declined by $DIRECTIVE_PATH; the GitHub Release proceeds without a published package"
+          fi
       - name: Prepare deterministic Basic release records
         env:
           BUILD_CI_RUN_ID: ${{ steps.mcpb_candidate.outputs.build_run_id }}
@@ -1090,6 +1130,9 @@ jobs:
     needs:
       - verify
     runs-on: ubuntu-latest
+    # D-98: the job is skipped only when the verified handoff carries an explicit,
+    # version-bound decline for this exact release. Every other release publishes.
+    if: ${{ needs.verify.outputs.npm_publication == 'publish' }}
     timeout-minutes: 120
     permissions:
       actions: read
@@ -1962,6 +2005,10 @@ jobs:
     needs:
       - verify
       - npm_publish
+    # D-98: a GitHub Release may follow either a successful npm publication or the
+    # one explicit, version-bound decline. Any other npm_publish outcome — failure,
+    # cancellation, or an unexplained skip — still blocks the Release.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:

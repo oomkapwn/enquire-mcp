@@ -109,6 +109,7 @@ Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、�
 
 ```bash
 npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8      # exact prerelease package
+# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>

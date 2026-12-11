@@ -116,6 +116,7 @@ Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**
 
 ```bash
 npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8      # exact prerelease package
+# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>

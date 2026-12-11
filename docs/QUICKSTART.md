@@ -31,7 +31,7 @@ This source guide also documents the `v4.0.0-rc.8` preview. It keeps the v3 tool
 
 ```bash
 npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8
-# 4.0.0-rc.8 is not published to the npm registry: install the MCPB bundle attached to the v4.0.0-rc.8 GitHub Release
+# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
 enquire-mcp --version
 ```
 

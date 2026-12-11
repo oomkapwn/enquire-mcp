@@ -40,7 +40,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:5b0eff418ec0c12fb950512904762ca5afc9c71c8c09968325c2c08fddbf94de",
-        "to": "sha256:b1a1d1450dc4b057d93f65e7af5e279353c24a6389c34b71dbd24e125315f4de"
+        "to": "sha256:39719517f94ffc59e3db9776da0aa6be16aa172d3e5c791fc10ef23ad1015014"
       }
     },
     {
@@ -62,7 +62,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:1837edea6d26a56809da3d2ffd894b680fe1b8603e05d8600f9c4020c34a7177",
-        "to": "sha256:84d26ffbe2a61f9dc1d23d35a6da9042ce87c21dab2a7c4e45572ac4bb8375c4"
+        "to": "sha256:0ef14d379d0a86a7a502add633f778df36eb9317c0ea15edab05e79745e9502b"
       }
     },
     {
@@ -73,7 +73,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:7f2f2986eb158994ec66c45e70d85d62545b1f5803797287bcd735cda9be2abd",
-        "to": "sha256:c5621b1becc3d8ef5eab604a86f7c8a89f5353b4a75029f14de7a4abe3f3d81f"
+        "to": "sha256:7d697c79c283c9cfda6b9afe54b7d9ff19a9b2bb4d4184eb56e5a677095a19c2"
       }
     },
     {
@@ -84,7 +84,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:21a5263ce68c6bb3055324205f1c514309f93e52d16bf6f971730ad4b170a591",
-        "to": "sha256:ea6d19491a6c87dc1ac88575c37c231db36b5d4d32a68e1aa2c961caecfb4b87"
+        "to": "sha256:244107b50a35b02e84bd212d74df7162430149b7f8376db525a9726f8c69de1d"
       }
     },
     {
@@ -205,7 +205,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:c40ef9c2427de9107aa5b64a731ebcd025dd7a67653deb61ff5d18d6a2a93f86"
+        "to": "sha256:fc715477c64416cd5d1c96dc33df6d3f06b7b603a8e053bc8d58ab7c9fb766c1"
       }
     },
     {

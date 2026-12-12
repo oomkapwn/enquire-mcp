@@ -1031,8 +1031,8 @@ jobs:
             "repos/${{ github.repository }}/releases/$RELEASE_ID/assets?per_page=100")
           REMOTE_ASSETS=$(printf '%s' "$ASSET_PAGES" | node scripts/check-release-integrity.mjs \
             flatten-pages asset)
-          RELEASE_STATE=$(jq -n --argjson release "$RELEASE_JSON" --argjson assets "$REMOTE_ASSETS" \
-            '{release: $release, assets: $assets}')
+          RELEASE_STATE=$(jq -s --argjson assets "$REMOTE_ASSETS" <<< "$RELEASE_JSON" \
+            'if length != 1 then error("preflight release snapshot must be one JSON value") end | .[0] as $release | ''{release: $release, assets: $assets}')
           RELEASE_ACTION=$(printf '%s' "$RELEASE_STATE" | release_state | jq -r '.action')
           if [ "$RELEASE_ACTION" != "resume_draft" ] && [ "$RELEASE_ACTION" != "publish_draft" ] && \
              [ "$RELEASE_ACTION" != "reuse_published" ]; then
@@ -2125,7 +2125,7 @@ jobs:
         run: |-
           set -euo pipefail
           {
-            printf '%s  %s\n' '7c0e384376eab7c7c37f4372164d729f61e50078812b5ec5eaead0d3afba58af' '.github/scripts/release-mcpb-github-transaction.sh'
+            printf '%s  %s\n' '893f07acf281b323f7eb62d343e7fdfd99035e43bc05a1cc3c0c79bae5958223' '.github/scripts/release-mcpb-github-transaction.sh'
             printf '%s  %s\n' '42af7c5c8ffc3519dec9c33487d67bfdef52ebf8d7d417baeb8cdea07ad21879' 'scripts/check-release-integrity.mjs'
             printf '%s  %s\n' '31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b' 'scripts/lib/entrypoint.mjs'
           } | sha256sum -c -
@@ -2284,8 +2284,8 @@ jobs:
               "repos/${{ github.repository }}/releases/$RELEASE_ID/assets?per_page=100")
             REMOTE_ASSETS=$(printf '%s' "$ASSET_PAGES" | node scripts/check-release-integrity.mjs \
               flatten-pages asset)
-            RELEASE_STATE=$(jq -n --argjson release "$RELEASE_JSON" --argjson assets "$REMOTE_ASSETS" \
-              '{release: $release, assets: $assets}')
+            RELEASE_STATE=$(jq -s --argjson assets "$REMOTE_ASSETS" <<< "$RELEASE_JSON" \
+              'if length != 1 then error("prepare release snapshot must be one JSON value") end | .[0] as $release | ''{release: $release, assets: $assets}')
             RELEASE_ACTION=$(printf '%s' "$RELEASE_STATE" | release_state | jq -r '.action')
             ACTUAL_TAG=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name')
             ACTUAL_PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease')
@@ -2421,8 +2421,8 @@ jobs:
                 sleep 5
                 continue
               fi
-              RECOVERY_STATE=$(jq -n --argjson release "$RECOVERY_RELEASE" --argjson assets "$RECOVERY_ASSETS" \
-                '{release: $release, assets: $assets}')
+              RECOVERY_STATE=$(jq -s --argjson assets "$RECOVERY_ASSETS" <<< "$RECOVERY_RELEASE" \
+                'if length != 1 then error("recovery release snapshot must be one JSON value") end | .[0] as $release | ''{release: $release, assets: $assets}')
               RECOVERY_ACTION=$(printf '%s' "$RECOVERY_STATE" | release_state | jq -r '.action')
               if [ "$RECOVERY_ACTION" != "resume_draft" ] && [ "$RECOVERY_ACTION" != "publish_draft" ] && \
                  [ "$RECOVERY_ACTION" != "reuse_published" ]; then

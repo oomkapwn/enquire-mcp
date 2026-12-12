@@ -408,6 +408,23 @@ function releaseWorkflowProblems(source: string): string[] {
   if (stdinPayloads.some(([body, needle]) => !body.includes(needle))) {
     problems.push("release-gate-stdin-payload");
   }
+  // The release snapshot carries the release body, so it can also exceed the per-argument limit
+  // (MAX_ARG_STRLEN) and make jq exit 126. No release step may hand it to jq through argv; the
+  // three release-state sites travel through stdin and keep their stream length checked.
+  if (verifyRuns.includes('--argjson release "') || githubRuns.includes('--argjson release "')) {
+    problems.push("release-state-argv-payload");
+  }
+  const releaseStatePayloads: ReadonlyArray<readonly [string, string]> = [
+    [verifyRuns, 'RELEASE_STATE=$(jq -s --argjson assets "$REMOTE_ASSETS" <<< "$RELEASE_JSON"'],
+    [verifyRuns, 'if length != 1 then error("preflight release snapshot must be one JSON value") end'],
+    [githubRuns, 'RELEASE_STATE=$(jq -s --argjson assets "$REMOTE_ASSETS" <<< "$RELEASE_JSON"'],
+    [githubRuns, 'if length != 1 then error("prepare release snapshot must be one JSON value") end'],
+    [githubRuns, 'RECOVERY_STATE=$(jq -s --argjson assets "$RECOVERY_ASSETS" <<< "$RECOVERY_RELEASE"'],
+    [githubRuns, 'if length != 1 then error("recovery release snapshot must be one JSON value") end']
+  ];
+  if (releaseStatePayloads.some(([body, needle]) => !body.includes(needle))) {
+    problems.push("release-state-stdin-payload");
+  }
 
   const privilegedSource = JSON.stringify({ githubRelease, mcpRegistry, npmPublish });
   if (
@@ -980,6 +997,37 @@ describe("privileged maintenance workflow invariants", () => {
         )
       )
     ).toContain("release-gate-stdin-payload");
+    // The release snapshot must stay off argv as well: a payload that returns to argv, and a
+    // stream length that is no longer checked, must both be reported.
+    expect(
+      releaseWorkflowProblems(
+        replaceOccurrence(
+          release,
+          'RELEASE_STATE=$(jq -s --argjson assets "$REMOTE_ASSETS" <<< "$RELEASE_JSON"',
+          'RELEASE_STATE=$(jq -n --argjson release "$RELEASE_JSON" --argjson assets "$REMOTE_ASSETS"',
+          1,
+          2
+        )
+      )
+    ).toContain("release-state-argv-payload");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          'RECOVERY_STATE=$(jq -s --argjson assets "$RECOVERY_ASSETS" <<< "$RECOVERY_RELEASE"',
+          'RECOVERY_STATE=$(jq -n --argjson release "$RECOVERY_RELEASE" --argjson assets "$RECOVERY_ASSETS"'
+        )
+      )
+    ).toContain("release-state-argv-payload");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          'if length != 1 then error("recovery release snapshot must be one JSON value") end',
+          "true"
+        )
+      )
+    ).toContain("release-state-stdin-payload");
     expect(
       releaseWorkflowProblems(
         replaceOnce(

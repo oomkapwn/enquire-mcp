@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -74,7 +74,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **Obsidian 지식 표면 전체** | ✅ Markdown, wikilink, frontmatter, Canvas, Bases, PDF, OCR |
 | **어려운 질문을 위한 agentic retrieval** | ✅ HyDE, sub-question decomposition, context packs, GraphRAG-light, MCP 프롬프트 19개 |
 | **통제권을 잃지 않는 확장성** | ✅ HNSW live update, persistence, adaptive refill, int8 quantization |
-| **프로덕션 신뢰** | ✅ 기본 read-only, privacy filter, 인증 HTTP, semver contracts, 2373 tests, 13 release gates, 검증 가능한 GitHub Release asset 8개 |
+| **프로덕션 신뢰** | ✅ 기본 read-only, privacy filter, 인증 HTTP, semver contracts, 2373 tests, 13 release gates, 검증 가능한 GitHub Release asset 8개(다음 릴리스부터) |
 
 **하나의 Vault. 모든 에이전트. 완전한 검색 스택. 클라우드 종속 없음.**
 
@@ -105,7 +105,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 검토 가능한 데스크톱 번들이 필요하신가요? MCPB Basic
 
-[GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8)는 `enquire-mcp-basic-4.0.0-rc.8.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
+[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)는 `enquire-mcp-basic-4.0.0-rc.9.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
 
 Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**로 제한됩니다. 쓰기, 영구 인덱스, 모델, PDF/OCR, watcher는 없습니다. 실제 데스크톱 GUI, 서명, 디렉터리 승인 및 카탈로그는 유지관리자의 검증이 남아 있습니다. enquire는 serve 중 외부 호출을 시작하지 않지만 요청된 노트 텍스트는 연결된 MCP 클라이언트로 전달되며 해당 클라이언트의 개인정보 보호 조건을 따릅니다.
 
@@ -114,7 +114,7 @@ Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**
 **완전한 하이브리드 성능을 원하시나요?** 하이브리드 사전 점검을 마친 뒤 서버를 시작하세요:
 
 ```bash
-tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
 cd package && pnpm install --prod           # dependencies are installed from the public registry
 pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
@@ -291,7 +291,7 @@ graph LR
 | **단위 테스트 2373개 · 릴리스 필수 CI 검사 13개 · 현재 브랜치 보호 전체 13개** | 현재 검증된 릴리스 상태이며 운영 세부사항은 아래에 고정되어 있습니다. |
 | **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. GitHub Release 게시 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
 | **커버리지** | 라인 ≥86% · 구문 ≥82% · 함수 ≥75% · 브랜치 ≥74% (게이트됨) |
-| **릴리스** | 태그마다 GitHub Release 1개 · semver · 릴리스당 8개 자산 공개(MCPB Basic 번들과 전체 배포 아카이브, 각각 checksum 포함, 추가로 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록) |
+| **릴리스** | 태그마다 GitHub Release 1개 · semver · 다음 릴리스부터 릴리스당 8개 자산 공개(MCPB Basic 번들과 전체 배포 아카이브, 각각 checksum 포함, 추가로 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록) |
 | **안정성** | v3.0+ semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
 
 전체 자세: **[SECURITY.md](./SECURITY.md)** · 안정성 표면: **[STABILITY.md](./STABILITY.md)** · 취약점: `oomkapwn@gmail.com`.
@@ -320,7 +320,7 @@ graph LR
 
 `v2.0` 하이브리드 검색 (BM25+TF-IDF+임베딩 via RRF) · `v2.6` 원격 MCP · `v2.7-2.8` PDF 융합 · `v2.9` BGE 리랭커 · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` 평가 하니스 · `v2.13` HNSW · `v2.14` 상태 유지 세션 · `v2.15` late-chunking · `v2.16` HNSW 영속화 · `v2.17` int8 양자화 · `v3.8.0` stable · `v3.8.7` HTTP 전송 강화 · **`v3.9.0` stable**: OCR된 PDF 워처 임베딩 동기화, 파일 변경 시 HNSW 인메모리 실시간 업데이트, R-10 적응형 HNSW 리필(>66% 제외 시의 과소 반환 문제 해결). · **`v3.10` stable**: 망각을 인식하는 신선도 — `age_days` + `stale` 플래그 + 선택형 `--recency-weight` 재순위 + frontmatter를 인식하는 `obsidian_search`.
 
-채널: GitHub Releases만 — 각 태그는 8개 자산을 공개합니다: MCPB Basic 번들과 전체 배포 아카이브(각각 checksum 포함), 그리고 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록. npm 게시는 중단되었으며 패키지는 동결 상태입니다(`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions). MCP Registry 게시도 중단되었습니다. 전체 변경 로그: **[CHANGELOG.md](./CHANGELOG.md)** · 향후 계획: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+채널: GitHub Releases만 — 다음 릴리스부터 각 태그는 8개 자산을 공개합니다: MCPB Basic 번들과 전체 배포 아카이브(각각 checksum 포함), 그리고 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록. npm 게시는 중단되었으며 패키지는 동결 상태입니다(`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions). MCP Registry 게시도 중단되었습니다. 전체 변경 로그: **[CHANGELOG.md](./CHANGELOG.md)** · 향후 계획: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

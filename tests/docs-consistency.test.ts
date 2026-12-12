@@ -291,15 +291,6 @@ const PUBLIC_READMES = [
   "README.de.md"
 ] as const;
 
-/**
- * Last prerelease the npm registry actually carries (dist-tag `@rc`).
- *
- * While `.github/release-directive.json` declines npm publication for the
- * current version, the public install surfaces must name this package instead
- * of an exact prerelease that the registry will never hold.
- */
-const LAST_PUBLISHED_NPM_PRERELEASE = "4.0.0-rc.3";
-
 function containsExactInteger(text: string, value: number): boolean {
   return new RegExp(`(?:^|\\D)${value}(?:\\D|$)`).test(text);
 }
@@ -668,13 +659,14 @@ function publicTestCommandProblems(markdown: string, actualTests: number): strin
 function hybridOnboardingProblems(
   markdown: string,
   defaultReranker: string,
-  requiredServeFlags: readonly string[],
-  previewVersion: string
+  requiredServeFlags: readonly string[]
 ): string[] {
   const problems: string[] = [];
   // v4 PR A: npm is no longer a distribution channel, so the onboarding must
   // start from the GitHub Release Full archive instead of an npm global install.
-  const install = markdown.indexOf(`enquire-mcp-full-${previewVersion}.tgz`);
+  // The published v4.0.0-rc.9 release predates that archive, so the surfaces
+  // name the version placeholder instead of a file no release carries yet.
+  const install = markdown.indexOf("enquire-mcp-full-<version>.tgz");
   const version = markdown.indexOf("enquire-mcp --version", Math.max(0, install));
   const firstRunCommand = "enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>";
   const firstRunPreview = markdown.indexOf(`${firstRunCommand}\n`, Math.max(0, version));
@@ -687,7 +679,7 @@ function hybridOnboardingProblems(
     Math.max(0, doctor)
   );
   const serve = markdown.indexOf("enquire-mcp serve --vault <path>", Math.max(0, configure));
-  if (install < 0) problems.push("missing exact Full release archive");
+  if (install < 0) problems.push("missing Full release archive name");
   if (version < 0) problems.push("missing version verification");
   if (firstRunPreview < 0) problems.push("missing non-destructive first-run preview");
   if (firstRunApply < 0) problems.push("missing explicit first-run apply");
@@ -3532,8 +3524,10 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       if (!markdown.includes(`/releases/tag/v${version}`)) problems.push("release tag drift");
       if (!markdown.includes(`enquire-mcp-basic-${version}.mcpb`)) problems.push("asset filename drift");
       // v4 PR A: the Full archive is the second acquisition path and must be
-      // named on the same surfaces as the Basic bundle.
-      if (!markdown.includes(`enquire-mcp-full-${version}.tgz`)) problems.push("full archive filename drift");
+      // named on the same surfaces as the Basic bundle. The published
+      // v4.0.0-rc.9 release predates it, so the surfaces name the version
+      // placeholder instead of an exact file that no release carries yet.
+      if (!markdown.includes("enquire-mcp-full-<version>.tgz")) problems.push("full archive filename drift");
       return problems;
     };
     expect(mcpbVersionProblems(readme, packageVersion)).toEqual([]);
@@ -3574,9 +3568,16 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     }
     expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 6), packageVersion)).toEqual([
       "release tag drift",
-      "asset filename drift",
-      "full archive filename drift"
+      "asset filename drift"
     ]);
+    // The Full archive is named by placeholder, so its own NEGATIVE control renames the
+    // placeholder instead of the version.
+    expect(
+      mcpbVersionProblems(
+        replaceAllExactly(readme, "enquire-mcp-full-<version>.tgz", "enquire-mcp-full-0.0.0-stale.tgz", 2),
+        packageVersion
+      )
+    ).toEqual(["full archive filename drift"]);
     expect(readme).toContain("| Complete leadership standard | **enquire-mcp** | Smart Connections");
     expect(readme).toContain("✅ = the complete row is built in");
     expect(readme).toContain("[competitive evidence](./docs/COMPARISON.md#dated-competitive-evidence)");
@@ -4620,39 +4621,21 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
 
   it("all public READMEs carry the complete tier-matched hybrid onboarding sequence", async () => {
     const hybridFlags = tierServeFlags("hybrid");
-    const pkg = JSON.parse(await read("package.json")) as { version?: string };
-    const directiveText = await read(".github/release-directive.json").catch(() => "");
-    const directive =
-      directiveText === "" ? {} : (JSON.parse(directiveText) as { version?: string; npmPublication?: string });
-    const npmDeclined = directive.npmPublication === "declined" && directive.version === pkg.version;
-    const previewVersion = npmDeclined ? LAST_PUBLISHED_NPM_PRERELEASE : (pkg.version ?? "");
     for (const file of PUBLIC_READMES) {
-      const markdown = await read(file);
       expect(
-        hybridOnboardingProblems(markdown, DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion),
+        hybridOnboardingProblems(await read(file), DEFAULT_RERANKER_ALIAS, hybridFlags),
         `${file} hybrid onboarding drift`
       ).toEqual([]);
-      if (npmDeclined) {
-        expect(markdown, `${file} must not offer an unpublished npm prerelease`).not.toContain(
-          `npm install -g @oomkapwn/enquire-mcp@${pkg.version}`
-        );
-      }
-    }
-    if (npmDeclined) {
-      expect(
-        await read("docs/QUICKSTART.md"),
-        "docs/QUICKSTART.md must not offer an unpublished npm prerelease"
-      ).not.toContain(`npm install -g @oomkapwn/enquire-mcp@${pkg.version}`);
     }
 
     const stale =
       "enquire-mcp setup --vault <path>\n" +
       "enquire-mcp serve --vault <path> --persistent-index\n" +
       "enquire-mcp doctor --vault <path>\n";
-    const problems = hybridOnboardingProblems(stale, DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion);
+    const problems = hybridOnboardingProblems(stale, DEFAULT_RERANKER_ALIAS, hybridFlags);
     expect(problems).toContain("missing reranker cache");
     expect(problems).toContain("missing tiered doctor");
-    expect(problems).toContain("missing exact Full release archive");
+    expect(problems).toContain("missing Full release archive name");
     expect(problems).toContain("missing version verification");
     expect(problems).toContain("missing non-destructive first-run preview");
     expect(problems).toContain("missing explicit first-run apply");

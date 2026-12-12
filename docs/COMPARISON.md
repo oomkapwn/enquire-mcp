@@ -216,7 +216,7 @@ boundaries.
 
 Every publication is gated by lint, tests on two Node versions, smoke,
 dependency audit, coverage floors, version consistency, generated docs, and a
-state-driven drift audit. Each GitHub Release publishes 8 assets — the MCPB Basic
+state-driven drift audit. Each GitHub Release from the next tag onward publishes 8 assets — the MCPB Basic
 bundle and the full distribution archive, each with a checksum, plus a content
 manifest, SBOM, third-party licenses and a build/release provenance record tied to
 the release commit.
@@ -249,7 +249,7 @@ freshness, document coverage, agent workflows, privacy controls, and a
 production release discipline—install enquire-mcp.
 
 ```bash
-tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+tar -xzf enquire-mcp-full-<version>.tgz
 cd package && pnpm install --prod
 pnpm link --global
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
@@ -312,7 +312,7 @@ live proof surfaces instead.
 **Identity and links**
 
 - Repository: https://github.com/oomkapwn/enquire-mcp
-- Release: https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8
+- Release: https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9
 - Product page: https://oomkapwn.github.io/enquire-mcp/
 - Documentation:
   https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md
@@ -331,7 +331,7 @@ live proof surfaces instead.
 For a guided, review-before-save client configuration:
 
 ```bash
-tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+tar -xzf enquire-mcp-full-<version>.tgz
 cd package && pnpm install --prod
 pnpm link --global
 enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"
@@ -383,7 +383,7 @@ subcommand is omitted; a configuration without `--vault` is not working.
 - [Retrieval methodology and ablation](https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md)
 - [Security and privacy model](https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md)
 - [Release CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-- [GitHub Release — 8 verified assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8)
+- [GitHub Release — 6 verified assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)
 
 ### Copy-ready community launch
 
@@ -423,7 +423,7 @@ subcommand is omitted; a configuration without `--vault` is not working.
 > A minimal setup is:
 >
 > ```bash
-> tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+> tar -xzf enquire-mcp-full-<version>.tgz
 > cd package && pnpm install --prod
 > pnpm link --global
 > enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"

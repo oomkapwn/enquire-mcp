@@ -87,7 +87,7 @@ git push origin vX.Y.Z
 
 The push of a `v*` tag triggers `.github/workflows/release.yml`, which runs
 lint + build + test and then publishes the GitHub Release. npm publication and
-MCP Registry publication are retired: the release ships 8 GitHub Release assets
+MCP Registry publication are retired: the release ships 8 GitHub Release assets (from the next tag onward; the published `v4.0.0-rc.9` release predates this and carries the 6 Basic assets only)
 (the MCPB Basic bundle and the full distribution archive, each with a checksum,
 plus content manifest, SBOM, third-party licenses and a build/release
 provenance record). No manual publish step is needed.

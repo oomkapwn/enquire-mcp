@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -72,7 +72,7 @@ Votre coffre Obsidian devient une **mémoire à long terme persistante et interr
 | **Toute la surface de connaissance Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF et OCR |
 | **Récupération agentique pour les questions difficiles** | ✅ HyDE, décomposition en sous-questions, context packs, GraphRAG-light et 19 prompts MCP |
 | **Passage à l'échelle sans perdre le contrôle** | ✅ Mises à jour HNSW en direct, persistance, refill adaptatif et quantification int8 |
-| **Confiance en production** | ✅ Lecture seule par défaut, filtres de confidentialité, HTTP authentifié, contrats semver, 2373 tests, 13 gates de publication et 8 actifs vérifiables du GitHub Release |
+| **Confiance en production** | ✅ Lecture seule par défaut, filtres de confidentialité, HTTP authentifié, contrats semver, 2373 tests, 13 gates de publication et 8 actifs vérifiables du GitHub Release à partir de la prochaine version |
 
 **Un coffre. Tous les agents. La pile complète. Aucun verrouillage cloud.**
 
@@ -103,7 +103,7 @@ Connectez-le à n'importe quel client MCP :
 
 ### Un bundle desktop vérifiable ? MCPB Basic
 
-La [GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) fournit `enquire-mcp-basic-4.0.0-rc.8.mcpb` avec sa somme de contrôle, son inventaire, son SBOM, ses notices et sa provenance. Le bundle contient le JavaScript serveur et les dépendances ordinaires ; l'hôte MCPB compatible doit fournir Node.js 22.13 ou plus récent.
+La [GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) fournit `enquire-mcp-basic-4.0.0-rc.9.mcpb` avec sa somme de contrôle, son inventaire, son SBOM, ses notices et sa provenance. Le bundle contient le JavaScript serveur et les dépendances ordinaires ; l'hôte MCPB compatible doit fournir Node.js 22.13 ou plus récent.
 
 Basic est limité à **13 outils en lecture seule** et **0 prompt** : aucune écriture, aucun index persistant, modèle, PDF/OCR ou watcher. Les essais réels de GUI desktop, signature, autorisation du dossier et annuaire restent à valider par le mainteneur. enquire n'émet aucun appel sortant pendant le service, mais le texte demandé est transmis au client MCP connecté et relève ensuite de ses conditions de confidentialité.
 
@@ -112,7 +112,7 @@ Basic est limité à **13 outils en lecture seule** et **0 prompt** : aucune éc
 **Vous voulez toute la puissance hybride ?** Exécutez le preflight hybride, puis démarrez le serveur :
 
 ```bash
-tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
 cd package && pnpm install --prod           # dependencies are installed from the public registry
 pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
@@ -289,7 +289,7 @@ Plus 3 ressources MCP (`obsidian://vault/info`, `obsidian://note/{path}`, `obsid
 | **2373 tests unitaires · 13 contrôles CI requis pour la release · les 13 actuellement protégés** | Posture de publication vérifiée ; le détail opérationnel est fixé ci-dessous. |
 | **CI** | `release.yml` énumère directement **13 gates de release**, tous exécutés sur chaque PR : `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` et `docker`. Le job Windows hostile-filesystem épinglé `test-windows` est un check-run nommé supplémentaire, imposé transitivement comme prérequis bloquant de `smoke`. La protection de branche impose désormais les **13** (snapshot vérifié en direct le 2026-08-21). `test-macos` est le seul job indicatif avec `continue-on-error`. Le gate `docker` construit l'image et exécute des probes bornés du CLI et de l'introspection MCP ; CodeQL exécute deux analyses séparées non protégées via le [default setup de GitHub](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Avant la publication du GitHub Release, `release.yml` revérifie les 13 gates qu'il énumère directement sur le SHA taggé. |
 | **Couverture** | Lignes ≥86 % · instructions ≥82 % · fonctions ≥75 % · branches ≥74 % (sous garde) |
-| **Publications** | Un GitHub Release par tag · semver · 8 actifs publiés par version (bundle MCPB Basic et archive de distribution complète, chacun avec sa somme de contrôle, plus manifeste de contenu, SBOM, licences de tiers et enregistrement de provenance de build/publication) |
+| **Publications** | Un GitHub Release par tag · semver · 8 actifs publiés par version à partir de la prochaine version (bundle MCPB Basic et archive de distribution complète, chacun avec sa somme de contrôle, plus manifeste de contenu, SBOM, licences de tiers et enregistrement de provenance de build/publication) |
 | **Stabilité** | v3.0+ liée au semver — chaque flag CLI, nom d'outil, ressource MCP, prompt et symbole exporté est un contrat |
 
 Posture complète : **[SECURITY.md](./SECURITY.md)** · Surface de stabilité : **[STABILITY.md](./STABILITY.md)** · Vulnérabilités : `oomkapwn@gmail.com`.
@@ -318,7 +318,7 @@ Posture complète : **[SECURITY.md](./SECURITY.md)** · Surface de stabilité : 
 
 `v2.0` récupération hybride (BM25+TF-IDF+embeddings via RRF) · `v2.6` MCP distant · `v2.7-2.8` PDF fondus · `v2.9` reranker BGE · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` harnais d'évaluation · `v2.13` HNSW · `v2.14` sessions à état · `v2.15` late-chunking · `v2.16` persistance HNSW · `v2.17` quantification int8 · `v3.8.0` stable · `v3.8.7` durcissement du transport HTTP · **`v3.9.0` stable** : embed-sync du watcher pour les PDF OCRisés, mise à jour HNSW en mémoire en temps réel lors des modifications de fichiers, refill HNSW adaptatif R-10 (clôt la sous-restitution avec >66 % d'exclusion). · **`v3.10` stable** : fraîcheur consciente de l'oubli — indicateur `age_days` + `stale` + reclassement optionnel `--recency-weight` + `obsidian_search` conscient du frontmatter.
 
-Canal : GitHub Releases uniquement — chaque tag publie 8 actifs : le bundle MCPB Basic et l'archive de distribution complète, chacun avec sa somme de contrôle, plus le manifeste de contenu, le SBOM, les licences de tiers et l'enregistrement de provenance de build/publication. La publication npm est retirée : le paquet est figé (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions) ; la publication MCP Registry est également retirée. Changelog complet : **[CHANGELOG.md](./CHANGELOG.md)** · Plan à venir : **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Canal : GitHub Releases uniquement — chaque tag, à partir de la prochaine version, publie 8 actifs : le bundle MCPB Basic et l'archive de distribution complète, chacun avec sa somme de contrôle, plus le manifeste de contenu, le SBOM, les licences de tiers et l'enregistrement de provenance de build/publication. La publication npm est retirée : le paquet est figé (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions) ; la publication MCP Registry est également retirée. Changelog complet : **[CHANGELOG.md](./CHANGELOG.md)** · Plan à venir : **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

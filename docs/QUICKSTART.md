@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
 
 # Quickstart — enquire-mcp in 5 minutes
 
@@ -21,11 +21,11 @@ From one GitHub Release to a working **long-term memory layer for your AI agents
 
 ## Step 1 — Download the release from GitHub
 
-Every release publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
+Every release from the next tag onward publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
 
-**Basic — MCPB bundle.** The [`v4.0.0-rc.8` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) provides `enquire-mcp-basic-4.0.0-rc.8.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
+**Basic — MCPB bundle.** The [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
 
-1. Download `enquire-mcp-basic-4.0.0-rc.8.mcpb` and its `.sha256` file.
+1. Download `enquire-mcp-basic-4.0.0-rc.9.mcpb` and its `.sha256` file.
 2. Verify the downloaded bundle against that checksum.
 3. Open the `.mcpb` in your compatible host, review its manifest, and choose the one vault directory it may access.
 4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the archive-based configuration in Steps 2–3.
@@ -34,16 +34,16 @@ The manifest exposes exactly these 13 read-only tools: `obsidian_list_notes`, `o
 
 For inspection, the release workflow requires build/release provenance, a deterministic logical-content inventory, a CycloneDX SBOM, and a third-party license/notice inventory before publication. The `.mcpb` byte stream itself is not reproducible because the pinned upstream packer records pack-time metadata. The bundle initiates no outbound calls while serving; note content requested by the connected MCP client leaves enquire's local process boundary and is then governed by that client's privacy terms. Real desktop GUI installation, signing, directory approval, and any public directory listing remain maintainer-gated acceptance work.
 
-**Full — distribution archive.** `enquire-mcp-full-4.0.0-rc.8.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. Unpack it and install its dependencies with pnpm from the public registry:
+**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the next tag onward; the published `v4.0.0-rc.9` release carries the Basic bundle only. Unpack it and install its dependencies with pnpm from the public registry:
 
 ```bash
-tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+tar -xzf enquire-mcp-full-<version>.tgz
 cd package && pnpm install --prod
 pnpm link --global
 enquire-mcp --version
 ```
 
-Expected output: exactly `4.0.0-rc.8`. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
+Expected output: exactly the version of the archive you unpacked. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
 
 For a client-specific install action, run `enquire-mcp configure --client <name> --vault /absolute/path`. The preview prints a native review URI only where the client officially accepts an arbitrary local definition (VS Code), a copy-and-run command where the client exposes one (Claude Code and Codex), and an explicit **copy-only** label where public one-click routes are limited to Marketplace/Registry entries. Every mode includes the exact generated config as the fallback.
 

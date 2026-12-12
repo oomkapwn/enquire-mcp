@@ -310,7 +310,7 @@ Postura completa: **[SECURITY.md](./SECURITY.md)** · Superficie de estabilidad:
 
 ## 🚀 Publicaciones
 
-Canal: `npm install @oomkapwn/enquire-mcp` → última versión estable (`@latest` = v3.11.x). Versión preliminar: `npm install @oomkapwn/enquire-mcp@rc` → el candidato v4 SDK-v2, actualmente `4.0.0-rc.3`; `4.0.0-rc.9` no se publica en npm: su bundle está en el release de GitHub de esa etiqueta. Registro de cambios completo en **[CHANGELOG.md](./CHANGELOG.md)** · Hoja de ruta en **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Canal: `npm install @oomkapwn/enquire-mcp` → última versión estable (`@latest` = v3.11.x). Versión preliminar: `npm install @oomkapwn/enquire-mcp@rc` → el candidato v4 SDK-v2; la etiqueta `@rc` lleva el último RC publicado; `4.0.0-rc.9` no se publica en npm: su bundle está en el release de GitHub de esa etiqueta. Registro de cambios completo en **[CHANGELOG.md](./CHANGELOG.md)** · Hoja de ruta en **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ## 🤝 Cómo contribuir
 

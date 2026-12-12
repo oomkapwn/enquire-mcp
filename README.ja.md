@@ -285,7 +285,7 @@ graph LR
 | **2373 ユニットテスト · リリース必須 CI チェック 13 個 · 現在ブランチ保護対象は全 13 個** | 現在確認済みのリリース状態。運用詳細は下に固定しています。 |
 | **CI** | `release.yml` は **13 個のリリース gate** を直接列挙し、各 PR ですべて実行します（`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic`、`docker`）。固定された Windows hostile-filesystem job `test-windows` は追加の名前付き check-run で、`smoke` のブロッキング前提条件として推移的に強制されます。ブランチ保護は現在 **13 個すべて**を強制します（ブランチ保護スナップショットは 2026-08-21 にライブ確認）。`test-macos` は `continue-on-error` を持つ唯一のアドバイザリ job です。`docker` gate は image を build し、bounded CLI と MCP introspection probe を実行します。CodeQL は [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) により 2 つの独立した未保護分析を実行します。npm publish 前に `release.yml` がタグ付き SHA 上で直接列挙した 13 個の gate を再検証します。 |
 | **カバレッジ** | 行 ≥86% · ステートメント ≥82% · 関数 ≥75% · 分岐 ≥74%（ゲート付き） |
-| **リリース** | タグごとに npm + GitHub リリース · semver · **署名付きビルドプロベナンス**（npm + Sigstore、SLSA Build L2；L3 ジェネレータはロードマップ上） |
+| **リリース** | タグごとに GitHub リリース；このリリースでは npm 公開を拒否 · semver · **署名付きビルドプロベナンス**（npm + Sigstore、SLSA Build L2）は npm に公開済みのリリースのみ；MCPB バンドルは未署名のプロベナンスレコードを同梱 · L3 ジェネレータはロードマップ上 |
 | **安定性** | v3.0+ semver 準拠 —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約 |
 
 完全なスタンス：**[SECURITY.md](./SECURITY.md)** · 安定性サーフェス：**[STABILITY.md](./STABILITY.md)** · 脆弱性：`oomkapwn@gmail.com`。

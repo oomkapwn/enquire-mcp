@@ -231,7 +231,7 @@ Choose enquire-mcp when you want:
 - hybrid Markdown/PDF/OCR recall plus Canvas, Dataview LIST/TABLE, supported
   Base filters, and graph context in one server;
 - read-first security with explicit, bounded writes;
-- reproducible retrieval evidence and a signed release chain;
+- reproducible retrieval evidence and a release chain whose npm-published artifacts carry signed provenance;
 - local ownership without giving up remote MCP access.
 
 The product is intentionally a headless MCP server and CLI. That keeps the

@@ -20414,11 +20414,12 @@ done`;
       const handoffPinnedPath = `\${{ runner.temp }}/release-handoff/release-notes.md`;
       const handoffEnv = {
         EXPECTED_RELEASE_NAME: releaseExpected.name,
-        EXPECTED_RELEASE_BODY: handoffPinnedPath.replace(`\${{ runner.temp }}`, handoffTempRoot),
+        EXPECTED_RELEASE_BODY: join(handoffTempRoot, "release-handoff", "release-notes.md"),
         EXPECTED_RELEASE_BODY_SHA256: handoffReceipt.sha256,
         EXPECTED_RELEASE_BODY_BYTES: String(handoffReceipt.bytes),
         EXPECTED_RELEASE_BODY_CHARS: String(handoffReceipt.chars)
       };
+      expect(handoffPinnedPath.endsWith("release-handoff/release-notes.md")).toBe(true);
       expect(handoffEnv.EXPECTED_RELEASE_BODY).toBe(handoffBodyPath);
       const handoffAbsent = runReleaseIntegrityCli(
         ["release-state", releaseExpected.tag, "true", ...releaseExpected.assetNames],

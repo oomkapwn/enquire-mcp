@@ -51,7 +51,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:e882e1a1df7376efff6464b63fa3cb561af6d03a635bf709ddb310b71d73faab",
-        "to": "sha256:c69a4d926d386328850c9aa6e515b61d9b0f2c27605b5d1e9a93451992aeef58"
+        "to": "sha256:f0f7825a85adbdbcea563241f9f5a6089a632d8caa140975d3b1deebee569729"
       }
     },
     {
@@ -139,7 +139,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:d40e66028c0407d45b05759f698cee4c55bd99311d4c1af92ee3ad90b3c843f3",
-        "to": "sha256:dc17806bb554a03abcf843a4d207ae1270f09b35ebc18d2cd71e0f8aee3ddce5"
+        "to": "sha256:f683225814fd16e06175e99460cccbeb2a38d413365e6312cb3960c6d9b29a38"
       }
     },
     {
@@ -205,7 +205,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:96a70e932462b6bfc4c72bdfab20d33d85123eefcfce496b97b3c14525d7052f"
+        "to": "sha256:dee0c3a189901f6409333161c9150f4c79ae0a44f00f992764e336310389e542"
       }
     },
     {
@@ -216,7 +216,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:001f653fdea304f167faeeb80fc9c512053a964a236b831bbadf0afc1fa2f4e0",
-        "to": "sha256:904ee7ce206426823edeb88d4e6afe6c4630c3c7a6e194fb03f2f34f3962b1f0"
+        "to": "sha256:872c3d1df9d8e4ba0606b6d6ddefb4dbdeb4720b65cb97384268466713409652"
       }
     },
     {
@@ -2225,7 +2225,7 @@
       "reason": "release visibility polling mutation now uses the current exact command fragments",
       "witness": {
         "from": "sha256:a58305a4a1294df735ca210e6ee667469d4349b8d4cf6ea9dab0a45fa3180c09",
-        "to": "sha256:5263b8c2944d052ad02496f410fe28e431806b585c607a02d90b10e30479297e"
+        "to": "sha256:96f322e76acd5a687235ec1df631ad9a0b656e5328c3d3e8ed6c50925b26cc87"
       }
     },
     {
@@ -2243,7 +2243,7 @@
       "reason": "release visibility polling timeout now uses the current exact command fragments",
       "witness": {
         "from": "sha256:71f341d6cfd26e529e8f151a402433719604985206c76515978f45a8a75d6562",
-        "to": "sha256:3ca9c9c65af52eef780ee96d68dbf6e103e3a6cf22cf4d9fc03d432ce9f7409d"
+        "to": "sha256:3a3bbb837c4b10647f287fa18f4100306dce735aed89d35d94e4dd6b2b27fe80"
       }
     },
     {
@@ -2261,7 +2261,7 @@
       "reason": "release visibility failure mutation now uses the current exact command fragments",
       "witness": {
         "from": "sha256:6b5227affb4a0770bd338dd3fc6720b0b12e1c9c4f4274ef0d1de7676f163e0a",
-        "to": "sha256:11e7812858c3137853da03d3a6ba7891c68ef235fc4ba9ab3ec31f34d358762c"
+        "to": "sha256:d2f875f502f6ae8977a5ee47b1ae24c775a9d7163ce2236d4a987f1b31e938dd"
       }
     },
     {
@@ -2711,11 +2711,11 @@
     {
       "id": "release.m627",
       "reason": "split handoff gained a transaction-source digest negative root",
-      "witness": "sha256:1f45c310493dc15ad29d2e598e27a426a9263e40e7f2224424cc33064b9dcea3"
+      "witness": "sha256:96d3b991106a3d26f0140ea4eaa115d505768ef268f99e25c07ae5fe2f813788"
     }
   ],
   "current": {
-    "matrixSourceSha256": "b0408cca742de7641aed9d85b108f382aa6dee7c7ac02ff92fc3b1c52accfe3e",
+    "matrixSourceSha256": "2c75060ef8030913975ddc8a2fd86c6e42fddcc8645cea2584ab3cea32348365",
     "matrixSliceSha256": "650a71faab9b5c4cef3f88f6444f9b480e050256f3ce979c4d134bd55d8cf8ff",
     "legacyCount": 523,
     "declarativeCount": 94,

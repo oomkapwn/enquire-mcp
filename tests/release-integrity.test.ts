@@ -6373,7 +6373,7 @@ function releasePaginationRetryProblems(
         decodeWait: 'ci_wait "CI job strict decode failed',
         terminal: 'if [ "$attempt" -eq 120 ]; then',
         failure: "Exact CI workflow-run job pages remained unstable after 60 minutes",
-        consume: "JSON=$(printf '%s\\n' \"$JOBS\" | jq -s --argjson workflow_run \"$WORKFLOW_RUN\""
+        consume: 'JSON=$(printf \'%s\\n\' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"'
       }
     ],
     [

@@ -143,7 +143,7 @@ function baseQueryApiContractProblems(source: string): string[] {
 function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   const rc1Line = llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.1:**")) ?? "";
   const rc7Line =
-    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.8 current persistence boundary:**")) ?? "";
+    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.9 current persistence boundary:**")) ?? "";
   const problems: string[] = [];
   if (!/on-disk persistence behavior remained compatible with v3 at that release/u.test(rc1Line)) {
     problems.push("llms.txt: rc.1 compatibility boundary missing");
@@ -152,13 +152,13 @@ function v4HistoryAttributionProblems(llms: string, context: string): string[] {
     problems.push("llms.txt: later persistence break attributed to rc.1");
   }
   if (!/exact family suffixes/u.test(rc7Line) || !/metadata format 4/u.test(rc7Line)) {
-    problems.push("llms.txt: current rc.8 persistence boundary missing");
+    problems.push("llms.txt: current rc.9 persistence boundary missing");
   }
   if (!/v4\.0\.0-rc\.1[\s\S]{0,180}kept on-disk persistence formats compatible/u.test(context)) {
     problems.push("llms-ctx.txt: rc.1 compatibility boundary missing");
   }
-  if (!/current `v4\.0\.0-rc\.8`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
-    problems.push("llms-ctx.txt: current rc.8 persistence boundary missing");
+  if (!/current `v4\.0\.0-rc\.9`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
+    problems.push("llms-ctx.txt: current rc.9 persistence boundary missing");
   }
   return problems;
 }
@@ -2054,14 +2054,14 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
     expect(
       v4HistoryAttributionProblems(
         "- **v4.0.0-rc.1:** official SDK; exact family suffixes and metadata format 4.",
-        "published v4.0.0-rc.1 moved transports; current v4.0.0-rc.8 carries it"
+        "published v4.0.0-rc.1 moved transports; current v4.0.0-rc.9 carries it"
       )
     ).toEqual([
       "llms.txt: rc.1 compatibility boundary missing",
       "llms.txt: later persistence break attributed to rc.1",
-      "llms.txt: current rc.8 persistence boundary missing",
+      "llms.txt: current rc.9 persistence boundary missing",
       "llms-ctx.txt: rc.1 compatibility boundary missing",
-      "llms-ctx.txt: current rc.8 persistence boundary missing"
+      "llms-ctx.txt: current rc.9 persistence boundary missing"
     ]);
     expect(
       rollbackRecoveryAgentSurfaceProblems(

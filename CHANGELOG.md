@@ -2,7 +2,15 @@
 
 All notable changes to this project will be documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0-rc.8] — 2026-12-11
+## [4.0.0-rc.9] — 2026-12-12
+
+### 4.0.0-rc.9 — the version bump across all eight surfaces, the rc.9 directive, and the acquisition strings
+
+> **TL;DR:** **The `v4.0.0-rc.8` tag never carried the two GATE-04 fixes, so their entries move to the cycle that actually ships them, and the release directive now names the version it governs.** `package.json`, `package-lock.json`, `src/index.ts`, `server.json`, `mcpb/manifest.json`, the CHANGELOG heading, `CLAUDE.md` and every public acquisition surface advance to `4.0.0-rc.9`; `.github/release-directive.json` binds its `declined` decision to `4.0.0-rc.9`; the two GATE-04 entries leave the `## [4.0.0-rc.8]` section unchanged in wording and land in `## [4.0.0-rc.9]`. No tag, publication or release-run action in this revision: the annotated `v4.0.0-rc.9` tag is created only on the squash-main SHA after a green exact-main run.
+
+> **Bounded claim.** The version moves through the eight surfaces `scripts/check-version-consistency.mjs` pins, plus the two `@rc` markers in `CLAUDE.md`; the `## [4.0.0-rc.9] — 2026-12-12` heading is the first `## [` heading, so the latest-section census and the release-body extractor both read it. The two GATE-04 entries are moved verbatim — no entry is deleted, reordered or reworded — and the rc.8 section keeps every entry the `v4.0.0-rc.8` tag contains. `.github/release-directive.json` keeps its exact four-key schema and changes only `version` and `reason`, so the `dist_tag` step still validates it fail-closed and the stable-channel refusal is untouched. The public surfaces that name the MCPB bundle — eleven READMEs, `docs/QUICKSTART.md`, `llms.txt`, `llms-ctx.txt`, `STABILITY.md`, `SECURITY.md`, `ROADMAP.md` and `docs/api.md` — name `4.0.0-rc.9`, and `tests/docs-consistency.test.ts` follows the two pinned current-version strings. Pin moves: the trusted Vitest bootstrap receipt with its single `ci.yml` carrier (the two version leaves changed), the `docs-consistency.test.ts` mutation-helper census identity with its four reviewed owner digests, and the transition authority emitted for this tree, applied with `scripts/apply-transition-artifact.mjs` with `RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256` following it.
+
+> **Method note:** the two entries were cut and pasted byte-for-byte, and the new section's size was measured with the project's own `node scripts/check-release-integrity.mjs release-body-create 4.0.0-rc.9 <path> < CHANGELOG.md`, which returns the exact byte and code-point receipt under the 125,000 ceiling. The census and owner digests were recomputed read-only from the edited tree with the same AST walk the invariant uses, and that walk first reproduced the pinned values on the unmodified file. Under D-45 no local package-manager, build, lint, test, coverage, audit or OIA workload was run; hosted CI is the validation authority.
 
 ### The release snapshot stops travelling through an exec'd `jq` argv (GATE-04 follow-up)
 
@@ -19,6 +27,12 @@ All notable changes to this project will be documented here. The format follows 
 > **Bounded claim.** Two `jq` invocations in `.github/workflows/release.yml` change (the gate and the candidate payload); the small run object and the artifact list stay arguments, the `{workflow_run, jobs}` and `{workflow_run, jobs, artifacts}` objects and their key order are unchanged, and `node scripts/check-release-integrity.mjs checks "$SHA"` still decides readiness on the exact tag SHA. `releasePollProblems` requires the new assembly, its length check, the `as` binding and the object tail and refuses `--argjson jobs "$JOBS"` in the gate body; the gate's retry-bound pagination spec anchors its `consume` on the stdin assembly; `tests/workflow-privilege-invariant.test.ts` adds the same rule over the `verify` and `github_release` steps plus three negative controls. Pin moves: `verifySteps`, `SPLIT_FIXTURE_SHA256`, `SPLIT_PROJECTION_SHA256`, `NPM_CI_CONTRACT_FIXTURE_SHA256`, the three `release.yml#verify` npm digests with their OIA mirrors, and the trusted Vitest bootstrap receipt with its single `ci.yml` carrier; three emitted transition authorities were applied with `scripts/apply-transition-artifact.mjs` and the three audit owner digests re-pinned. No mutation call, identity or source changed and the frozen matrix slice keeps its digest. No version, tag, publication or release-run action: the `v4.0.0-rc.8` tag and npm are untouched.
 >
 > **Method note:** the payload size was measured from the failing run's own data (75 job attempts, 194,090 bytes) before any edit, and the new construction was checked against the workflow text with the project's own `retryBoundPaginationPairProblems` logic mirrored outside the repository — the old anchor fails on the new body, the new anchor passes, and each of five mutations (argv regression, dropped pipe, displaced consume, dropped run object, dropped length guard) is detected by the pagination spec or the gate-body group. Under D-45 no local package-manager, build, lint, test, coverage, audit or OIA workload was run; hosted CI is the validation authority, and an independent read-only Codex pass reviewed the final tree.
+
+### Tests (2373)
+
+**2373 → 2373 source tests.** This revision changes no test declaration: the frozen registration census is unchanged and table-driven cases remain additional. Executable release evidence still belongs to the exact candidate and squash-main SHAs.
+
+## [4.0.0-rc.8] — 2026-12-11
 
 ### The never-released rc.7 cycle keeps its own section, so the rc.8 release body fits the 125,000 ceiling
 

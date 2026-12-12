@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "4.0.0-rc.8",
+  "version": "4.0.0-rc.9",
   "npmPublication": "declined",
-  "reason": "The npm Trusted Publisher is not linked, so 4.0.0-rc.8 ships as a GitHub Release only. Delete this file to restore npm publication for the next release."
+  "reason": "The maintainer no longer has npm access and will remove npm from the project after this release, so 4.0.0-rc.9 ships as a GitHub Release only. Delete this file to restore npm publication for the next release."
 }

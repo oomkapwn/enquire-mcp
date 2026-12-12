@@ -16,7 +16,7 @@
 
 [![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -71,7 +71,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 | **पूरा Obsidian knowledge surface** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF और OCR |
 | **कठिन सवालों के लिए agentic retrieval** | ✅ HyDE, sub-question decomposition, context packs, GraphRAG-light और 19 MCP prompts |
 | **नियंत्रण छोड़े बिना scale** | ✅ HNSW live updates, persistence, adaptive refill और int8 quantization |
-| **Production trust** | ✅ read-only default, privacy filters, authenticated HTTP, semver contracts, 2373 tests, 13 release gates और SLSA L2 provenance |
+| **Production trust** | ✅ read-only default, privacy filters, authenticated HTTP, semver contracts, 2373 tests, 13 release gates और SLSA L2 provenance केवल npm पर प्रकाशित रिलीज़ के लिए |
 
 **एक vault। हर agent। पूरा retrieval stack। कोई cloud lock-in नहीं।**
 
@@ -101,7 +101,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### समीक्षा योग्य डेस्कटॉप बंडल चाहिए? MCPB Basic
 
-[GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) में `enquire-mcp-basic-4.0.0-rc.8.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ उपलब्ध है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
+[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) में `enquire-mcp-basic-4.0.0-rc.9.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ उपलब्ध है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
 
 Basic में ठीक **13 read-only tools** और **0 prompts** हैं: कोई write, persistent index, model, PDF/OCR या watcher नहीं। वास्तविक desktop GUI, signing, directory approval और catalog की maintainer validation अभी बाकी है। serve करते समय enquire कोई outbound call शुरू नहीं करता, लेकिन मांगा गया note text जुड़े MCP client तक जाता है और उसकी privacy terms के अधीन होता है।
 
@@ -110,8 +110,9 @@ Basic में ठीक **13 read-only tools** और **0 prompts** हैं:
 **पूरी हाइब्रिड शक्ति चाहिए?** हाइब्रिड प्रीफ़्लाइट पूरा करें, फिर सर्व करें:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8      # exact prerelease package
-# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
+# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
+# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
+npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -288,7 +289,7 @@ graph LR
 | **2373 यूनिट टेस्ट · 13 release-required CI जाँच · सभी 13 वर्तमान में branch-protected** | वर्तमान verified release posture; operational detail नीचे pinned है। |
 | **CI** | `release.yml` सीधे **13 release gates** सूचीबद्ध करता है, और हर PR पर ये सभी चलते हैं: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, और `docker`। Pinned Windows hostile-filesystem job `test-windows` एक अतिरिक्त named check-run है, जिसे `smoke` की blocking prerequisite के रूप में transitively लागू किया जाता है। Branch protection अब सभी **13** को लागू करता है (branch-protection snapshot 2026-08-21 को live-verified)। `test-macos` `continue-on-error` वाला एकमात्र सलाहकारी job है। `docker` gate image बनाता है और bounded CLI तथा MCP introspection probes चलाता है; CodeQL [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) के जरिए दो अलग unprotected analysis चलाता है। npm publish से पहले `release.yml` tagged SHA पर सीधे सूचीबद्ध सभी 13 gates की फिर जाँच करता है। |
 | **कवरेज** | लाइनें ≥86% · statements ≥82% · functions ≥75% · branches ≥74% (gated) |
-| **रिलीज़** | प्रति tag npm + GitHub release · semver · **साइन्ड बिल्ड प्रोवेनेंस** (npm + Sigstore, SLSA Build L2; L3 जनरेटर रोडमैप पर) |
+| **रिलीज़** | प्रति tag GitHub release, सिवाय उन टैग के जिनके रन ने कुछ प्रकाशित नहीं किया (टैग `v4.0.0-rc.8` का कोई रिलीज़ नहीं: उसका रन `verify` में विफल रहा); इस रिलीज़ के लिए npm प्रकाशन अस्वीकृत · semver · **साइन्ड बिल्ड प्रोवेनेंस** (npm + Sigstore, SLSA Build L2) केवल npm पर प्रकाशित रिलीज़ के लिए; MCPB बंडल एक अहस्ताक्षरित प्रोवेनेंस रिकॉर्ड रखता है · L3 जनरेटर रोडमैप पर |
 | **स्थिरता** | v3.0+ semver-बाध्य — हर CLI flag, टूल नाम, MCP resource, prompt, निर्यातित symbol एक अनुबंध है |
 
 पूर्ण सुरक्षा-रुख: **[SECURITY.md](./SECURITY.md)** · स्थिरता सतह: **[STABILITY.md](./STABILITY.md)** · भेद्यताएँ: `oomkapwn@gmail.com`।
@@ -317,7 +318,7 @@ graph LR
 
 `v2.0` हाइब्रिड retrieval (BM25+TF-IDF+embeddings, RRF के माध्यम से) · `v2.6` रिमोट MCP · `v2.7-2.8` PDF घुले · `v2.9` BGE reranker · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` eval harness · `v2.13` HNSW · `v2.14` stateful sessions · `v2.15` late-chunking · `v2.16` HNSW persistence · `v2.17` int8 quantization · `v3.8.0` स्थिर · `v3.8.7` HTTP ट्रांसपोर्ट हार्डनिंग · **`v3.9.0` स्थिर**: OCR'd PDF watcher embed-sync, फ़ाइल बदलावों पर HNSW इन-मेमोरी लाइव अपडेट, R-10 अनुकूली HNSW refill (>66% बहिष्कृत under-return को बंद करता है)। · **`v3.10` स्थिर**: भूलने-के-प्रति-सजग ताज़गी — `age_days` + `stale` फ़्लैग + opt-in `--recency-weight` री-रैंकिंग + frontmatter-सजग `obsidian_search`।
 
-चैनल: `npm install @oomkapwn/enquire-mcp` → नवीनतम स्थिर (`@latest` = v3.11.x)। प्री-रिलीज़: `npm install @oomkapwn/enquire-mcp@rc` (नवीनतम release candidate — देखें [CHANGELOG.md](./CHANGELOG.md))। पूर्ण changelog: **[CHANGELOG.md](./CHANGELOG.md)** · आगे की योजना: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**।
+चैनल: `npm install @oomkapwn/enquire-mcp` → नवीनतम स्थिर (`@latest` = v3.11.x)। प्री-रिलीज़: `npm install @oomkapwn/enquire-mcp@rc` → v4 SDK-v2 कैंडिडेट; `@rc` डिस्ट-टैग नवीनतम प्रकाशित RC रखता है; `4.0.0-rc.9` npm पर प्रकाशित नहीं है — उसका बंडल इस टैग के GitHub Release में है। पूर्ण changelog: **[CHANGELOG.md](./CHANGELOG.md)** · आगे की योजना: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**।
 
 ---
 

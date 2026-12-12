@@ -67,9 +67,9 @@ export const SPLIT_CONTRACT_SHA256 = Object.freeze({
   npmProvenanceRun: "40d0777f017b01c6863c0ac9c1a4ec010d50edb55dfb391a68aab87d941d0766",
   npmProvenanceEnv: "b8375b64405b385f2356f12a8b69f0520c44cde60febebd89983f09064509967",
   githubPrepareRun: "4fd21daa75b8455031689f07dddfdb7a4c3a09bf03dbdb32988abb9110028d13",
-  githubPrepareEnv: "3d4684f4fa6612fb11ff060e25cbb4515d4774f5e9dfc065e6db8f3138d4d129",
+  githubPrepareEnv: "fefb4af1c39e0cb9cbbe0c18c5889cdcaab9e7aa6025591fe8bb8370e455d95a",
   githubTransactionRun: "1abda8f3283f580f2365ed10b3e07b6594d845d8547c48179db120219ff3a077",
-  githubTransactionEnv: "1f95dc113eefedaf2a4ed9e05dd9c912a7902ef12c23dc61529da49ef71c3152",
+  githubTransactionEnv: "0b024381ab11e009c8dd89a2a6ae4eba85277afaee808919ea9bd266e72fafcb",
   registryRun: "90547f7522ffb879aa178efc6196e0eb510a9ce4edad8844abd2e92da596e473",
   registryEnv: "45228bb542d06b27d97926a4ffb7db0a6d04edaa3a3f9a891c7e75ea585a6795"
 });

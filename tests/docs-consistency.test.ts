@@ -143,7 +143,7 @@ function baseQueryApiContractProblems(source: string): string[] {
 function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   const rc1Line = llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.1:**")) ?? "";
   const rc7Line =
-    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.8 current persistence boundary:**")) ?? "";
+    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.9 current persistence boundary:**")) ?? "";
   const problems: string[] = [];
   if (!/on-disk persistence behavior remained compatible with v3 at that release/u.test(rc1Line)) {
     problems.push("llms.txt: rc.1 compatibility boundary missing");
@@ -152,13 +152,13 @@ function v4HistoryAttributionProblems(llms: string, context: string): string[] {
     problems.push("llms.txt: later persistence break attributed to rc.1");
   }
   if (!/exact family suffixes/u.test(rc7Line) || !/metadata format 4/u.test(rc7Line)) {
-    problems.push("llms.txt: current rc.8 persistence boundary missing");
+    problems.push("llms.txt: current rc.9 persistence boundary missing");
   }
   if (!/v4\.0\.0-rc\.1[\s\S]{0,180}kept on-disk persistence formats compatible/u.test(context)) {
     problems.push("llms-ctx.txt: rc.1 compatibility boundary missing");
   }
-  if (!/current `v4\.0\.0-rc\.8`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
-    problems.push("llms-ctx.txt: current rc.8 persistence boundary missing");
+  if (!/current `v4\.0\.0-rc\.9`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
+    problems.push("llms-ctx.txt: current rc.9 persistence boundary missing");
   }
   return problems;
 }
@@ -290,6 +290,15 @@ const PUBLIC_READMES = [
   "README.ko.md",
   "README.de.md"
 ] as const;
+
+/**
+ * Last prerelease the npm registry actually carries (dist-tag `@rc`).
+ *
+ * While `.github/release-directive.json` declines npm publication for the
+ * current version, the public install surfaces must name this package instead
+ * of an exact prerelease that the registry will never hold.
+ */
+const LAST_PUBLISHED_NPM_PRERELEASE = "4.0.0-rc.3";
 
 function containsExactInteger(text: string, value: number): boolean {
   return new RegExp(`(?:^|\\D)${value}(?:\\D|$)`).test(text);
@@ -2054,14 +2063,14 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
     expect(
       v4HistoryAttributionProblems(
         "- **v4.0.0-rc.1:** official SDK; exact family suffixes and metadata format 4.",
-        "published v4.0.0-rc.1 moved transports; current v4.0.0-rc.8 carries it"
+        "published v4.0.0-rc.1 moved transports; current v4.0.0-rc.9 carries it"
       )
     ).toEqual([
       "llms.txt: rc.1 compatibility boundary missing",
       "llms.txt: later persistence break attributed to rc.1",
-      "llms.txt: current rc.8 persistence boundary missing",
+      "llms.txt: current rc.9 persistence boundary missing",
       "llms-ctx.txt: rc.1 compatibility boundary missing",
-      "llms-ctx.txt: current rc.8 persistence boundary missing"
+      "llms-ctx.txt: current rc.9 persistence boundary missing"
     ]);
     expect(
       rollbackRecoveryAgentSurfaceProblems(
@@ -4540,12 +4549,28 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
   it("all public READMEs carry the complete tier-matched hybrid onboarding sequence", async () => {
     const hybridFlags = tierServeFlags("hybrid");
     const pkg = JSON.parse(await read("package.json")) as { version?: string };
-    const previewVersion = pkg.version ?? "";
+    const directiveText = await read(".github/release-directive.json").catch(() => "");
+    const directive =
+      directiveText === "" ? {} : (JSON.parse(directiveText) as { version?: string; npmPublication?: string });
+    const npmDeclined = directive.npmPublication === "declined" && directive.version === pkg.version;
+    const previewVersion = npmDeclined ? LAST_PUBLISHED_NPM_PRERELEASE : (pkg.version ?? "");
     for (const file of PUBLIC_READMES) {
+      const markdown = await read(file);
       expect(
-        hybridOnboardingProblems(await read(file), DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion),
+        hybridOnboardingProblems(markdown, DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion),
         `${file} hybrid onboarding drift`
       ).toEqual([]);
+      if (npmDeclined) {
+        expect(markdown, `${file} must not offer an unpublished npm prerelease`).not.toContain(
+          `npm install -g @oomkapwn/enquire-mcp@${pkg.version}`
+        );
+      }
+    }
+    if (npmDeclined) {
+      expect(
+        await read("docs/QUICKSTART.md"),
+        "docs/QUICKSTART.md must not offer an unpublished npm prerelease"
+      ).not.toContain(`npm install -g @oomkapwn/enquire-mcp@${pkg.version}`);
     }
 
     const stale =

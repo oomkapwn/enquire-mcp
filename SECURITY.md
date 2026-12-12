@@ -327,7 +327,7 @@ The `obsidian_embeddings_search` tool plus the `install-model` and `build-embedd
 - If `@huggingface/transformers` failed to install (e.g., user ran `npm install --omit=optional`, or the platform lacks ONNX runtime binaries), the embedding tools and subcommands surface a clean error message pointing the user at `npm install @huggingface/transformers` — never a cryptic module-not-found stack trace.
 - Read-only / TF-IDF / FTS5 surfaces are unaffected. The server starts and serves all v1.x tools normally.
 
-## Published dependency resolution (introduced in v3.11.7-rc.8; current at v4.0.0-rc.8)
+## Published dependency resolution (introduced in v3.11.7-rc.8; current at v4.0.0-rc.9)
 
 npm applies `overrides` only from the root project performing an install. The overrides in enquire's source `package.json` keep its development/release lockfile on patched transitive versions, but they are ignored when the published package is installed as somebody else's dependency. Release CI therefore audits two distinct graphs:
 
@@ -353,7 +353,7 @@ A consumer may report multiple vulnerable package nodes because npm propagates a
 parent packages. Promotion to npm `@latest` still requires a clean published-consumer audit plus the
 separate compatibility, independent-audit and maintainer-authorization gates.
 
-## MCPB Basic boundary (`v4.0.0-rc.8`; introduced in `v4.0.0-rc.2`)
+## MCPB Basic boundary (`v4.0.0-rc.9`; introduced in `v4.0.0-rc.2`)
 
 The Basic bundle is an intentionally narrower distribution profile, not the full npm edition. Its manifest grants one user-selected vault directory and launches a fixed surface of exactly 13 read-only tools with zero prompts. It disables write tools, watcher controls, persistent/on-disk indexes, embedding-model discovery, PDF, and OCR. Recommended search falls back to live in-memory TF-IDF, and the fixed launch contract also refuses to consult a full edition's existing embedding database or watcher-startup guard.
 

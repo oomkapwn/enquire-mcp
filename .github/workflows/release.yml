@@ -2159,7 +2159,7 @@ jobs:
           NODE_OPTIONS: ''
           GH_TOKEN: ${{ github.token }}
           RELEASE_JOB_DEADLINE_EPOCH: ${{ needs.verify.outputs.deadline_epoch }}
-          MCPB_RELEASE_BODY_PATH: release-notes.md
+          MCPB_RELEASE_BODY_PATH: ${{ runner.temp }}/release-handoff/release-notes.md
           MCPB_RELEASE_BODY_SHA256: ${{ needs.verify.outputs.release_body_sha256 }}
           MCPB_RELEASE_BODY_BYTES: ${{ needs.verify.outputs.release_body_bytes }}
           MCPB_RELEASE_BODY_CHARS: ${{ needs.verify.outputs.release_body_chars }}
@@ -2461,7 +2461,7 @@ jobs:
           MCPB_RELEASE_CHANNEL: ${{ needs.verify.outputs.channel }}
           MCPB_RELEASE_VERSION: ${{ needs.verify.outputs.version }}
           MCPB_RELEASE_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
-          MCPB_RELEASE_BODY_PATH: release-notes.md
+          MCPB_RELEASE_BODY_PATH: ${{ runner.temp }}/release-handoff/release-notes.md
           MCPB_RELEASE_BODY_SHA256: ${{ needs.verify.outputs.release_body_sha256 }}
           MCPB_RELEASE_BODY_BYTES: ${{ needs.verify.outputs.release_body_bytes }}
           MCPB_RELEASE_BODY_CHARS: ${{ needs.verify.outputs.release_body_chars }}

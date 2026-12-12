@@ -21,7 +21,7 @@
 [![downloads](https://img.shields.io/npm/dm/@oomkapwn/enquire-mcp.svg?color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-vertrauen)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -76,7 +76,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** f�
 | **Die gesamte Obsidian-Wissensoberfläche** | ✅ Markdown, Wikilinks, Frontmatter, Canvas, Bases, PDF und OCR |
 | **Agentischer Abruf für schwierige Fragen** | ✅ HyDE, Unterfragenzerlegung, Context Packs, GraphRAG-light und 19 MCP-Prompts |
 | **Skalierung ohne Kontrollverlust** | ✅ HNSW-Live-Updates, Persistenz, adaptives Refill und int8-Quantisierung |
-| **Produktionsvertrauen** | ✅ Standardmäßig read-only, Privacy-Filter, authentifiziertes HTTP, Semver-Verträge, 2373 Tests, 13 Release-Gates und SLSA-L2-Provenienz |
+| **Produktionsvertrauen** | ✅ Standardmäßig read-only, Privacy-Filter, authentifiziertes HTTP, Semver-Verträge, 2373 Tests, 13 Release-Gates und SLSA-L2-Provenienz für npm-publizierte Releases |
 
 **Ein Vault. Alle Agenten. Der vollständige Stack. Kein Cloud-Lock-in.**
 
@@ -106,7 +106,7 @@ In jeden MCP-Client einklinken:
 
 ### Ein prüfbares Desktop-Bundle? MCPB Basic
 
-Das [GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) stellt `enquire-mcp-basic-4.0.0-rc.8.mcpb` samt Prüfsumme, Inventar, SBOM, Hinweisen und Herkunftsnachweis bereit. Das Bundle enthält Server-JavaScript und gewöhnliche Abhängigkeiten; ein kompatibler MCPB-Host muss Node.js 22.13 oder neuer bereitstellen.
+Das [GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) stellt `enquire-mcp-basic-4.0.0-rc.9.mcpb` samt Prüfsumme, Inventar, SBOM, Hinweisen und Herkunftsnachweis bereit. Das Bundle enthält Server-JavaScript und gewöhnliche Abhängigkeiten; ein kompatibler MCPB-Host muss Node.js 22.13 oder neuer bereitstellen.
 
 Basic ist auf **13 schreibgeschützte Tools** und **0 Prompts** festgelegt: keine Schreibzugriffe, persistenten Indizes, Modelle, PDF/OCR oder Watcher. Reale Desktop-GUI-, Signatur-, Verzeichnisfreigabe- und Katalogtests durch den Maintainer stehen noch aus. enquire führt beim Serving keine ausgehenden Aufrufe aus; angeforderter Notiztext gelangt jedoch zum verbundenen MCP-Client und unterliegt dessen Datenschutzbedingungen.
 
@@ -115,8 +115,9 @@ Basic ist auf **13 schreibgeschützte Tools** und **0 Prompts** festgelegt: kein
 **Möchten Sie die volle Hybrid-Power?** Schließen Sie den Hybrid-Preflight ab und starten Sie dann den Server:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.8      # exact prerelease package
-# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
+# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
+# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
+npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -291,7 +292,7 @@ Plus 3 MCP-Ressourcen (`obsidian://vault/info`, `obsidian://note/{path}`, `obsid
 | **2373 Unit-Tests · 13 release-erforderliche CI-Checks · alle 13 aktuell branch-geschützt** | Aktuell verifizierte Release-Posture; die operativen Details sind unten fixiert. |
 | **CI** | `release.yml` zählt direkt **13 Release-Gates** auf, die alle auf jedem PR laufen: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` und `docker`. Der gepinnte Windows-Hostile-Filesystem-Job `test-windows` ist ein zusätzlicher benannter Check-Run, der transitiv als blockierende Voraussetzung von `smoke` erzwungen wird. Die Branch-Protection erzwingt jetzt alle **13** davon (Branch-Protection-Snapshot live verifiziert am 2026-08-21). `test-macos` ist der einzige beratende Job mit `continue-on-error`. Das `docker`-Gate baut das Image und führt begrenzte CLI- und MCP-Introspektionsproben aus; CodeQL führt über das [GitHub Default Setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) zwei getrennte ungeschützte Analysen aus. Vor dem npm publish prüft `release.yml` die 13 direkt aufgezählten Gates auf dem getaggten SHA erneut. |
 | **Coverage** | Zeilen ≥86 % · Statements ≥82 % · Funktionen ≥75 % · Branches ≥74 % (abgesichert) |
-| **Releases** | npm + GitHub-Release pro Tag · semver · **signierte Build-Provenienz** (npm + Sigstore, SLSA Build L2; L3-Generator auf der Roadmap) |
+| **Releases** | GitHub-Release pro Tag, außer bei Tags, deren Lauf nichts veröffentlicht hat (das Tag `v4.0.0-rc.8` hat keins: sein Lauf scheiterte in `verify`); die npm-Publikation ist für dieses Release abgelehnt · semver · **signierte Build-Provenienz** (npm + Sigstore, SLSA Build L2) nur für npm-publizierte Releases; das MCPB-Bundle trägt einen unsignierten Provenienz-Datensatz · L3-Generator auf der Roadmap |
 | **Stabilität** | v3.0+ semver-gebunden — jedes CLI-Flag, jeder Tool-Name, jede MCP-Ressource, jeder Prompt und jedes exportierte Symbol ist Vertrag |
 
 Vollständige Haltung: **[SECURITY.md](./SECURITY.md)** · Stabilitätsoberfläche: **[STABILITY.md](./STABILITY.md)** · Sicherheitslücken: `oomkapwn@gmail.com`.
@@ -320,7 +321,7 @@ Vollständige Haltung: **[SECURITY.md](./SECURITY.md)** · Stabilitätsoberfläc
 
 `v2.0` Hybrid-Retrieval (BM25+TF-IDF+Embeddings via RRF) · `v2.6` Remote-MCP · `v2.7-2.8` PDFs eingemischt · `v2.9` BGE-Reranker · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` Eval-Harness · `v2.13` HNSW · `v2.14` zustandsbehaftete Sitzungen · `v2.15` Late-Chunking · `v2.16` HNSW-Persistenz · `v2.17` int8-Quantisierung · `v3.8.0` stable · `v3.8.7` Härtung des HTTP-Transports · **`v3.9.0` stable**: embed-sync des Watchers für OCR-PDFs, HNSW-In-Memory-Live-Update bei Dateiänderungen, R-10 adaptives HNSW-Refill (schließt die >66 %-ausgeschlossene Unterrückgabe). · **`v3.10` stable**: vergessensbewusste Frische — `age_days` + `stale`-Flag + optionales `--recency-weight`-Reranking + frontmatterbewusstes `obsidian_search`.
 
-Kanal: `npm install @oomkapwn/enquire-mcp` → neueste stabile Version (`@latest` = v3.11.x). Vorabversion: `npm install @oomkapwn/enquire-mcp@rc` (der neueste Release-Kandidat — siehe [CHANGELOG.md](./CHANGELOG.md)). Vollständiges Changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Vorausschauender Plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Kanal: `npm install @oomkapwn/enquire-mcp` → neueste stabile Version (`@latest` = v3.11.x). Vorabversion: `npm install @oomkapwn/enquire-mcp@rc` → der v4-SDK-v2-Kandidat; das `@rc`-Dist-Tag trägt den zuletzt veröffentlichten RC; `4.0.0-rc.9` wird nicht auf npm veröffentlicht — sein Bundle liegt im GitHub-Release dieses Tags. Vollständiges Changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Vorausschauender Plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "4.0.0-rc.8",
+  "version": "4.0.0-rc.9",
   "npmPublication": "declined",
-  "reason": "The npm Trusted Publisher is not linked, so 4.0.0-rc.8 ships as a GitHub Release only. Delete this file to restore npm publication for the next release."
+  "reason": "The maintainer no longer has npm access and npm is being removed from the project after this release, so 4.0.0-rc.9 ships as a GitHub Release with the MCPB Basic bundle only; npm users stay on the last published versions (@latest 3.11.6, @rc 4.0.0-rc.3). Delete this file to restore npm publication for the next release."
 }

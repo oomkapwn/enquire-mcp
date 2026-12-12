@@ -82,8 +82,8 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "7fc1eda630b1a63aa0745d1bbe2d6c3e8324f621be47339dc2da74baf79546e1";
-const SPLIT_PROJECTION_SHA256 = "0f2cf50d46267f7b776d58a70c2a7f6880b05faf1ba142e475227c9381c9a77a";
+const SPLIT_FIXTURE_SHA256 = "8889597c1661ed8600bd48f7c9b8245e735cef117de15492e6ad77298d9087c1";
+const SPLIT_PROJECTION_SHA256 = "398cef08a0085f24e9cac997fe965cdda047806da0443ae6d8a95588559be1a6";
 const NPM_CI_CONTRACT_FIXTURE_SHA256 = "bea59759d59989c180afdc5e685a0b3234d14b2d098697c041173a6663a1435d";
 
 interface WorkflowJob {
@@ -7224,7 +7224,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     [prepareStep, uploadStep].every((step) => {
       const env = yamlRecord(step?.env);
       return (
-        env?.MCPB_RELEASE_BODY_PATH === "release-notes.md" &&
+        env?.MCPB_RELEASE_BODY_PATH === `\${{ runner.temp }}/release-handoff/release-notes.md` &&
         env?.MCPB_RELEASE_BODY_SHA256 === `\${{ needs.verify.outputs.release_body_sha256 }}` &&
         env?.MCPB_RELEASE_BODY_BYTES === `\${{ needs.verify.outputs.release_body_bytes }}` &&
         env?.MCPB_RELEASE_BODY_CHARS === `\${{ needs.verify.outputs.release_body_chars }}`
@@ -20393,6 +20393,74 @@ done`;
       ).not.toBe(0);
     } finally {
       removeOwnedScratch(releaseCliScratch);
+    }
+    // The verify→github_release handoff must address the extracted release body by one
+    // canonical absolute path. The bare `release-notes.md` spelling that both
+    // github_release steps used to pass is refused by the evaluator before any release
+    // state is decided, so the pinned `${{ runner.temp }}/release-handoff/release-notes.md`
+    // is exercised here through the real CLI interface, in both directions.
+    const handoffScratch = createOwnedScratch();
+    try {
+      const handoffTempRoot = realpathSync(handoffScratch.path);
+      const handoffRoot = join(handoffTempRoot, "release-handoff");
+      mkdirSync(handoffRoot, { mode: 0o700 });
+      const handoffBodyPath = join(handoffRoot, "release-notes.md");
+      const handoffVersion = releaseExpected.tag.slice(1);
+      const handoffReceipt = createReleaseBodyFile(
+        `## [${handoffVersion}] — 2026-08-10\n${releaseExpected.body}\n`,
+        handoffVersion,
+        handoffBodyPath
+      );
+      const handoffPinnedPath = `\${{ runner.temp }}/release-handoff/release-notes.md`;
+      const handoffEnv = {
+        EXPECTED_RELEASE_NAME: releaseExpected.name,
+        EXPECTED_RELEASE_BODY: handoffPinnedPath.replace(`\${{ runner.temp }}`, handoffTempRoot),
+        EXPECTED_RELEASE_BODY_SHA256: handoffReceipt.sha256,
+        EXPECTED_RELEASE_BODY_BYTES: String(handoffReceipt.bytes),
+        EXPECTED_RELEASE_BODY_CHARS: String(handoffReceipt.chars)
+      };
+      expect(handoffEnv.EXPECTED_RELEASE_BODY).toBe(handoffBodyPath);
+      const handoffAbsent = runReleaseIntegrityCli(
+        ["release-state", releaseExpected.tag, "true", ...releaseExpected.assetNames],
+        JSON.stringify({ release: null, assets: [] }),
+        handoffEnv
+      );
+      expect(handoffAbsent.status).toBe(0);
+      expect(JSON.parse(handoffAbsent.stdout)).toEqual({ action: "create_draft", missing: ["a", "b"] });
+      const handoffDraft = runReleaseIntegrityCli(
+        ["release-state", releaseExpected.tag, "true", ...releaseExpected.assetNames],
+        JSON.stringify({ release: draftRelease, assets: [assetA] }),
+        handoffEnv
+      );
+      expect(handoffDraft.status).toBe(0);
+      expect(JSON.parse(handoffDraft.stdout)).toEqual({ action: "resume_draft", missing: ["b"] });
+      const handoffRelative = runReleaseIntegrityCli(
+        ["release-state", releaseExpected.tag, "true", ...releaseExpected.assetNames],
+        JSON.stringify({ release: null, assets: [] }),
+        { ...handoffEnv, EXPECTED_RELEASE_BODY: "release-notes.md" }
+      );
+      expect(handoffRelative.status).not.toBe(0);
+      expect(handoffRelative.stderr).toMatch(/canonical absolute path/iu);
+      expect(
+        runReleaseIntegrityCli([
+          "release-body-audit",
+          handoffBodyPath,
+          handoffReceipt.sha256,
+          String(handoffReceipt.bytes),
+          String(handoffReceipt.chars)
+        ]).status
+      ).toBe(0);
+      expect(
+        runReleaseIntegrityCli([
+          "release-body-audit",
+          "release-notes.md",
+          handoffReceipt.sha256,
+          String(handoffReceipt.bytes),
+          String(handoffReceipt.chars)
+        ]).status
+      ).not.toBe(0);
+    } finally {
+      removeOwnedScratch(handoffScratch);
     }
     const visibilityCli = runReleaseIntegrityCli(["visibility", "0", "1", "1", "12", "draft"]);
     expect(visibilityCli.status).toBe(0);

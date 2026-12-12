@@ -285,7 +285,7 @@ graph LR
 | **2373 单元测试 · 每个 PR 13 项发布必需 CI 检查 · 当前全部 13 项受分支保护** | 当前已核验的发布态；详细运行说明如下。 |
 | **CI** | `release.yml` 直接列出 **13 项发布门禁**，且每个 PR 都会运行：`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic` 和 `docker`。固定的 Windows hostile-filesystem job `test-windows` 是一个额外的具名 check-run，并作为 `smoke` 的阻断性前置条件被间接强制。当前分支保护已强制全部 **13 项**（分支保护快照在线核验于 2026-08-21）。`test-macos` 是唯一带 `continue-on-error` 的指导性 job。`docker` 门禁会构建镜像并执行有界的 CLI 与 MCP 自省探测；CodeQL 通过 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) 运行两项独立且未受保护的分析。npm publish 前，`release.yml` 会在带 tag 的 SHA 上重新核验其直接列出的全部 13 项门禁。 |
 | **覆盖率** | 行 ≥86% · 语句 ≥82% · 函数 ≥75% · 分支 ≥74%（已设门禁） |
-| **构建发布** | 每个 tag 发布 GitHub Release；本次发布拒绝发布到 npm · 语义化版本 · **签名构建溯源**（npm + Sigstore，SLSA Build L2）仅适用于已发布到 npm 的版本；MCPB 捆绑包附带未签名的溯源记录 · L3 生成器在路线图中 |
+| **构建发布** | 每个 tag 发布 GitHub Release，但运行未发布任何内容的 tag 除外（标签 `v4.0.0-rc.8` 没有 Release：其运行在 `verify` 失败）；本次发布拒绝发布到 npm · 语义化版本 · **签名构建溯源**（npm + Sigstore，SLSA Build L2）仅适用于已发布到 npm 的版本；MCPB 捆绑包附带未签名的溯源记录 · L3 生成器在路线图中 |
 | **稳定性** | v3.0+ 语义化版本约束——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约 |
 
 完整安全模型见 **[SECURITY.md](./SECURITY.md)** · 稳定性边界见 **[STABILITY.md](./STABILITY.md)** · 漏洞反馈：`oomkapwn@gmail.com`。

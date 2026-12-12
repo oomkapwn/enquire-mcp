@@ -292,7 +292,7 @@ graph LR
 | **단위 테스트 2373개 · 릴리스 필수 CI 검사 13개 · 현재 브랜치 보호 전체 13개** | 현재 검증된 릴리스 상태이며 운영 세부사항은 아래에 고정되어 있습니다. |
 | **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. npm publish 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
 | **커버리지** | 라인 ≥86% · 구문 ≥82% · 함수 ≥75% · 브랜치 ≥74% (게이트됨) |
-| **릴리스** | 태그별 GitHub 릴리스; 이번 릴리스는 npm 게시를 거부 · semver · **서명된 빌드 출처 증명** (npm + Sigstore, SLSA Build L2)은 npm에 게시된 릴리스에만 해당; MCPB 번들은 서명되지 않은 출처 레코드를 포함 · L3 생성기는 로드맵에 |
+| **릴리스** | 태그별 GitHub 릴리스, 단 실행이 아무것도 게시하지 않은 태그는 제외 (태그 `v4.0.0-rc.8`에는 릴리스가 없습니다: 실행이 `verify`에서 실패); 이번 릴리스는 npm 게시를 거부 · semver · **서명된 빌드 출처 증명** (npm + Sigstore, SLSA Build L2)은 npm에 게시된 릴리스에만 해당; MCPB 번들은 서명되지 않은 출처 레코드를 포함 · L3 생성기는 로드맵에 |
 | **안정성** | v3.0+ semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
 
 전체 자세: **[SECURITY.md](./SECURITY.md)** · 안정성 표면: **[STABILITY.md](./STABILITY.md)** · 취약점: `oomkapwn@gmail.com`.

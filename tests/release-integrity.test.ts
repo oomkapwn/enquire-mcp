@@ -82,9 +82,9 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "e76cd5e24482efa54f372be2671312256f693fc94f10610340a2c482f4813450";
-const SPLIT_PROJECTION_SHA256 = "57086b45517119d5d43ca7641d1fa1a8d778fe1f28b6eba987e58e558db0319e";
-const NPM_CI_CONTRACT_FIXTURE_SHA256 = "9c98653a0ebfa7d3b890e9402a6b263844c225247abdfaa267720178cad58b51";
+const SPLIT_FIXTURE_SHA256 = "7fc1eda630b1a63aa0745d1bbe2d6c3e8324f621be47339dc2da74baf79546e1";
+const SPLIT_PROJECTION_SHA256 = "0f2cf50d46267f7b776d58a70c2a7f6880b05faf1ba142e475227c9381c9a77a";
+const NPM_CI_CONTRACT_FIXTURE_SHA256 = "bea59759d59989c180afdc5e685a0b3234d14b2d098697c041173a6663a1435d";
 
 interface WorkflowJob {
   id: number;
@@ -7775,6 +7775,22 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   ) {
     problems.push("release authorization snapshots must preserve their exact state and metadata projections");
   }
+  const releaseStatePayloadShim = [
+    "jq() {",
+    '[ "$#" -eq 8 ] && [ "$1" = "-n" ] && [ "$2" = "--argjson" ] && [ "$3" = "release" ] &&',
+    '[ "$5" = "--argjson" ] && [ "$6" = "assets" ]; then',
+    "--rawfile enquire_release <(printf '%s' \"$4\")",
+    "--rawfile enquire_assets <(printf '%s' \"$7\")",
+    "'($enquire_release | fromjson) as $release | ($enquire_assets | fromjson) as $assets | '\"$8\"",
+    'command jq "$@"'
+  ];
+  if (
+    releaseStatePayloadShim.some((needle) => mutationMatchCount(upload, needle) !== 1) ||
+    mutationMatchCount(upload, '$(jq -n --argjson release "') !== 12 ||
+    mutationMatchCount(upload, '--argjson release "') !== 12
+  ) {
+    problems.push("release-state payloads must reach jq through pipes, never an exec'd argv");
+  }
   if (
     mutationMatchCount(upload, projection) !== 5 ||
     mutationMatchCount(
@@ -12453,6 +12469,22 @@ done`;
     ];
     for (const releaseBodyWorkflowMutant of releaseBodyWorkflowMutants) {
       expect(githubReleaseTransactionProblems(releaseBodyWorkflowMutant)).toContain(canonicalReleaseBodyProblem);
+    }
+
+    // The release snapshot must never travel through an exec'd jq argv: a payload that returns to
+    // argv, a missing shim, and an argv fallback must all be reported.
+    const releaseStateArgvProblem = "release-state payloads must reach jq through pipes, never an exec'd argv";
+    const releaseStateArgvMutants = [
+      spliceFirstReleaseBodyLiteral(
+        releaseBodyWorkflow,
+        "--rawfile enquire_release <(printf '%s' \"$4\")",
+        "--argjson release \"$4\""
+      ),
+      spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, "jq() {", "jq_payload_shim() {"),
+      spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, 'command jq "$@"', 'command jq -n --argjson release "$4"')
+    ];
+    for (const releaseStateArgvMutant of releaseStateArgvMutants) {
+      expect(githubReleaseTransactionProblems(releaseStateArgvMutant)).toContain(releaseStateArgvProblem);
     }
 
     const oracleSource = readFileSync(new URL("./release-integrity.test.ts", import.meta.url), "utf8");

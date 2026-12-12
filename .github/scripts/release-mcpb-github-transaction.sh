@@ -140,6 +140,24 @@ release_state() {
     "$(basename "$ASSET")" "$(basename "$ASSET.sha256")" "$(basename "$CONTENT")" \
     "$(basename "$SBOM")" "$(basename "$LICENSES")" "$(basename "$ASSET.provenance.json")"
 }
+# One exec argument is capped at 32 pages (MAX_ARG_STRLEN, 131072 bytes) while
+# shell function arguments are not, so a release snapshot must never reach an
+# exec'd jq argv: above that cap jq exits 126 and the transaction dies before
+# any check runs. Every release-state call site stays verbatim and hands its two
+# payloads to this function, which rebinds them from pipes so only the small
+# program text reaches the real jq. fromjson keeps the --argjson parse contract,
+# so an empty, malformed or multi-value payload still fails closed.
+jq() {
+  if [ "$#" -eq 8 ] && [ "$1" = "-n" ] && [ "$2" = "--argjson" ] && [ "$3" = "release" ] &&
+    [ "$5" = "--argjson" ] && [ "$6" = "assets" ]; then
+    command jq -n \
+      --rawfile enquire_release <(printf '%s' "$4") \
+      --rawfile enquire_assets <(printf '%s' "$7") \
+      '($enquire_release | fromjson) as $release | ($enquire_assets | fromjson) as $assets | '"$8"
+    return
+  fi
+  command jq "$@"
+}
 assert_remote_tag_identity() {
   if ! TAG_REF_JSON=$(gh_read api \
     "repos/$MCPB_RELEASE_REPOSITORY/git/ref/tags/$TAG"); then

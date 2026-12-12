@@ -232,6 +232,10 @@ jobs:
             WORKFLOW_RUN=$(printf '%s' "$CI_RUNS" | jq '.[0]')
             WORKFLOW_RUN_ID=$(printf '%s' "$WORKFLOW_RUN" | jq -er \
               '.id | select(type == "number" and . > 0 and floor == . and . <= 9007199254740991)')
+            # GATE-04: the jobs list is read with filter=all, so one CI run carries every attempt
+            # of every job and that list can exceed the per-argument limit (MAX_ARG_STRLEN), which
+            # makes jq fail with status 126. The jobs list therefore travels through stdin and the
+            # stream must hold exactly one jobs list; the small run object stays an argument.
             if ! JOB_PAGES=$(gh_read api --paginate --slurp \
               "repos/${{ github.repository }}/actions/runs/$WORKFLOW_RUN_ID/jobs?filter=all&per_page=100"); then
               if [ "$attempt" -eq 120 ]; then
@@ -249,10 +253,6 @@ jobs:
               ci_wait "CI job strict decode failed (attempt $attempt/120) — restarting at page 1 in 30s..."
               continue
             fi
-            # GATE-04: the jobs list is read with filter=all, so one CI run carries every attempt
-            # of every job and that list can exceed the per-argument limit (MAX_ARG_STRLEN), which
-            # makes jq exit 126. The jobs list travels through stdin and the stream must hold
-            # exactly one jobs list; the small run object stays an argument.
             JSON=$(printf '%s\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN" '
               if length != 1 then error("release gate payload must be exactly one jobs list") end
               | .[0] as $jobs

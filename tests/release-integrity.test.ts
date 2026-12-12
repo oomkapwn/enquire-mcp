@@ -82,9 +82,9 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "6feaf8b3e76c9a87a4988cc1a119796c92cb85af2780284aedcf0423536800cf";
-const SPLIT_PROJECTION_SHA256 = "b1e127665c19a347a3bc4245a22f5e39dbd4309b0405a61a21175387664b4a42";
-const NPM_CI_CONTRACT_FIXTURE_SHA256 = "166bc19e73aff04ac524cf794b1c5da499bfc6e30d4b4fa0de3a3d9a9af65bee";
+const SPLIT_FIXTURE_SHA256 = "e76cd5e24482efa54f372be2671312256f693fc94f10610340a2c482f4813450";
+const SPLIT_PROJECTION_SHA256 = "57086b45517119d5d43ca7641d1fa1a8d778fe1f28b6eba987e58e558db0319e";
+const NPM_CI_CONTRACT_FIXTURE_SHA256 = "9c98653a0ebfa7d3b890e9402a6b263844c225247abdfaa267720178cad58b51";
 
 interface WorkflowJob {
   id: number;
@@ -6373,7 +6373,7 @@ function releasePaginationRetryProblems(
         decodeWait: 'ci_wait "CI job strict decode failed',
         terminal: 'if [ "$attempt" -eq 120 ]; then',
         failure: "Exact CI workflow-run job pages remained unstable after 60 minutes",
-        consume: "JSON=$(jq"
+        consume: "JSON=$(printf '%s\\n' \"$JOBS\" | jq -s --argjson workflow_run \"$WORKFLOW_RUN\""
       }
     ],
     [

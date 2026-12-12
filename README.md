@@ -25,7 +25,7 @@
 [![downloads](https://img.shields.io/npm/dm/@oomkapwn/enquire-mcp.svg?color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-trust)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -71,7 +71,7 @@ One install turns your existing vault into a **persistent, queryable knowledge d
 > 5. **A clear data boundary.** enquire initiates zero outbound calls during serve and sends no telemetry. It returns requested context only to the MCP client you connect; that client's own privacy terms govern any later cloud processing. See the exact [privacy policy](./SECURITY.md#privacy-policy).
 > 6. **Vendor-neutral memory.** Your source knowledge remains in portable files. Switch agents or model providers without rebuilding a proprietary memory silo.
 
-**47 tools · 19 MCP prompts · 2373 declared test registrations · 50+ languages · v3.11.x stable + v4 SDK-v2 preview · semver-bound · MIT · npm build provenance (SLSA L2).**
+**47 tools · 19 MCP prompts · 2373 declared test registrations · 50+ languages · v3.11.x stable + v4 SDK-v2 preview · semver-bound · MIT · npm build provenance (SLSA L2) on npm-published releases.**
 
 ---
 
@@ -93,7 +93,7 @@ Most alternatives solve one layer: an in-app similarity panel, a capable search 
 | **Per-signal scores + stage-by-stage explanations** | ✅ | ✕ | ✕ | ✕ |
 | **One-generation live scan → FTS → ML → HNSW + quarantine** | ✅ | ✕ | ✕ | ✕ |
 | **47 tools + 19 MCP prompts + semver-bound MCP contract** | ✅ | ✕ | ✕ | ✕ |
-| **2373 declared test registrations + 13 release gates + signed npm provenance** | ✅ | ✕ | ✕ | ✕ |
+| **2373 declared test registrations + 13 release gates + signed npm provenance on npm-published releases** | ✅ | ✕ | ✕ | ✕ |
 
 <sub>✅ = the complete row is built in. ✕ = the complete combination was not documented on the reviewed public product surface; a project may implement part of the row or add it later. Review date: 2026-07-30. Exact source snapshots and row-by-row boundaries: [competitive evidence](./docs/COMPARISON.md#dated-competitive-evidence).</sub>
 
@@ -145,8 +145,9 @@ The output is honest about each client's install boundary: **VS Code gets its of
 **Want full hybrid power?** Complete the hybrid preflight, then serve:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.9      # exact prerelease package
-# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
+# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
+# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
+npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -344,7 +345,7 @@ Plus 3 MCP resources (`obsidian://vault/info`, `obsidian://note/{path}`, `obsidi
 | **2373 declared test registrations · 13 release-required CI checks · all 13 branch-protected** | Current verified release posture; the operational breakdown is pinned below. |
 | **CI** | `release.yml` directly enumerates **13 release gate contexts**, all run on every PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, and `docker`. The pinned `test-windows` hostile-filesystem and startup-interlock job is an additional named check-run enforced transitively as a blocking prerequisite of `smoke`; `protocol-conformance` aggregates blocking Linux + Windows official-client lanes, `package-consumer` aggregates blocking Linux, Windows, and macOS packed-install lanes, and `mcpb-basic` verifies one exact Linux-built bundle on all three OSes. Branch protection now enforces all **13** contexts (live-verified 2026-08-21 for the branch-protection snapshot). `test-macos` is the only `continue-on-error` advisory job. The `docker` gate builds the image and completes bounded CLI plus MCP introspection probes; CodeQL runs two separate unprotected analyses via [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Before npm publish, `release.yml` re-verifies all 13 directly listed gates on the tagged SHA. |
 | **Coverage** | Lines ≥86% · statements ≥82% · functions ≥75% · branches ≥74% (gated) |
-| **Releases** | npm + GitHub release per tag · semver · **signed build provenance** (npm + Sigstore, SLSA Build L2; L3 generator on the roadmap) |
+| **Releases** | GitHub Release per tag · npm publication is declined for this release by `.github/release-directive.json` · semver · **signed build provenance** (npm + Sigstore, SLSA Build L2) on npm-published releases; the MCPB bundle ships an unsigned provenance record · L3 generator on the roadmap |
 | **Stability** | v3 remains the `@latest` semver-bound stable line. The `v4.0.0-rc.9` preview preserves tool/prompt/resource, CLI, privacy and write-gate behavior while intentionally changing `buildMcpServer()`'s nominal SDK type, requiring exact family suffixes for custom persistence paths, and migrating HNSW persistence to immutable generations plus a meta-last digest pointer; see [STABILITY.md](./STABILITY.md) |
 
 Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY.md](./SECURITY.md)** · Stability surface: **[STABILITY.md](./STABILITY.md)** · Vulns: `oomkapwn@gmail.com`.

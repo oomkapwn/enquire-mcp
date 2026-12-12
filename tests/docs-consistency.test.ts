@@ -291,6 +291,15 @@ const PUBLIC_READMES = [
   "README.de.md"
 ] as const;
 
+/**
+ * Last prerelease the npm registry actually carries (dist-tag `@rc`).
+ *
+ * While `.github/release-directive.json` declines npm publication for the
+ * current version, the public install surfaces must name this package instead
+ * of an exact prerelease that the registry will never hold.
+ */
+const LAST_PUBLISHED_NPM_PRERELEASE = "4.0.0-rc.3";
+
 function containsExactInteger(text: string, value: number): boolean {
   return new RegExp(`(?:^|\\D)${value}(?:\\D|$)`).test(text);
 }
@@ -4540,12 +4549,28 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
   it("all public READMEs carry the complete tier-matched hybrid onboarding sequence", async () => {
     const hybridFlags = tierServeFlags("hybrid");
     const pkg = JSON.parse(await read("package.json")) as { version?: string };
-    const previewVersion = pkg.version ?? "";
+    const directiveText = await read(".github/release-directive.json").catch(() => "");
+    const directive =
+      directiveText === "" ? {} : (JSON.parse(directiveText) as { version?: string; npmPublication?: string });
+    const npmDeclined = directive.npmPublication === "declined" && directive.version === pkg.version;
+    const previewVersion = npmDeclined ? LAST_PUBLISHED_NPM_PRERELEASE : (pkg.version ?? "");
     for (const file of PUBLIC_READMES) {
+      const markdown = await read(file);
       expect(
-        hybridOnboardingProblems(await read(file), DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion),
+        hybridOnboardingProblems(markdown, DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion),
         `${file} hybrid onboarding drift`
       ).toEqual([]);
+      if (npmDeclined) {
+        expect(markdown, `${file} must not offer an unpublished npm prerelease`).not.toContain(
+          `npm install -g @oomkapwn/enquire-mcp@${pkg.version}`
+        );
+      }
+    }
+    if (npmDeclined) {
+      expect(
+        await read("docs/QUICKSTART.md"),
+        "docs/QUICKSTART.md must not offer an unpublished npm prerelease"
+      ).not.toContain(`npm install -g @oomkapwn/enquire-mcp@${pkg.version}`);
     }
 
     const stale =

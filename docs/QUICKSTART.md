@@ -27,15 +27,14 @@ For the stable zero-setup server shown in Step 3, install `@latest`:
 npm install -g @oomkapwn/enquire-mcp
 ```
 
-This source guide also documents the `v4.0.0-rc.9` preview. It keeps the v3 tool/prompt/resource and CLI surface while moving to the official MCP SDK v2: modern `2026-07-28` and supported legacy clients share one registration factory, with strict no-downgrade routing and remote protocol/package gates. It also includes the tier-aware source-preserving doctor, preview-first `first-run`, verified client-specific install actions, explicit q8 local embedding weights, and the literal Node 22.13.0 runtime floor. npm `@latest` remains stable v3; to exercise v4, install this exact prerelease globally and keep preparation plus generated runtime on this one installation:
+This source guide also documents the `v4.0.0-rc.9` preview. It keeps the v3 tool/prompt/resource and CLI surface while moving to the official MCP SDK v2: modern `2026-07-28` and supported legacy clients share one registration factory, with strict no-downgrade routing and remote protocol/package gates. It also includes the tier-aware source-preserving doctor, preview-first `first-run`, verified client-specific install actions, explicit q8 local embedding weights, and the literal Node 22.13.0 runtime floor. npm `@latest` remains stable v3; to exercise v4 from the registry, install the last published prerelease globally and keep preparation plus generated runtime on this one installation:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.9
-# this exact prerelease is not published to the npm registry: install the MCPB bundle attached to its GitHub Release
+npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease (@rc)
 enquire-mcp --version
 ```
 
-Expected output: the newest `@latest` version for the stable path, or exactly `4.0.0-rc.9` after selecting the preview. `4.0.0-rc.9` is not published to the npm registry, so this npm path is unavailable for it: use the MCPB Basic bundle below. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each channel.
+Expected output: the newest `@latest` version for the stable path, or exactly `4.0.0-rc.3` after selecting the prerelease. `4.0.0-rc.9` is not published to the npm registry, so this npm path is unavailable for it: use the MCPB Basic bundle below. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each channel.
 
 ### Alternative preview path — MCPB Basic
 

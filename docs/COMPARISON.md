@@ -146,7 +146,7 @@ private branches, future releases, or unadvertised behavior.
 | **Local scale controls** | HNSW, int8 vectors, persistence, live watcher updates, and adaptive refill | Dense retrieval stays practical as a real vault grows |
 | **Remote-agent readiness** | Streamable HTTP, exact-Origin admission, bearer auth, CORS, rate/session/connection bounds | The same vault can safely serve local and remote MCP clients |
 | **Safe defaults** | Read-only by default, explicit write gate, privacy filters, dry-run support | Agents receive the minimum authority they need |
-| **Release trust** | 13 release gates, signed npm provenance, semver contracts | Buyers can verify both behavior and package origin |
+| **Release trust** | 13 release gates, semver contracts, signed npm provenance on npm-published releases | Buyers can verify behavior; package origin is attestable only for npm-published releases |
 
 ## Proof surface
 
@@ -161,7 +161,7 @@ These numbers are derived from the current repository and guarded by CI:
 | Supported embedder languages | **50+** |
 | Default write posture | **Off / read-only** |
 | Outbound calls initiated by enquire during serve | **Zero** |
-| Package provenance | **Sigstore / SLSA Build L2** |
+| Package provenance | **Sigstore / SLSA Build L2** on npm-published releases; the MCPB bundle ships an unsigned provenance record |
 
 Retrieval quality is measured separately from feature inventory. The
 [reproducible 60-query ablation](./benchmarks.md) publishes MRR, NDCG@10,

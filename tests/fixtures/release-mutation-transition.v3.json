@@ -40,7 +40,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:5b0eff418ec0c12fb950512904762ca5afc9c71c8c09968325c2c08fddbf94de",
-        "to": "sha256:39719517f94ffc59e3db9776da0aa6be16aa172d3e5c791fc10ef23ad1015014"
+        "to": "sha256:60e8c0fe20006eaf605e1e7968a82c9152abe1a9dc79b338c981f4bbcbcf8073"
       }
     },
     {
@@ -62,7 +62,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:1837edea6d26a56809da3d2ffd894b680fe1b8603e05d8600f9c4020c34a7177",
-        "to": "sha256:0ef14d379d0a86a7a502add633f778df36eb9317c0ea15edab05e79745e9502b"
+        "to": "sha256:2e703d1bd2f7aa29812465425bd9c3e348e70d82e684357682774eb262f944d3"
       }
     },
     {
@@ -73,7 +73,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:7f2f2986eb158994ec66c45e70d85d62545b1f5803797287bcd735cda9be2abd",
-        "to": "sha256:7d697c79c283c9cfda6b9afe54b7d9ff19a9b2bb4d4184eb56e5a677095a19c2"
+        "to": "sha256:a9fe17e0b2b35a310a8fd12e1bc3b46ef5ec73b0f50375f8a5a86b88e98ed296"
       }
     },
     {
@@ -84,7 +84,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:21a5263ce68c6bb3055324205f1c514309f93e52d16bf6f971730ad4b170a591",
-        "to": "sha256:244107b50a35b02e84bd212d74df7162430149b7f8376db525a9726f8c69de1d"
+        "to": "sha256:e5e0a664f4bbafb8085e3a70f634d02ab7e7b9770f7009ac48f6cceebb067dcb"
       }
     },
     {
@@ -205,7 +205,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:dee0c3a189901f6409333161c9150f4c79ae0a44f00f992764e336310389e542"
+        "to": "sha256:6e3a6e50d00b4b27130a6b81d7dc3dd31ddb3e61e270667af46b8d015ebf52a0"
       }
     },
     {

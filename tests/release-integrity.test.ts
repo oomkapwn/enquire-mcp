@@ -12478,7 +12478,7 @@ done`;
       spliceFirstReleaseBodyLiteral(
         releaseBodyWorkflow,
         "--rawfile enquire_release <(printf '%s' \"$4\")",
-        "--argjson release \"$4\""
+        '--argjson release "$4"'
       ),
       spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, "jq() {", "jq_payload_shim() {"),
       spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, 'command jq "$@"', 'command jq -n --argjson release "$4"')

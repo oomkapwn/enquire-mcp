@@ -161,9 +161,9 @@ export const SPLIT_CONTRACT_SHA256 = Object.freeze({
   handoffAssembly: "7b7c814ed22e912b17a378312246f621339fc7768e8ce31dd514f6482ab3af3c",
   handoffDownload: "86f1e4d643035bfbeb2d7eb5554c45e31e9416ba72ef2152428731046c532832",
   githubPrepareRun: "7b616432321933651c08e5bbafec8613bcbb35fe0c497cc244f503b9772ceebe",
-  githubPrepareEnv: "3d4684f4fa6612fb11ff060e25cbb4515d4774f5e9dfc065e6db8f3138d4d129",
+  githubPrepareEnv: "fefb4af1c39e0cb9cbbe0c18c5889cdcaab9e7aa6025591fe8bb8370e455d95a",
   githubTransactionRun: "1abda8f3283f580f2365ed10b3e07b6594d845d8547c48179db120219ff3a077",
-  githubTransactionEnv: "1f95dc113eefedaf2a4ed9e05dd9c912a7902ef12c23dc61529da49ef71c3152"
+  githubTransactionEnv: "0b024381ab11e009c8dd89a2a6ae4eba85277afaee808919ea9bd266e72fafcb"
 });
 
 const reviewedIdentityBody = (entries: ReadonlyArray<readonly [string, string]>) =>

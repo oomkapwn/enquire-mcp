@@ -124,12 +124,26 @@ const retiredRows = (doc) =>
   (doc.identityTransitions ?? []).filter((row) => !("newId" in row)).map((row) => row.oldId);
 const successorRows = (doc) =>
   (doc.identityTransitions ?? []).filter((row) => "newId" in row).map((row) => row.newId);
+// The transition module's own row contract: a retired identity carries one canonical
+// historical witness string, a successor carries the from/to pair. `in` throws on a
+// string witness, so the shape is checked before any field is read.
+const CANONICAL_WITNESS = /^sha256:[0-9a-f]{64}$/u;
+const isCanonicalWitness = (value) => typeof value === "string" && CANONICAL_WITNESS.test(value);
+const isWitnessPair = (value) =>
+  value !== null &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  isCanonicalWitness(value.from) &&
+  isCanonicalWitness(value.to);
 for (const row of artifact.identityTransitions ?? []) {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) {
+    fail("every identity transition row must be an object");
+  }
   const hasNewId = "newId" in row;
-  if (hasNewId && !("from" in row.witness) && !("to" in row.witness)) {
+  if (hasNewId && !isWitnessPair(row.witness)) {
     fail(`identity successor ${row.oldId} must carry a from/to witness pair`);
   }
-  if (!hasNewId && !("from" in row.witness)) {
+  if (!hasNewId && !isCanonicalWitness(row.witness)) {
     fail(`retired identity ${row.oldId} must carry its historical witness`);
   }
 }

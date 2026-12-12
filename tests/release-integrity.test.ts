@@ -70,8 +70,8 @@ import {
   SPLIT_VERIFY_STEP_NAMES
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "d3c0ba21175284289c9ec7a0fb692a98c09f05ad92e79ad630dbb6fb4b6c1c2c";
-const SPLIT_PROJECTION_SHA256 = "09a1d02297d866dc732d4245cb9424b16ccffbfdb7f0f90c211907a006fbf1d9";
+const SPLIT_FIXTURE_SHA256 = "4d7503749ed9eed2882ac8539b19d7d7337d03ef6c88dacc8178a20aab833354";
+const SPLIT_PROJECTION_SHA256 = "6783eb3c80064fa4ecbb30d247e124c26ef95c0f7e8d454bdb532e3ad8b1c486";
 const NPM_CI_CONTRACT_FIXTURE_SHA256 = "69e5f13bde5a016cde09e8037b6c6d3e225cca8c217912f0e6a07db8e44eaad7";
 
 interface WorkflowJob {
@@ -7154,7 +7154,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     stableChannelComment
   );
   const hasExactFinalLocalProjectionBlock =
-    sha256(finalLocalProjectionBlock) === "19fd4a2754537c71e163f0bb04c209608ed3030871de2e8c54ef9e5108585577";
+    sha256(finalLocalProjectionBlock) === "d4e55047d422b6a37bcedf3e864eccbef8210e5547efdb2913aad567ebd4bb46";
   const hasExactPublicationAuthorizationBlock =
     sha256(publicationAuthorizationBlock) === "76e4fcdf0beed45cb489560f1f904a1f76ed23c39cde0da07c03d4afa1d5f674";
   const hasExactImmediatePublicationAuthorizationBlock =

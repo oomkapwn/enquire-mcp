@@ -82,9 +82,9 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "b43907fa6df59980879d14c09e4b90fcb89a06f38508b29db4a00b83b465a3c3";
-const SPLIT_PROJECTION_SHA256 = "7799facfb2539ae8f2cc4e41514b481c87d9a40e374b0f82093cb1a205dee086";
-const NPM_CI_CONTRACT_FIXTURE_SHA256 = "5d846f3bf2706fef71835fa570da257cfcaf684217585fe9e57aa28dad5544aa";
+const SPLIT_FIXTURE_SHA256 = "6feaf8b3e76c9a87a4988cc1a119796c92cb85af2780284aedcf0423536800cf";
+const SPLIT_PROJECTION_SHA256 = "b1e127665c19a347a3bc4245a22f5e39dbd4309b0405a61a21175387664b4a42";
+const NPM_CI_CONTRACT_FIXTURE_SHA256 = "166bc19e73aff04ac524cf794b1c5da499bfc6e30d4b4fa0de3a3d9a9af65bee";
 
 interface WorkflowJob {
   id: number;
@@ -6752,8 +6752,11 @@ function releasePollProblems(workflow: string): string[] {
     !body.includes(". <= 9007199254740991") ||
     !body.includes("actions/runs/$WORKFLOW_RUN_ID/jobs?filter=all&per_page=100") ||
     !body.includes("flatten-field jobs") ||
-    !body.includes('--argjson workflow_run "$WORKFLOW_RUN" --argjson jobs "$JOBS"') ||
-    !body.includes("'{workflow_run: $workflow_run, jobs: $jobs}'") ||
+    !body.includes(`JSON=$(printf '%s\\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"`) ||
+    !body.includes('if length != 1 then error("release gate payload must be exactly one jobs list") end') ||
+    !body.includes("| .[0] as $jobs") ||
+    !body.includes("{workflow_run: $workflow_run, jobs: $jobs}')") ||
+    body.includes('--argjson jobs "$JOBS"') ||
     !body.includes('check-release-integrity.mjs checks "$SHA"') ||
     body.includes("check-runs?") ||
     body.includes("filter=latest")

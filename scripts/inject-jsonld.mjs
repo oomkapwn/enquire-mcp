@@ -61,9 +61,9 @@ function trimHtmlWhitespace(value) {
 }
 
 /**
- * Deliberately curated discovery terms. Keeping this independent from npm's
- * package keywords lets the landing page describe the product's current wedge
- * without inheriting registry-oriented or historical terms.
+ * Deliberately curated discovery terms. Keeping this independent from any
+ * registry package keywords lets the landing page describe the product's current
+ * wedge without inheriting registry-oriented or historical terms.
  */
 export const SEO_KEYWORDS = [
   "Obsidian MCP",
@@ -127,7 +127,7 @@ export function buildJsonLdGraph(pkg) {
     .replace(/^git\+/, "")
     .replace(/\.git$/, "");
   const docsUrl = "https://oomkapwn.github.io/enquire-mcp/";
-  const npmUrl = `https://www.npmjs.com/package/${pkg.name}`;
+  const releasesUrl = "https://github.com/oomkapwn/enquire-mcp/releases";
   const author = {
     "@type": "Person",
     name: typeof pkg.author === "string" ? pkg.author : (pkg.author?.name ?? "Alex"),
@@ -142,10 +142,10 @@ export function buildJsonLdGraph(pkg) {
     name: "enquire-mcp",
     description: pkg.description,
     url: docsUrl,
-    sameAs: [repoUrl, npmUrl],
+    sameAs: [repoUrl, releasesUrl],
     isAccessibleForFree: true,
     softwareVersion: pkg.version,
-    downloadUrl: npmUrl,
+    downloadUrl: releasesUrl,
     softwareHelp: { "@type": "CreativeWork", url: docsUrl },
     license: "https://spdx.org/licenses/MIT.html",
     author,

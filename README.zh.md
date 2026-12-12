@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
 
 <div align="center">
 
@@ -12,9 +12,8 @@
 
 **别再每次会话都重新解释上下文。enquire-mcp 对 Markdown 与 PDF/OCR 进行混合检索；结构化工具解析 Canvas，执行 Dataview 风格的 LIST/TABLE 查询和受支持的 Obsidian Base 过滤器。你的知识由此成为所有 MCP 兼容智能体都可使用、带来源且可检索的记忆。**
 
-[![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -23,7 +22,7 @@
 **Claude Code —— 一行命令：**
 
 ```bash
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 </div>
@@ -50,7 +49,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 > 3. **`serve` 期间由 enquire 发起的对外网络调用为零。** q8 向量嵌入模型**在你的机器上**运行，索引的是**你**亲手写下的 markdown——正因如此，它需要一次明确的本地下载（约 118 MB），而不是云端 API 密钥。内容只返回给你连接的 MCP 客户端；该客户端或隧道如何处理数据属于其自身的信任边界（[已强制执行](./SECURITY.md)，而非纸面承诺）。
 > 4. **时效感知召回。** 每条结果都报告笔记有多旧；可选的时效重排让智能体优先采用新知识，并把陈旧事实标记出来等待复核——这是"遗忘感知"前沿，建立在你的文件本就拥有的 `mtime` 之上。
 
-**47 个工具 · 19 个 MCP 提示词 · 2373+ 单元测试 · 50+ 语言 · v3.11.x 稳定版 · 语义化版本约束 · MIT · npm 构建溯源（SLSA L2）。**
+**47 个工具 · 19 个 MCP 提示词 · 2373+ 单元测试 · 50+ 语言 · v3.11.x 稳定版 · 语义化版本约束 · MIT · 仅通过 GitHub Releases 分发。**
 
 ---
 
@@ -69,7 +68,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 | **完整的 Obsidian 知识面** | ✅ Markdown、双向链接、frontmatter、Canvas、Bases、PDF 和 OCR |
 | **处理复杂问题的智能体检索** | ✅ HyDE、子问题分解、上下文包、GraphRAG-light 和 19 个 MCP 提示词 |
 | **扩展性能而不放弃控制** | ✅ HNSW 实时更新、持久化、自适应补充和 int8 量化 |
-| **生产级可信度** | ✅ 默认只读、隐私过滤、认证 HTTP、semver 契约、2373 项测试、13 个发布门禁、仅适用于已发布到 npm 的版本的 SLSA L2 来源证明 |
+| **生产级可信度** | ✅ 默认只读、隐私过滤、认证 HTTP、semver 契约、2373 项测试、13 个发布门禁、8 个可校验的 GitHub Release 资产 |
 
 **一个仓库。所有智能体。完整检索栈。没有云端锁定。**
 
@@ -80,7 +79,8 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 ## ⚡ 快速开始
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
+# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -90,8 +90,8 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 {
   "mcpServers": {
     "obsidian": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp", "serve", "--vault", "/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/path/to/vault"]
     }
   }
 }
@@ -99,7 +99,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 想要可审查的桌面包？MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) 提供 `enquire-mcp-basic-4.0.0-rc.9.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
+[GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) 提供 `enquire-mcp-basic-4.0.0-rc.8.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
 
 Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、持久索引、模型、PDF/OCR 或 watcher。真实桌面 GUI、签名、目录授权和目录上架仍需维护者验证。enquire 在服务期间不会主动发起外部请求，但被请求的笔记文本会进入已连接的 MCP 客户端，并受该客户端的隐私条款约束。
 
@@ -108,9 +108,9 @@ Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、�
 **想要完整的混合检索能力？** 完成混合模式预检后再启动：
 
 ```bash
-# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
-# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+cd package && pnpm install --prod           # dependencies are installed from the public registry
+pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -134,7 +134,7 @@ enquire-mcp serve --vault <path> --persistent-index --enable-reranker --use-hnsw
 
 ```bash
 # 把 MCP 服务添加到你的 Claude Code 配置（一次即可）
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 随后在任意 Claude Code 会话中：
@@ -173,7 +173,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 <details>
 <summary><b>OpenClaw / Codex / 任意其他 MCP 客户端</b></summary>
 
-同一条 `npx -y @oomkapwn/enquire-mcp serve --vault <path>` 命令适用于任意 MCP 兼容客户端。查阅该客户端自己的 MCP 配置文档，了解服务条目应放在哪里，然后使用上面任意一条提示词。
+同一条 `enquire-mcp serve --vault <path>` 命令适用于任意 MCP 兼容客户端。查阅该客户端自己的 MCP 配置文档，了解服务条目应放在哪里，然后使用上面任意一条提示词。
 
 </details>
 
@@ -283,9 +283,9 @@ graph LR
 | **Frontmatter** | `js-yaml@5` `load`（YAML 1.2 核心 schema，默认安全）——不执行代码 |
 | **缓存 + 索引文件** | 在 POSIX 权限可用时，Enquire 会尽力对敏感文件重新应用 `0600`；Enquire 创建的父目录初始为 `0700`，现有/自定义父目录仍由运维方管理 |
 | **2373 单元测试 · 每个 PR 13 项发布必需 CI 检查 · 当前全部 13 项受分支保护** | 当前已核验的发布态；详细运行说明如下。 |
-| **CI** | `release.yml` 直接列出 **13 项发布门禁**，且每个 PR 都会运行：`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic` 和 `docker`。固定的 Windows hostile-filesystem job `test-windows` 是一个额外的具名 check-run，并作为 `smoke` 的阻断性前置条件被间接强制。当前分支保护已强制全部 **13 项**（分支保护快照在线核验于 2026-08-21）。`test-macos` 是唯一带 `continue-on-error` 的指导性 job。`docker` 门禁会构建镜像并执行有界的 CLI 与 MCP 自省探测；CodeQL 通过 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) 运行两项独立且未受保护的分析。npm publish 前，`release.yml` 会在带 tag 的 SHA 上重新核验其直接列出的全部 13 项门禁。 |
+| **CI** | `release.yml` 直接列出 **13 项发布门禁**，且每个 PR 都会运行：`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic` 和 `docker`。固定的 Windows hostile-filesystem job `test-windows` 是一个额外的具名 check-run，并作为 `smoke` 的阻断性前置条件被间接强制。当前分支保护已强制全部 **13 项**（分支保护快照在线核验于 2026-08-21）。`test-macos` 是唯一带 `continue-on-error` 的指导性 job。`docker` 门禁会构建镜像并执行有界的 CLI 与 MCP 自省探测；CodeQL 通过 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) 运行两项独立且未受保护的分析。发布 GitHub Release 前，`release.yml` 会在带 tag 的 SHA 上重新核验其直接列出的全部 13 项门禁。 |
 | **覆盖率** | 行 ≥86% · 语句 ≥82% · 函数 ≥75% · 分支 ≥74%（已设门禁） |
-| **构建发布** | 每个 tag 发布 GitHub Release，但运行未发布任何内容的 tag 除外（标签 `v4.0.0-rc.8` 没有 Release：其运行在 `verify` 失败）；本次发布拒绝发布到 npm · 语义化版本 · **签名构建溯源**（npm + Sigstore，SLSA Build L2）仅适用于已发布到 npm 的版本；MCPB 捆绑包附带未签名的溯源记录 · L3 生成器在路线图中 |
+| **构建发布** | 每个 tag 发布一个 GitHub Release · 语义化版本 · 每个版本发布 8 个资产（MCPB Basic 捆绑包与完整分发归档，各自带 checksum，另有 content manifest、SBOM、第三方许可证清单和构建/发布来源记录） |
 | **稳定性** | v3.0+ 语义化版本约束——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约 |
 
 完整安全模型见 **[SECURITY.md](./SECURITY.md)** · 稳定性边界见 **[STABILITY.md](./STABILITY.md)** · 漏洞反馈：`oomkapwn@gmail.com`。
@@ -314,7 +314,7 @@ graph LR
 
 `v2.0` 混合检索（BM25+TF-IDF+向量嵌入经 RRF）· `v2.6` 远程 MCP · `v2.7-2.8` PDF 融入 · `v2.9` BGE 重排 · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` 评测套件 · `v2.13` HNSW · `v2.14` 有状态会话 · `v2.15` late-chunking · `v2.16` HNSW 持久化 · `v2.17` int8 量化 · `v3.8.0` 稳定 · `v3.8.7` HTTP 传输加固 · **`v3.9.0` 稳定**：OCR'd PDF 监视器 embed-sync、文件变更时 HNSW 内存实时更新、R-10 自适应 HNSW refill（修复 >66% 被排除的欠返回）。· **`v3.10` 稳定**：遗忘感知的时效性——`age_days` + `stale` 标记 + 可选 `--recency-weight` 重排 + frontmatter 感知的 `obsidian_search`。
 
-通道：`npm install @oomkapwn/enquire-mcp` → 最新稳定版（`@latest` = v3.11.x）。预览版：`npm install @oomkapwn/enquire-mcp@rc` → v4 SDK-v2 候选版；`@rc` dist-tag 指向最新已发布的 RC；`4.0.0-rc.9` 不发布到 npm —— 其捆绑包位于该 tag 的 GitHub Release。完整变更日志见 **[CHANGELOG.md](./CHANGELOG.md)** · 路线图见 **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**。
+通道：仅 GitHub Releases —— 每个 tag 发布 8 个资产：MCPB Basic 捆绑包与完整分发归档，各自带 checksum，另有 content manifest、SBOM、第三方许可证清单和构建/发布来源记录。npm 发布已停止：包被冻结在 `@latest` = 3.11.6 与 `@rc` = 4.0.0-rc.3（npm publication retired — frozen history, no further versions）；MCP Registry 发布同样已停止。 完整变更日志见 **[CHANGELOG.md](./CHANGELOG.md)** · 路线图见 **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**。
 
 ---
 

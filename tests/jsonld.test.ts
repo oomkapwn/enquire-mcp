@@ -54,8 +54,12 @@ describe("buildJsonLdGraph (v3.9.0-rc.17)", () => {
     expect(app.url).toBe("https://oomkapwn.github.io/enquire-mcp/");
     expect(app.sameAs).toEqual([
       "https://github.com/oomkapwn/enquire-mcp",
-      "https://www.npmjs.com/package/@oomkapwn/enquire-mcp"
+      "https://github.com/oomkapwn/enquire-mcp/releases"
     ]);
+    expect(app.downloadUrl).toBe("https://github.com/oomkapwn/enquire-mcp/releases");
+    // NEGATIVE control: the retired npm registry must never be advertised as the download channel.
+    expect(JSON.stringify(graph)).not.toContain("npmjs.com");
+    expect(JSON.stringify(graph)).not.toContain("@oomkapwn/enquire-mcp");
     expect(app.isAccessibleForFree).toBe(true);
     expect(app.keywords).toBe(SEO_KEYWORDS.join(", "));
     expect(SEO_KEYWORDS).toContain("freshness-aware AI memory");

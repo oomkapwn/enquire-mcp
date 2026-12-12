@@ -103,7 +103,7 @@ function transitionPlan(planModule) {
     newSourceIds: planModule.RELEASE_MUTATION_V3_NEW_SOURCES.map(({ id, reason }) => ({ id, reason })),
     unchangedIdentityIds: planModule.RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS,
     identitySuccessors: planModule.RELEASE_MUTATION_V3_SUCCESSORS,
-    retiredIdentities: [],
+    retiredIdentities: planModule.RELEASE_MUTATION_V3_RETIRED_IDENTITIES.map(({ id, reason }) => ({ id, reason })),
     newIdentityIds: planModule.RELEASE_MUTATION_V3_NEW_IDENTITIES.map(({ id, reason }) => ({ id, reason }))
   };
 }
@@ -128,7 +128,7 @@ function planSummary(planModule) {
       oldIdentities: 560,
       unchangedIdentities: planModule.RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS.length,
       successorIdentities: planModule.RELEASE_MUTATION_V3_SUCCESSORS.length,
-      retiredIdentities: 0,
+      retiredIdentities: planModule.RELEASE_MUTATION_V3_RETIRED_IDENTITIES.length,
       newIdentities: planModule.RELEASE_MUTATION_V3_NEW_IDENTITIES.length,
       currentIdentities: planModule.RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT
     },
@@ -141,7 +141,7 @@ function planSummary(planModule) {
       },
       identities: {
         unchanged: planModule.RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS,
-        retired: [],
+        retired: planModule.RELEASE_MUTATION_V3_RETIRED_IDENTITIES,
         successor: planModule.RELEASE_MUTATION_V3_SUCCESSORS,
         new: planModule.RELEASE_MUTATION_V3_NEW_IDENTITIES
       }
@@ -194,11 +194,13 @@ try {
         HISTORICAL_FIXTURE_SHA256,
         {
           currentMcpbInputs: planModule.RELEASE_MUTATION_V3_CURRENT_MCPB_INPUTS,
+          expectedDeclarativeCount: planModule.RELEASE_MUTATION_V3_EXPECTED_DECLARATIVE_COUNT,
           expectedIdentityCount: planModule.RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT,
           expectedLegacyCount: planModule.RELEASE_MUTATION_V3_EXPECTED_LEGACY_COUNT,
           expectedSourceCount: planModule.RELEASE_MUTATION_V3_EXPECTED_SOURCE_COUNT,
           successors: planModule.RELEASE_MUTATION_V3_SUCCESSORS,
           unchangedOldIds: planModule.RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS,
+          retiredIdentityIds: planModule.RELEASE_MUTATION_V3_RETIRED_IDENTITIES.map((entry) => entry.id),
           retiredSourceIds: planModule.RELEASE_MUTATION_V3_RETIRED_SOURCES.map((entry) => entry.id),
           newSources: planModule.RELEASE_MUTATION_V3_NEW_SOURCES,
           newIdentities: planModule.RELEASE_MUTATION_V3_NEW_IDENTITIES

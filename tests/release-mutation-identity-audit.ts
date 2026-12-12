@@ -336,57 +336,19 @@ const MATRIX_TITLE = "keeps release.yml wired to the shared evaluator and an exa
 const SOURCE_COMMIT = "8420e2fca3ed0dac994859a9e9a30b933d5ddf9e";
 const MATRIX_SOURCE_SHA256 = "3fa0b67411e2fc0f4d7c6bce6075ba91eb25edc19a210b5c2f8dd408def6e18b";
 const MATRIX_SLICE_SHA256 = "caca0093c744df9f6c6cdd0e8200fd8df45052e784297079887ea48686c5e07f";
-const CURRENT_HYBRID_SOURCE_SHA256 = "e59f184873bf1db8581da11206a600ebf1946385531f87b25e409142f650aea5";
-const CURRENT_HYBRID_MATRIX_SLICE_SHA256 = "e6fbe3381884aa8c37d1baed8c7880b9ac9c53270ff1be425cafff03ba78b676";
+const CURRENT_HYBRID_SOURCE_SHA256 = "add1210f681ce5f504d64ff68d21676c61005dd70fbe6f8d9eb4fbe7699672d8";
+const CURRENT_HYBRID_MATRIX_SLICE_SHA256 = "7f1aee95cf08ac498dce4b7911924ad0eb63eb164b24d0258e31aacc729edfe8";
 const IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
 const MUTATION_MATCH_COUNT_NODE_SHA256 = "5e57cd7a2f1dd60cc4bda3b10c4a7e906f7e5b9604902eff5e54f20bd0c8f49d";
-const NPM_PROVENANCE_PROBLEM_NODE_SHA256 = "f6f47a5f8eb309db455cf684ca187c5c1ce6dadd0443e4c11475a779a5944334";
-const NPM_PROVENANCE_DETECTOR_NODE_SHA256 = "c453e6c43d71d042e8609997e13a461891e299b494d84242b02227a0b96a825f";
-const NPM_PROVENANCE_WORKFLOW_DETECTOR_NODE_SHA256 = "1361143df29c345b53371ecd39f8fcc44b607a590ebb0068682303f19885c082";
-const NPM_PROVENANCE_EVALUATOR_DETECTOR_NODE_SHA256 =
-  "99506547faeba03621f4a30f9c2262c3873ec974df5621741e4db01fabb5ef14";
-const REGISTRY_EVALUATOR_PROBLEM_NODE_SHA256 = "4c374cc179d7a95cdf25085358c62e482134824abca913b126167d3bb8397b26";
-const REGISTRY_EVALUATOR_DETECTOR_NODE_SHA256 = "b45c5aed44cf1bff818d5ddac4f80e8fb805e61300f93f77afc299d3e8f0047c";
-const REGISTRY_STEP_DETECTOR_NODE_SHA256 = "5dec02c19d724cf373acc0c9b65fba7309b4b3e5c4ca6cff5422ec5c64e12db6";
-const REGISTRY_RUN_DETECTOR_NODE_SHA256 = "5b09ecbae41cfc47a6f66ff353e923ef511dd0007fba0a075d61de6e256935e6";
-const REGISTRY_WORKFLOW_PROBLEM_NODE_SHA256 = "65bf82b0a4429d04ea16bfd0baa7b8397c0c43a945f978e0f4395e59cbcf1221";
 interface ReleaseOraclePinSet {
-  readonly mcpRegistryEvaluatorProblems: string;
-  readonly mcpRegistryRunProblems: string;
-  readonly mcpRegistryStepProblems: string;
   readonly mutationMatchCount: string;
-  readonly npmProvenanceContractProblems: string;
-  readonly npmProvenanceEvaluatorProblems: string;
-  readonly npmProvenanceProblem: string;
-  readonly npmProvenanceWorkflowProblems: string;
-  readonly registryEvaluatorProblem: string;
-  readonly registryWorkflowProblem: string;
 }
 
 const HISTORICAL_RELEASE_ORACLE_PINS: ReleaseOraclePinSet = Object.freeze({
-  mcpRegistryEvaluatorProblems: REGISTRY_EVALUATOR_DETECTOR_NODE_SHA256,
-  mcpRegistryRunProblems: REGISTRY_RUN_DETECTOR_NODE_SHA256,
-  mcpRegistryStepProblems: REGISTRY_STEP_DETECTOR_NODE_SHA256,
-  mutationMatchCount: MUTATION_MATCH_COUNT_NODE_SHA256,
-  npmProvenanceContractProblems: NPM_PROVENANCE_DETECTOR_NODE_SHA256,
-  npmProvenanceEvaluatorProblems: NPM_PROVENANCE_EVALUATOR_DETECTOR_NODE_SHA256,
-  npmProvenanceProblem: NPM_PROVENANCE_PROBLEM_NODE_SHA256,
-  npmProvenanceWorkflowProblems: NPM_PROVENANCE_WORKFLOW_DETECTOR_NODE_SHA256,
-  registryEvaluatorProblem: REGISTRY_EVALUATOR_PROBLEM_NODE_SHA256,
-  registryWorkflowProblem: REGISTRY_WORKFLOW_PROBLEM_NODE_SHA256
+  mutationMatchCount: MUTATION_MATCH_COUNT_NODE_SHA256
 });
-
 const CURRENT_RELEASE_ORACLE_PINS: ReleaseOraclePinSet = Object.freeze({
-  mcpRegistryEvaluatorProblems: "b45c5aed44cf1bff818d5ddac4f80e8fb805e61300f93f77afc299d3e8f0047c",
-  mcpRegistryRunProblems: "5b09ecbae41cfc47a6f66ff353e923ef511dd0007fba0a075d61de6e256935e6",
-  mcpRegistryStepProblems: "8f292bf5c72d205cb6d5ebae554420682cd08f7f997d46465f83a34b34e77984",
-  mutationMatchCount: "5e57cd7a2f1dd60cc4bda3b10c4a7e906f7e5b9604902eff5e54f20bd0c8f49d",
-  npmProvenanceContractProblems: "c453e6c43d71d042e8609997e13a461891e299b494d84242b02227a0b96a825f",
-  npmProvenanceEvaluatorProblems: "99506547faeba03621f4a30f9c2262c3873ec974df5621741e4db01fabb5ef14",
-  npmProvenanceProblem: "f6f47a5f8eb309db455cf684ca187c5c1ce6dadd0443e4c11475a779a5944334",
-  npmProvenanceWorkflowProblems: "f95cc1e45e40eded6452abe1134108457d377b1a8294b8f537df57d4933371ee",
-  registryEvaluatorProblem: "4c374cc179d7a95cdf25085358c62e482134824abca913b126167d3bb8397b26",
-  registryWorkflowProblem: "65bf82b0a4429d04ea16bfd0baa7b8397c0c43a945f978e0f4395e59cbcf1221"
+  mutationMatchCount: MUTATION_MATCH_COUNT_NODE_SHA256
 });
 const REGISTRY_EVALUATOR_PROBLEM =
   "MCP Registry reconciliation must retain exact identity, lifecycle, absence, and convergence semantics";
@@ -2258,7 +2220,11 @@ function expandDeclarativeExecutionEvents(
     state = cursor === cases.length ? "complete" : "prefix";
   }
 
-  if (problems.length === 0 && (state !== "complete" || cursor !== cases.length)) {
+  // A retired declarative layer contributes no cases and no execution events, so its schedule is
+  // vacuously complete. The reviewed expansion semantics below keep the non-empty shape honest.
+  const scheduleComplete =
+    cases.length === 0 ? cursor === 0 : state === "complete" && cursor === cases.length;
+  if (problems.length === 0 && !scheduleComplete) {
     problems.push(
       `release mutation hybrid declarative execution schedule must terminate complete at cursor ${cases.length}; ` +
         `found ${state} at ${cursor}`
@@ -2712,10 +2678,41 @@ function validateDeclarativeWitnessProvenanceSemantics(problems: string[]): void
   }
 }
 
+/**
+ * Reports whether the matrix callback still binds the declarative mutation plan.
+ *
+ * Only real AST identifier references count. The retired declarative layer leaves behind
+ * self-test string literals that mention `releaseMutationPlan`, and those must not resurrect
+ * the declarative contract.
+ *
+ * @param callbackBody - Block body of the release mutation matrix callback.
+ * @returns True when at least one identifier reference binds the declarative plan.
+ */
+function matrixBindsDeclarativePlan(callbackBody: ts.Block): boolean {
+  let bound = false;
+  const visit = (node: ts.Node): void => {
+    if (bound) return;
+    if (ts.isIdentifier(node) && node.text === "releaseMutationPlan") {
+      bound = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(callbackBody);
+  return bound;
+}
+
 function scanHybridDeclarativeMatrix(matrix: MatrixScan, problems: string[]): HybridDeclarativeScan {
   const callbackBody = matrix.callback.body;
   if (!ts.isBlock(callbackBody)) {
     problems.push("release mutation hybrid callback must remain one literal block");
+    return { mutations: [], cases: [], executionEvents: [] };
+  }
+  // The v4 release workflow retired every declarative registration. A matrix without a single
+  // `releaseMutationPlan` binding has no declarative layer to census, so the declarative contract
+  // (alias/plan/source prelude, contiguous registration sequence, staged lifecycle) is vacuous
+  // here and must not report findings against identities that no longer exist.
+  if (!matrixBindsDeclarativePlan(callbackBody)) {
     return { mutations: [], cases: [], executionEvents: [] };
   }
   const statements = callbackBody.statements;
@@ -4098,9 +4095,9 @@ function materializeSourceValues(
     ].map((needle) => mutationMatchCount(source, needle));
   if (
     rawWorkflow !== undefined &&
-    JSON.stringify(proofCounts(rawWorkflow, `\${{ github.repository }}`)) !== JSON.stringify([8, 4, 4, 4, 4])
+    JSON.stringify(proofCounts(rawWorkflow, `\${{ github.repository }}`)) !== JSON.stringify([4, 2, 2, 2, 2])
   ) {
-    problems.push("raw release workflow tag-proof identity must remain exactly 8/4/4/4/4");
+    problems.push("raw release workflow tag-proof identity must remain exactly 4/2/2/2/2");
   }
   if (
     transaction !== undefined &&
@@ -4110,9 +4107,9 @@ function materializeSourceValues(
   }
   if (
     combinedWorkflow !== undefined &&
-    JSON.stringify(proofCounts(combinedWorkflow, `\${{ github.repository }}`)) !== JSON.stringify([10, 5, 5, 5, 5])
+    JSON.stringify(proofCounts(combinedWorkflow, `\${{ github.repository }}`)) !== JSON.stringify([6, 3, 3, 3, 3])
   ) {
-    problems.push("combined release fixture tag-proof identity must remain exactly 10/5/5/5/5");
+    problems.push("combined release fixture tag-proof identity must remain exactly 6/3/3/3/3");
   }
   return values;
 }
@@ -8312,9 +8309,14 @@ function validateTransitionCaseExecutionOrder(
       left.anchor - right.anchor || left.tieBreaker - right.tieBreaker || left.caseId.localeCompare(right.caseId)
   );
   let insertedNewRoots = 0;
+  const retiredIdentityIds = new Set(plan.retiredIdentityIds);
   for (const frozenCase of frozenCases) {
-    const rootId = targetRootId(frozenCase.rootId);
-    expectedOrder.push({ caseId: caseIdForRoot(rootId), rootId });
+    // A retired identity leaves the current graph, so its frozen case has no current execution.
+    // Current-only roots anchored after it still keep their exact relative position.
+    if (!retiredIdentityIds.has(frozenCase.rootId)) {
+      const rootId = targetRootId(frozenCase.rootId);
+      expectedOrder.push({ caseId: caseIdForRoot(rootId), rootId });
+    }
     for (const entry of newRootsByAfter.get(frozenCase.rootId) ?? []) {
       expectedOrder.push({ caseId: caseIdForRoot(entry.ownerId), rootId: entry.ownerId });
       insertedNewRoots++;
@@ -8459,32 +8461,15 @@ const ORACLE_BINDING_ASSIGNMENT_OPERATORS: ReadonlySet<ts.SyntaxKind> = new Set(
 
 function validateReleaseOraclePins(
   matrix: MatrixScan,
-  declarative: HybridDeclarativeScan,
   problems: string[],
   pins: ReleaseOraclePinSet = HISTORICAL_RELEASE_ORACLE_PINS
 ): void {
   const functionHashes = new Map<string, string[]>();
-  const npmProblemConstantHashes: string[] = [];
-  const evaluatorProblemConstantHashes: string[] = [];
-  const workflowProblemConstantHashes: string[] = [];
   for (const statement of matrix.sourceFile.statements) {
     if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
       const entries = functionHashes.get(statement.name.text) ?? [];
       entries.push(sha256(statement.getText(matrix.sourceFile)));
       functionHashes.set(statement.name.text, entries);
-    }
-    if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name) && declaration.name.text === "NPM_PROVENANCE_CONTRACT_PROBLEM") {
-          npmProblemConstantHashes.push(sha256(statement.getText(matrix.sourceFile)));
-        }
-        if (ts.isIdentifier(declaration.name) && declaration.name.text === "MCP_REGISTRY_EVALUATOR_CONTRACT_PROBLEM") {
-          evaluatorProblemConstantHashes.push(sha256(statement.getText(matrix.sourceFile)));
-        }
-        if (ts.isIdentifier(declaration.name) && declaration.name.text === "MCP_REGISTRY_WORKFLOW_CONTRACT_PROBLEM") {
-          workflowProblemConstantHashes.push(sha256(statement.getText(matrix.sourceFile)));
-        }
-      }
     }
   }
   const exactNodeHash = (name: string, expected: string): void => {
@@ -8494,79 +8479,15 @@ function validateReleaseOraclePins(
     }
   };
   exactNodeHash("mutationMatchCount", pins.mutationMatchCount);
-  exactNodeHash("npmProvenanceContractProblems", pins.npmProvenanceContractProblems);
-  exactNodeHash("npmProvenanceEvaluatorProblems", pins.npmProvenanceEvaluatorProblems);
-  exactNodeHash("npmProvenanceWorkflowProblems", pins.npmProvenanceWorkflowProblems);
-  exactNodeHash("mcpRegistryEvaluatorProblems", pins.mcpRegistryEvaluatorProblems);
-  exactNodeHash("mcpRegistryStepProblems", pins.mcpRegistryStepProblems);
-  exactNodeHash("mcpRegistryRunProblems", pins.mcpRegistryRunProblems);
-  if (npmProblemConstantHashes.length !== 1 || npmProblemConstantHashes[0] !== pins.npmProvenanceProblem) {
-    problems.push(
-      "release mutation hybrid pinned npm provenance problem AST node must retain exact SHA-256 " +
-        pins.npmProvenanceProblem
-    );
-  }
-  if (
-    evaluatorProblemConstantHashes.length !== 1 ||
-    evaluatorProblemConstantHashes[0] !== pins.registryEvaluatorProblem
-  ) {
-    problems.push(
-      "release mutation hybrid pinned registry problem AST node must retain exact SHA-256 " +
-        pins.registryEvaluatorProblem
-    );
-  }
-  if (workflowProblemConstantHashes.length !== 1 || workflowProblemConstantHashes[0] !== pins.registryWorkflowProblem) {
-    problems.push(
-      "release mutation hybrid pinned registry workflow problem AST node must retain exact SHA-256 " +
-        pins.registryWorkflowProblem
-    );
-  }
 
-  let directBindings = 0;
-  let shadowBindings = 0;
-  let aliases = 0;
-  let writes = 0;
-  let otherReferences = 0;
-  let npmDirectBindings = 0;
-  let npmShadowBindings = 0;
-  let npmAliases = 0;
-  let npmWrites = 0;
-  let npmOtherReferences = 0;
-  let npmWorkflowDirectBindings = 0;
-  let npmWorkflowShadowBindings = 0;
-  let npmWorkflowAliases = 0;
-  let npmWorkflowWrites = 0;
-  let npmWorkflowOtherReferences = 0;
-  let npmEvaluatorDirectBindings = 0;
-  let npmEvaluatorShadowBindings = 0;
-  let npmEvaluatorAliases = 0;
-  let npmEvaluatorWrites = 0;
-  let npmEvaluatorOtherReferences = 0;
-  let runDirectBindings = 0;
-  let runShadowBindings = 0;
-  let runAliases = 0;
-  let runWrites = 0;
-  let runOtherReferences = 0;
-  let stepDirectBindings = 0;
-  let stepShadowBindings = 0;
-  let stepAliases = 0;
-  let stepWrites = 0;
-  let stepOtherReferences = 0;
   let matchCountDirectBindings = 0;
   let matchCountShadowBindings = 0;
   let matchCountAliases = 0;
   let matchCountWrites = 0;
   let matchCountOtherReferences = 0;
   let mcpbInputWrites = 0;
-  const requiredAdapterBindings = requiredReleaseOracleAdapterBindings(declarative.cases);
   const recordShadowBinding = (name: ts.BindingName | ts.Identifier): void => {
     if (ts.isIdentifier(name)) {
-      if (name.text === "mcpRegistryEvaluatorProblems") shadowBindings++;
-      if (name.text === "npmProvenanceContractProblems") npmShadowBindings++;
-      if (name.text === "npmProvenanceEvaluatorProblems") npmEvaluatorShadowBindings++;
-      if (name.text === "npmProvenanceWorkflowProblems") npmWorkflowShadowBindings++;
-      if (name.text === "mcpRegistryStepProblems") stepShadowBindings++;
-      if (name.text === "mcpRegistryRunProblems") runShadowBindings++;
       if (name.text === "mutationMatchCount") matchCountShadowBindings++;
       return;
     }
@@ -8601,25 +8522,7 @@ function validateReleaseOraclePins(
       }
       return;
     }
-    if (ts.isFunctionDeclaration(node) && node.name?.text === "mcpRegistryEvaluatorProblems") {
-      if (node.parent === matrix.sourceFile) directBindings++;
-      else shadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "npmProvenanceContractProblems") {
-      if (node.parent === matrix.sourceFile) npmDirectBindings++;
-      else npmShadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "npmProvenanceEvaluatorProblems") {
-      if (node.parent === matrix.sourceFile) npmEvaluatorDirectBindings++;
-      else npmEvaluatorShadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "npmProvenanceWorkflowProblems") {
-      if (node.parent === matrix.sourceFile) npmWorkflowDirectBindings++;
-      else npmWorkflowShadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "mcpRegistryStepProblems") {
-      if (node.parent === matrix.sourceFile) stepDirectBindings++;
-      else stepShadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "mcpRegistryRunProblems") {
-      if (node.parent === matrix.sourceFile) runDirectBindings++;
-      else runShadowBindings++;
-    } else if (ts.isFunctionDeclaration(node) && node.name?.text === "mutationMatchCount") {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === "mutationMatchCount") {
       if (node.parent === matrix.sourceFile) matchCountDirectBindings++;
       else matchCountShadowBindings++;
     } else if (ts.isVariableDeclaration(node) || ts.isParameter(node)) {
@@ -8637,55 +8540,7 @@ function validateReleaseOraclePins(
     }
     if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
       const initializer = unwrappedIdentifier(node.initializer);
-      if (initializer?.text === "mcpRegistryEvaluatorProblems") aliases++;
-      if (initializer?.text === "npmProvenanceContractProblems") npmAliases++;
-      if (initializer?.text === "npmProvenanceEvaluatorProblems") npmEvaluatorAliases++;
-      if (initializer?.text === "npmProvenanceWorkflowProblems") npmWorkflowAliases++;
-      if (initializer?.text === "mcpRegistryStepProblems") stepAliases++;
-      if (initializer?.text === "mcpRegistryRunProblems") runAliases++;
       if (initializer?.text === "mutationMatchCount") matchCountAliases++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "mcpRegistryEvaluatorProblems")
-    ) {
-      writes++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "npmProvenanceContractProblems")
-    ) {
-      npmWrites++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "npmProvenanceEvaluatorProblems")
-    ) {
-      npmEvaluatorWrites++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "npmProvenanceWorkflowProblems")
-    ) {
-      npmWorkflowWrites++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "mcpRegistryStepProblems")
-    ) {
-      stepWrites++;
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      ORACLE_BINDING_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
-      assignmentTargetContainsIdentifier(node.left, "mcpRegistryRunProblems")
-    ) {
-      runWrites++;
     }
     if (
       ts.isBinaryExpression(node) &&
@@ -8704,48 +8559,6 @@ function validateReleaseOraclePins(
     if (
       (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
       (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "mcpRegistryEvaluatorProblems")
-    ) {
-      writes++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "npmProvenanceContractProblems")
-    ) {
-      npmWrites++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "npmProvenanceEvaluatorProblems")
-    ) {
-      npmEvaluatorWrites++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "npmProvenanceWorkflowProblems")
-    ) {
-      npmWorkflowWrites++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "mcpRegistryStepProblems")
-    ) {
-      stepWrites++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-      assignmentTargetContainsIdentifier(node.operand, "mcpRegistryRunProblems")
-    ) {
-      runWrites++;
-    }
-    if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
       assignmentTargetContainsIdentifier(node.operand, "mutationMatchCount")
     ) {
       matchCountWrites++;
@@ -8754,62 +8567,6 @@ function validateReleaseOraclePins(
       (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
       (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
       assignmentTargetContainsIdentifier(node.operand, "mcpbInputs")
-    ) {
-      mcpbInputWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "mcpRegistryEvaluatorProblems")
-    ) {
-      writes++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "npmProvenanceContractProblems")
-    ) {
-      npmWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "npmProvenanceEvaluatorProblems")
-    ) {
-      npmEvaluatorWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "npmProvenanceWorkflowProblems")
-    ) {
-      npmWorkflowWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "mcpRegistryStepProblems")
-    ) {
-      stepWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "mcpRegistryRunProblems")
-    ) {
-      runWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "mutationMatchCount")
-    ) {
-      matchCountWrites++;
-    }
-    if (
-      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
-      !ts.isVariableDeclarationList(node.initializer) &&
-      assignmentTargetContainsIdentifier(node.initializer, "mcpbInputs")
     ) {
       mcpbInputWrites++;
     }
@@ -8829,108 +8586,6 @@ function validateReleaseOraclePins(
     ) {
       mcpbInputWrites++;
     }
-    if (ts.isIdentifier(node) && node.text === "mcpRegistryEvaluatorProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 1;
-      if (
-        !exactDeclaration &&
-        !exactDirectCall &&
-        !isExactReleaseOracleAdapterReference(node, requiredAdapterBindings)
-      ) {
-        otherReferences++;
-      }
-    }
-    if (ts.isIdentifier(node) && node.text === "npmProvenanceContractProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 2;
-      if (
-        !exactDeclaration &&
-        !exactDirectCall &&
-        !isExactReleaseOracleAdapterReference(node, requiredAdapterBindings)
-      ) {
-        npmOtherReferences++;
-      }
-    }
-    if (ts.isIdentifier(node) && node.text === "npmProvenanceWorkflowProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 1;
-      if (
-        !exactDeclaration &&
-        !exactDirectCall &&
-        !isExactReleaseOracleAdapterReference(node, requiredAdapterBindings)
-      ) {
-        npmWorkflowOtherReferences++;
-      }
-    }
-    if (ts.isIdentifier(node) && node.text === "npmProvenanceEvaluatorProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 1;
-      if (
-        !exactDeclaration &&
-        !exactDirectCall &&
-        !isExactReleaseOracleAdapterReference(node, requiredAdapterBindings)
-      ) {
-        npmEvaluatorOtherReferences++;
-      }
-    }
-    if (ts.isIdentifier(node) && node.text === "mcpRegistryStepProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 2;
-      if (!exactDeclaration && !exactDirectCall) stepOtherReferences++;
-    }
-    if (ts.isIdentifier(node) && node.text === "mcpRegistryRunProblems") {
-      const parent = node.parent;
-      const exactDeclaration =
-        ts.isFunctionDeclaration(parent) && parent.name === node && parent.parent === matrix.sourceFile;
-      const exactDirectCall =
-        ts.isCallExpression(parent) &&
-        parent.expression === node &&
-        parent.questionDotToken === undefined &&
-        parent.typeArguments === undefined &&
-        parent.arguments.length === 2;
-      if (
-        !exactDeclaration &&
-        !exactDirectCall &&
-        !isExactReleaseOracleAdapterReference(node, requiredAdapterBindings)
-      ) {
-        runOtherReferences++;
-      }
-    }
     if (ts.isIdentifier(node) && node.text === "mutationMatchCount") {
       const parent = node.parent;
       const exactDeclaration =
@@ -8946,78 +8601,6 @@ function validateReleaseOraclePins(
     ts.forEachChild(node, visitRuntimeIdentity);
   };
   visitRuntimeIdentity(matrix.sourceFile);
-  if (directBindings !== 1 || shadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid registry evaluator binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${directBindings}/${shadowBindings}`
-    );
-  }
-  if (aliases !== 0 || writes !== 0 || otherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid registry evaluator binding must have no aliases, writes, or indirect references; ` +
-        `found ${aliases}/${writes}/${otherReferences}`
-    );
-  }
-  if (npmDirectBindings !== 1 || npmShadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid npm contract binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${npmDirectBindings}/${npmShadowBindings}`
-    );
-  }
-  if (npmAliases !== 0 || npmWrites !== 0 || npmOtherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid npm contract binding must have no aliases, writes, or indirect references; ` +
-        `found ${npmAliases}/${npmWrites}/${npmOtherReferences}`
-    );
-  }
-  if (npmWorkflowDirectBindings !== 1 || npmWorkflowShadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid npm workflow binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${npmWorkflowDirectBindings}/${npmWorkflowShadowBindings}`
-    );
-  }
-  if (npmEvaluatorDirectBindings !== 1 || npmEvaluatorShadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid npm evaluator binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${npmEvaluatorDirectBindings}/${npmEvaluatorShadowBindings}`
-    );
-  }
-  if (npmEvaluatorAliases !== 0 || npmEvaluatorWrites !== 0 || npmEvaluatorOtherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid npm evaluator binding must have no aliases, writes, or indirect references; ` +
-        `found ${npmEvaluatorAliases}/${npmEvaluatorWrites}/${npmEvaluatorOtherReferences}`
-    );
-  }
-  if (npmWorkflowAliases !== 0 || npmWorkflowWrites !== 0 || npmWorkflowOtherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid npm workflow binding must have no aliases, writes, or indirect references; ` +
-        `found ${npmWorkflowAliases}/${npmWorkflowWrites}/${npmWorkflowOtherReferences}`
-    );
-  }
-  if (stepDirectBindings !== 1 || stepShadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid registry step binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${stepDirectBindings}/${stepShadowBindings}`
-    );
-  }
-  if (stepAliases !== 0 || stepWrites !== 0 || stepOtherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid registry step binding must have no aliases, writes, or indirect references; ` +
-        `found ${stepAliases}/${stepWrites}/${stepOtherReferences}`
-    );
-  }
-  if (runDirectBindings !== 1 || runShadowBindings !== 0) {
-    problems.push(
-      `release mutation hybrid registry run binding must have one top-level declaration and no runtime ` +
-        `shadows; found ${runDirectBindings}/${runShadowBindings}`
-    );
-  }
-  if (runAliases !== 0 || runWrites !== 0 || runOtherReferences !== 0) {
-    problems.push(
-      `release mutation hybrid registry run binding must have no aliases, writes, or indirect references; ` +
-        `found ${runAliases}/${runWrites}/${runOtherReferences}`
-    );
-  }
   if (matchCountDirectBindings !== 1 || matchCountShadowBindings !== 0) {
     problems.push(
       `release mutation hybrid mutationMatchCount binding must have one top-level declaration and no runtime ` +
@@ -9044,136 +8627,6 @@ function validateReleaseOraclePins(
     problems.push(
       "release mutation hybrid mcpbInputs release-oracle sources must remain immutable; " +
         `found ${mcpbInputWrites} write(s)`
-    );
-  }
-
-  let baselineAssertions = 0;
-  let npmBaselineAssertions = 0;
-  let npmEvaluatorBaselineAssertions = 0;
-  let registryRunBaselineAssertions = 0;
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "toEqual"
-    ) {
-      const expectCall = ts.isCallExpression(node.expression.expression) ? node.expression.expression : null;
-      const detector = expectCall?.arguments[0];
-      const expected = node.arguments[0];
-      if (
-        expectCall !== null &&
-        ts.isIdentifier(expectCall.expression) &&
-        expectCall.expression.text === "expect" &&
-        detector !== undefined &&
-        ts.isCallExpression(detector) &&
-        ts.isIdentifier(detector.expression) &&
-        detector.expression.text === "mcpRegistryEvaluatorProblems" &&
-        detector.arguments.length === 1 &&
-        detector.arguments[0] !== undefined &&
-        ts.isPropertyAccessExpression(detector.arguments[0]) &&
-        ts.isIdentifier(detector.arguments[0].expression) &&
-        detector.arguments[0].expression.text === "mcpbInputs" &&
-        detector.arguments[0].name.text === "integrity" &&
-        expected !== undefined &&
-        ts.isArrayLiteralExpression(expected) &&
-        expected.elements.length === 0
-      ) {
-        baselineAssertions++;
-      }
-      if (
-        expectCall !== null &&
-        ts.isIdentifier(expectCall.expression) &&
-        expectCall.expression.text === "expect" &&
-        detector !== undefined &&
-        ts.isCallExpression(detector) &&
-        ts.isIdentifier(detector.expression) &&
-        detector.expression.text === "npmProvenanceContractProblems" &&
-        detector.arguments.length === 2 &&
-        detector.arguments[0] !== undefined &&
-        ts.isPropertyAccessExpression(detector.arguments[0]) &&
-        ts.isIdentifier(detector.arguments[0].expression) &&
-        detector.arguments[0].expression.text === "mcpbInputs" &&
-        detector.arguments[0].name.text === "release" &&
-        detector.arguments[1] !== undefined &&
-        ts.isPropertyAccessExpression(detector.arguments[1]) &&
-        ts.isIdentifier(detector.arguments[1].expression) &&
-        detector.arguments[1].expression.text === "mcpbInputs" &&
-        detector.arguments[1].name.text === "integrity" &&
-        expected !== undefined &&
-        ts.isArrayLiteralExpression(expected) &&
-        expected.elements.length === 0
-      ) {
-        npmBaselineAssertions++;
-      }
-      if (
-        expectCall !== null &&
-        ts.isIdentifier(expectCall.expression) &&
-        expectCall.expression.text === "expect" &&
-        detector !== undefined &&
-        ts.isCallExpression(detector) &&
-        ts.isIdentifier(detector.expression) &&
-        detector.expression.text === "npmProvenanceEvaluatorProblems" &&
-        detector.arguments.length === 1 &&
-        detector.arguments[0] !== undefined &&
-        ts.isPropertyAccessExpression(detector.arguments[0]) &&
-        ts.isIdentifier(detector.arguments[0].expression) &&
-        detector.arguments[0].expression.text === "mcpbInputs" &&
-        detector.arguments[0].name.text === "integrity" &&
-        expected !== undefined &&
-        ts.isArrayLiteralExpression(expected) &&
-        expected.elements.length === 0
-      ) {
-        npmEvaluatorBaselineAssertions++;
-      }
-      if (
-        expectCall !== null &&
-        ts.isIdentifier(expectCall.expression) &&
-        expectCall.expression.text === "expect" &&
-        detector !== undefined &&
-        ts.isCallExpression(detector) &&
-        ts.isIdentifier(detector.expression) &&
-        detector.expression.text === "mcpRegistryRunProblems" &&
-        detector.arguments.length === 2 &&
-        detector.arguments[0] !== undefined &&
-        ts.isIdentifier(detector.arguments[0]) &&
-        detector.arguments[0].text === "registryRun" &&
-        detector.arguments[1] !== undefined &&
-        ts.isPropertyAccessExpression(detector.arguments[1]) &&
-        ts.isIdentifier(detector.arguments[1].expression) &&
-        detector.arguments[1].expression.text === "mcpbInputs" &&
-        detector.arguments[1].name.text === "integrity" &&
-        expected !== undefined &&
-        ts.isArrayLiteralExpression(expected) &&
-        expected.elements.length === 0
-      ) {
-        registryRunBaselineAssertions++;
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(matrix.callback.body);
-  if (baselineAssertions !== 1) {
-    problems.push(
-      `release mutation hybrid registry evaluator requires one exact clean baseline assertion; ` +
-        `found ${baselineAssertions}`
-    );
-  }
-  if (npmBaselineAssertions !== 1) {
-    problems.push(
-      `release mutation hybrid npm contract requires one exact clean baseline assertion; ` +
-        `found ${npmBaselineAssertions}`
-    );
-  }
-  if (npmEvaluatorBaselineAssertions !== 1) {
-    problems.push(
-      `release mutation hybrid npm evaluator requires one exact clean baseline assertion; ` +
-        `found ${npmEvaluatorBaselineAssertions}`
-    );
-  }
-  if (registryRunBaselineAssertions !== 1) {
-    problems.push(
-      `release mutation hybrid registry run requires one exact clean baseline assertion; ` +
-        `found ${registryRunBaselineAssertions}`
     );
   }
 }
@@ -9372,7 +8825,7 @@ export function createReleaseMutationIdentityAuditor(manifestSource: string): Re
       const legacyById = validateHybridPartition(manifest, matrix, declarative, problems);
       const legacyExecutionAnchors = validateRemainingLegacyMatchers(manifest, matrix, legacyById, problems);
       validateGlobalCaseExecutionOrder(manifest, declarative, legacyExecutionAnchors, problems);
-      validateReleaseOraclePins(matrix, declarative, problems);
+      validateReleaseOraclePins(matrix, problems);
       return problems;
     },
     telemetry(): Readonly<ReleaseMutationIdentityAuditTelemetry> {
@@ -9445,6 +8898,7 @@ export interface ReleaseMutationTransitionObservationPlan {
     readonly property: string;
     readonly sourceId: string;
   }[];
+  readonly expectedDeclarativeCount: number;
   readonly expectedIdentityCount: number;
   readonly expectedLegacyCount: number;
   readonly expectedSourceCount: number;
@@ -9483,6 +8937,7 @@ export interface ReleaseMutationTransitionObservationPlan {
     readonly path?: string;
     readonly readExpression?: string;
   }[];
+  readonly retiredIdentityIds: readonly string[];
   readonly retiredSourceIds: readonly string[];
   readonly successors: readonly {
     readonly caseNodeSha256: string;
@@ -9965,7 +9420,7 @@ export function observeReleaseMutationTransitionPopulation(
       ? { cases: Object.freeze([]), executionEvents: Object.freeze([]), mutations: Object.freeze([]) }
       : scanHybridDeclarativeMatrix(projectionMatrix, problems);
   if (projectionMatrix !== null) {
-    validateReleaseOraclePins(projectionMatrix, declarativeProjection, problems, CURRENT_RELEASE_ORACLE_PINS);
+    validateReleaseOraclePins(projectionMatrix, problems, CURRENT_RELEASE_ORACLE_PINS);
   }
   const sourceObservation = observeReleaseMutationTransitionSources(
     matrixSource,
@@ -10004,9 +9459,12 @@ export function observeReleaseMutationTransitionPopulation(
   };
 
   const declarativeIds = new Set(matrixObservation.declarative.map((entry) => entry.id));
-  if (matrixObservation.declarative.length !== 94 || declarativeIds.size !== 94) {
+  if (
+    matrixObservation.declarative.length !== plan.expectedDeclarativeCount ||
+    declarativeIds.size !== plan.expectedDeclarativeCount
+  ) {
     problems.push(
-      `current declarative projection must contain 94 unique identities; found ` +
+      `current declarative projection must contain ${plan.expectedDeclarativeCount} unique identities; found ` +
         `${matrixObservation.declarative.length}/${declarativeIds.size}`
     );
   }
@@ -10015,21 +9473,32 @@ export function observeReleaseMutationTransitionPopulation(
   for (const entry of plan.newIdentities) {
     newIdentitiesByAnchor.set(entry.afterOldId, [...(newIdentitiesByAnchor.get(entry.afterOldId) ?? []), entry]);
   }
-  const lexicalOld = [...manifest.mutations]
+  const retiredIdentityIds = new Set(plan.retiredIdentityIds);
+  for (const id of retiredIdentityIds) {
+    if (!manifest.mutations.some((mutation) => mutation.id === id)) {
+      problems.push(`retired executable identity ${id} is not a historical schema-v2 identity`);
+    }
+  }
+  // Retired identities leave the current graph, but they still anchor the current-only
+  // identities that were inserted directly after them, so the anchor walk keeps them.
+  const legacyOld = [...manifest.mutations]
     .sort((left, right) => left.legacyOrder - right.legacyOrder)
     .filter((mutation) => !declarativeIds.has(mutation.id));
+  const lexicalOld = legacyOld.filter((mutation) => !retiredIdentityIds.has(mutation.id));
   const assignments: Array<{
     readonly id: string;
     readonly kind: "new" | "old" | "successor";
     readonly oldId: null | string;
   }> = [];
-  for (const mutation of lexicalOld) {
+  for (const mutation of legacyOld) {
     const successor = successorByOld.get(mutation.id);
-    assignments.push({
-      id: successor?.newId ?? mutation.id,
-      oldId: mutation.id,
-      kind: successor === undefined ? "old" : "successor"
-    });
+    if (!retiredIdentityIds.has(mutation.id)) {
+      assignments.push({
+        id: successor?.newId ?? mutation.id,
+        oldId: mutation.id,
+        kind: successor === undefined ? "old" : "successor"
+      });
+    }
     for (const entry of newIdentitiesByAnchor.get(mutation.id) ?? []) {
       assignments.push({ id: entry.id, oldId: null, kind: "new" });
     }
@@ -10156,7 +9625,7 @@ export function observeReleaseMutationTransitionPopulation(
     if (candidates.length !== 1) {
       problems.push(
         `current target ${targetId} case witness ${caseNodeSha256} must identify one exact root-bound case node; ` +
-          `found ${candidates.length}`
+          `found ${candidates.length}; observed ${candidates.map((node) => sha256(node.getText(projectionMatrix.sourceFile))).join(",")}`
       );
       return null;
     }
@@ -10247,6 +9716,9 @@ export function observeReleaseMutationTransitionPopulation(
         call.expectedOccurrences !== planEntry.expectedOccurrences
       ) {
         problems.push(`current new identity ${assignment.id} disagrees with its reviewed logical projection`);
+        problems.push(
+          `current new identity ${assignment.id} observed logical ${logicalProjectionSha256}, node ${call.nodeSha256}`
+        );
       }
       const plannedCaseAnchor = exactPlannedLegacyCase(assignment.id, rootId, planEntry.caseNodeSha256);
       if (planEntry.role === "root" && plannedCaseAnchor !== null) {

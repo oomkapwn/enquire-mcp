@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
 
 <div align="center">
 
@@ -12,9 +12,8 @@
 
 **Deja de reexplicar el contexto en cada sesión. enquire-mcp aplica búsqueda híbrida a Markdown y PDF/OCR; sus herramientas estructuradas analizan Canvas, ejecutan consultas LIST/TABLE al estilo Dataview y los filtros compatibles de Obsidian Bases. Tu conocimiento se convierte en memoria citada y consultable para cualquier agente compatible con MCP.**
 
-[![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -23,7 +22,7 @@
 **Claude Code —— en una sola línea:**
 
 ```bash
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 </div>
@@ -50,7 +49,7 @@ Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y con
 > 3. **Cero llamadas de red salientes iniciadas por enquire durante `serve`.** El modelo de embeddings q8 se ejecuta **en tu máquina** e indexa el markdown que **tú** escribiste: por eso es una descarga local explícita y única (~118 MB), no una clave de API en la nube. El contenido solo se devuelve al cliente MCP que conectas; el tratamiento que haga ese cliente o túnel de los datos es su propio límite de confianza ([garantizado](./SECURITY.md), no aspiracional).
 > 4. **Recuperación consciente de la frescura.** Cada resultado informa de la antigüedad de la nota; el reordenamiento por recencia opcional permite que un agente prefiera el conocimiento reciente y marque los hechos obsoletos para reverificación: la frontera consciente del olvido, construida sobre el `mtime` que tus archivos ya tienen.
 
-**47 herramientas · 19 prompts MCP · 2373+ pruebas unitarias · 50+ idiomas · v3.11.x estable · ligado a semver · MIT · procedencia de compilación en npm (SLSA L2).**
+**47 herramientas · 19 prompts MCP · 2373+ pruebas unitarias · 50+ idiomas · v3.11.x estable · ligado a semver · MIT · solo GitHub Releases.**
 
 ---
 
@@ -69,7 +68,7 @@ Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y con
 | **Toda la superficie de conocimiento de Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF y OCR |
 | **Recuperación agéntica para preguntas difíciles** | ✅ HyDE, descomposición en subpreguntas, paquetes de contexto, GraphRAG-light y 19 prompts MCP |
 | **Escala sin ceder el control** | ✅ Actualizaciones HNSW en vivo, persistencia, relleno adaptativo y cuantización int8 |
-| **Confianza para producción** | ✅ Solo lectura por defecto, filtros de privacidad, HTTP autenticado, contratos semver, 2373 pruebas, 13 gates de publicación y procedencia SLSA L2 solo para las versiones publicadas en npm |
+| **Confianza para producción** | ✅ Solo lectura por defecto, filtros de privacidad, HTTP autenticado, contratos semver, 2373 pruebas, 13 gates de publicación y 8 activos verificables de GitHub Release |
 
 **Una bóveda. Todos los agentes. La pila completa. Sin dependencia de la nube.**
 
@@ -80,7 +79,8 @@ Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y con
 ## ⚡ Inicio rápido
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
+# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -90,8 +90,8 @@ Conéctalo a cualquier cliente MCP:
 {
   "mcpServers": {
     "obsidian": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp", "serve", "--vault", "/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/path/to/vault"]
     }
   }
 }
@@ -99,7 +99,7 @@ Conéctalo a cualquier cliente MCP:
 
 ### ¿Un paquete de escritorio revisable? MCPB Basic
 
-El [GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) ofrece `enquire-mcp-basic-4.0.0-rc.9.mcpb` junto con su checksum, inventario, SBOM, avisos y procedencia. El paquete incluye el JavaScript del servidor y dependencias normales; el host MCPB compatible debe proporcionar Node.js 22.13 o posterior.
+El [GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) ofrece `enquire-mcp-basic-4.0.0-rc.8.mcpb` junto con su checksum, inventario, SBOM, avisos y procedencia. El paquete incluye el JavaScript del servidor y dependencias normales; el host MCPB compatible debe proporcionar Node.js 22.13 o posterior.
 
 Basic queda limitado a **13 herramientas de solo lectura** y **0 prompts**: sin escritura, índices persistentes, modelos, PDF/OCR ni watcher. Aún falta la validación del mantenedor en la GUI real, firma, aprobación del directorio y catálogo. enquire no inicia llamadas salientes al servir, pero el texto solicitado pasa al cliente MCP conectado y queda sujeto a sus términos de privacidad.
 
@@ -108,9 +108,9 @@ Basic queda limitado a **13 herramientas de solo lectura** y **0 prompts**: sin 
 **¿Quieres toda la potencia híbrida?** Completa la preparación híbrida y luego inicia el servidor:
 
 ```bash
-# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
-# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+cd package && pnpm install --prod           # dependencies are installed from the public registry
+pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -134,7 +134,7 @@ Una vez instalado `enquire-mcp`, pega estos prompts en tu agente para que sepa q
 
 ```bash
 # Añade el servidor MCP a tu configuración de Claude Code (una sola vez)
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 Luego, en cualquier sesión de Claude Code:
@@ -173,7 +173,7 @@ Sigue [`examples/chatgpt-actions.md`](./examples/chatgpt-actions.md) para expone
 <details>
 <summary><b>OpenClaw / Codex / cualquier otro cliente MCP</b></summary>
 
-El mismo comando `npx -y @oomkapwn/enquire-mcp serve --vault <path>` funciona para cualquier cliente compatible con MCP. Consulta la documentación de configuración MCP del propio cliente para saber dónde colocar la entrada del servidor, y luego usa cualquiera de los prompts anteriores.
+El mismo comando `enquire-mcp serve --vault <path>` funciona para cualquier cliente compatible con MCP. Consulta la documentación de configuración MCP del propio cliente para saber dónde colocar la entrada del servidor, y luego usa cualquiera de los prompts anteriores.
 
 </details>
 
@@ -283,9 +283,9 @@ Además 3 recursos MCP (`obsidian://vault/info`, `obsidian://note/{path}`, `obsi
 | **Frontmatter** | `js-yaml@5` `load` (esquema núcleo YAML 1.2, seguro por defecto) — sin ejecución de código |
 | **Archivos de caché + índice** | Cuando funcionan los modos POSIX, Enquire vuelve a aplicar `0600` a los archivos sensibles con el mejor esfuerzo; un directorio padre creado por Enquire empieza con `0700`, mientras que uno existente/personalizado sigue administrado por el operador |
 | **2373 pruebas unitarias · 13 comprobaciones de CI requeridas para release · las 13 protegidas actualmente** | Estado de publicación verificado; el detalle operativo está fijado debajo. |
-| **CI** | `release.yml` enumera directamente **13 gates de release**, todos ejecutados en cada PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` y `docker`. El job Windows hostile-filesystem fijado `test-windows` es un check-run adicional con nombre, exigido de forma transitiva como prerrequisito bloqueante de `smoke`. La protección de rama exige ahora los **13** (snapshot verificado en vivo el 2026-08-21). `test-macos` es el único job indicativo con `continue-on-error`. El gate `docker` construye la imagen y ejecuta probes acotados de CLI e introspección MCP; CodeQL ejecuta dos análisis separados no protegidos mediante el [default setup de GitHub](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Antes de npm publish, `release.yml` reverifica los 13 gates que enumera directamente en el SHA etiquetado. |
+| **CI** | `release.yml` enumera directamente **13 gates de release**, todos ejecutados en cada PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` y `docker`. El job Windows hostile-filesystem fijado `test-windows` es un check-run adicional con nombre, exigido de forma transitiva como prerrequisito bloqueante de `smoke`. La protección de rama exige ahora los **13** (snapshot verificado en vivo el 2026-08-21). `test-macos` es el único job indicativo con `continue-on-error`. El gate `docker` construye la imagen y ejecuta probes acotados de CLI e introspección MCP; CodeQL ejecuta dos análisis separados no protegidos mediante el [default setup de GitHub](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Antes de publicar el release de GitHub, `release.yml` reverifica los 13 gates que enumera directamente en el SHA etiquetado. |
 | **Cobertura** | Líneas ≥86 % · sentencias ≥82 % · funciones ≥75 % · ramas ≥74 % (con guarda) |
-| **Publicación de versiones** | release de GitHub por cada tag, salvo los tags cuyo flujo no publicó nada (el tag `v4.0.0-rc.8` no tiene release: su flujo falló en `verify`); la publicación en npm está rechazada para esta versión · semver · **procedencia de compilación firmada** (npm + Sigstore, SLSA Build L2) solo para las versiones publicadas en npm; el bundle MCPB lleva un registro de procedencia sin firmar · generador L3 en la hoja de ruta |
+| **Publicación de versiones** | Un GitHub Release por tag · semver · 8 activos publicados por versión (paquete MCPB Basic y archivo de distribución completo, cada uno con su suma de control, más manifiesto de contenido, SBOM, licencias de terceros y registro de procedencia de compilación/lanzamiento) |
 | **Estabilidad** | v3.0+ ligada a semver — cada flag de CLI, nombre de herramienta, recurso MCP, prompt y símbolo exportado es un contrato |
 
 Postura completa: **[SECURITY.md](./SECURITY.md)** · Superficie de estabilidad: **[STABILITY.md](./STABILITY.md)** · Vulnerabilidades: `oomkapwn@gmail.com`.
@@ -310,7 +310,7 @@ Postura completa: **[SECURITY.md](./SECURITY.md)** · Superficie de estabilidad:
 
 ## 🚀 Publicaciones
 
-Canal: `npm install @oomkapwn/enquire-mcp` → última versión estable (`@latest` = v3.11.x). Versión preliminar: `npm install @oomkapwn/enquire-mcp@rc` → el candidato v4 SDK-v2; la etiqueta `@rc` lleva el último RC publicado; `4.0.0-rc.9` no se publica en npm: su bundle está en el release de GitHub de esa etiqueta. Registro de cambios completo en **[CHANGELOG.md](./CHANGELOG.md)** · Hoja de ruta en **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Canal: solo GitHub Releases — cada tag publica 8 activos: el paquete MCPB Basic y el archivo de distribución completo, cada uno con su suma de control, más el manifiesto de contenido, el SBOM, las licencias de terceros y el registro de procedencia de compilación/lanzamiento. La publicación en npm está retirada: el paquete queda congelado en `@latest` = 3.11.6 y `@rc` = 4.0.0-rc.3 (npm publication retired — frozen history, no further versions); la publicación en el MCP Registry también está retirada. Registro de cambios completo en **[CHANGELOG.md](./CHANGELOG.md)** · Hoja de ruta en **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ## 🤝 Cómo contribuir
 

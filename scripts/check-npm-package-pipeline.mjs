@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 // Structural release gate for the one-build/three-consumer npm artifact chain.
+//
+// PR A (GitHub-only stable): npm stays an internal BUILD tool here — the lockfile,
+// `npm ci`, and `npm pack` for the canonical tarball — but the release workflow no
+// longer publishes to npm. This gate therefore verifies the canonical tarball chain
+// (CI producer → release selection → release handoff → GitHub Release asset) and
+// FAILS CLOSED if an external publication path reappears in release.yml.
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -17,6 +23,20 @@ const CONSUMER_COMMAND = [
   "  --manifest artifacts/npm-package/npm-package-manifest.json \\",
   '  --source-sha "$SOURCE_SHA" --run-id "$SOURCE_RUN_ID" --run-attempt "$SOURCE_RUN_ATTEMPT"'
 ].join("\n");
+
+// PR A (GitHub-only stable): the GitHub Release is the only publication channel; npm
+// remains an internal build tool. Each entry is a fail-closed prohibition over the whole
+// release workflow source, so a publication path that reappears in ANY job is reported.
+const EXTERNAL_PUBLICATION_PROHIBITIONS = [
+  { pattern: /\bnpm\s+publish\b/u, problem: "release must not publish to npm" },
+  {
+    pattern: /(?:^|\s)--provenance(?=\s|$)|\bNPM_CONFIG_PROVENANCE\b/u,
+    problem: "release must not claim npm provenance"
+  },
+  { pattern: /id-token:\s*write/u, problem: "release must not grant the OIDC id-token" },
+  { pattern: /\bsecrets\./u, problem: "release must not read a publish secret" },
+  { pattern: /mcp-publisher|registry\.modelcontextprotocol\.io/u, problem: "release must not publish to the MCP Registry" }
+];
 
 function record(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
@@ -48,7 +68,14 @@ function countMatches(source, pattern) {
 }
 
 /**
- * Check the complete static npm artifact producer/consumer/publisher chain.
+ * Check the complete static npm artifact producer/consumer chain and the release
+ * workflow's GitHub-only publication boundary.
+ *
+ * npm remains an internal build tool: the canonical tarball is still built in CI and
+ * still travels to the GitHub Release as a release asset. What the gate additionally
+ * forbids is any EXTERNAL publication path in release.yml (npm publish, npm
+ * provenance, an OIDC id-token grant, a publish secret, or an MCP Registry publish
+ * step), because the GitHub Release is the only publication channel.
  *
  * @param {{ci:string,release:string,consumer:string,artifact:string}} inputs Tracked source texts.
  * @returns {string[]} Fail-closed structural problems.
@@ -163,22 +190,17 @@ export function npmPackagePipelineProblems(inputs) {
 
   const releaseJobs = record(release.jobs);
   const verify = record(releaseJobs?.verify);
-  const npmPublish = record(releaseJobs?.npm_publish);
+  const githubRelease = record(releaseJobs?.github_release);
   const verifySteps = steps(verify);
-  const npmPublishSteps = steps(npmPublish);
+  const githubReleaseSteps = steps(githubRelease);
   const candidate = namedStep(verifySteps, "Download exact CI-gated Basic MCPB release asset");
   const candidateRun = runBody(candidate);
   const handoff = namedStep(verifySteps, "Assemble exact verified release handoff");
   const handoffRun = runBody(handoff);
-  const handoffDownload = namedStep(npmPublishSteps, "Download and verify exact release handoff");
+  const fullArchive = namedStep(verifySteps, "Prepare deterministic Full release archive");
+  const fullArchiveRun = runBody(fullArchive);
+  const handoffDownload = namedStep(githubReleaseSteps, "Download and verify exact release handoff");
   const handoffDownloadRun = runBody(handoffDownload);
-  const publication = namedStep(npmPublishSteps, "Publish exact npm tarball with Trusted Publishing or verify rerun");
-  const publicationRun = runBody(publication);
-  const publicationEnv = record(publication?.env);
-  const provenanceIdentityCarriers = ["NPM_ID_TOKEN", "SIGSTORE_ID_TOKEN", "GITLAB_CI"];
-  const verifyIndex = publicationRun.indexOf("scripts/npm-package-artifact.mjs verify");
-  const rehashIndex = publicationRun.indexOf('PRE_PUBLISH_INTEGRITY=$(tarball_sri "$PACKAGE_TARBALL")');
-  const publishIndex = publicationRun.indexOf('"$NPM_BIN" publish "$PACKAGE_TARBALL"');
   if (
     countMatches(inputs.release, /\bnpm\s+pack\b/gu) !== 0 ||
     !candidateRun.includes('npm-candidate "$SOURCE_SHA"') ||
@@ -195,34 +217,27 @@ export function npmPackagePipelineProblems(inputs) {
       'cp -- npm-package/enquire-mcp-npm.tgz npm-package/npm-package-manifest.json "$HANDOFF_ROOT/npm-package/"'
     ) ||
     !handoffRun.includes("sha256sum -c release-files.sha256") ||
+    !fullArchiveRun.includes('cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"') ||
+    !fullArchiveRun.includes("node scripts/npm-package-artifact.mjs verify") ||
     !handoffDownloadRun.includes("actions/artifacts/$HANDOFF_ARTIFACT_ID/zip") ||
     !handoffDownloadRun.includes('"$ACTUAL_HANDOFF_DIGEST" != "$EXPECTED_HANDOFF_DIGEST"') ||
     !handoffDownloadRun.includes("unexpected release handoff inventory") ||
-    !handoffDownloadRun.includes("sha256sum -c release-files.sha256") ||
-    publicationEnv?.NPM_ARTIFACT_RUN_ID !== githubExpression("needs.verify.outputs.build_run_id") ||
-    publicationEnv?.NPM_ARTIFACT_RUN_ATTEMPT !== githubExpression("needs.verify.outputs.npm_build_run_attempt") ||
-    !publicationRun.includes('PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"') ||
-    !publicationRun.includes('PACKAGE_MANIFEST="npm-package/npm-package-manifest.json"') ||
-    verifyIndex < 0 ||
-    rehashIndex <= verifyIndex ||
-    publishIndex <= rehashIndex ||
-    countMatches(publicationRun, /"\$NPM_BIN"\s+publish\s+"\$PACKAGE_TARBALL"/gu) !== 1 ||
-    countMatches(publicationRun, /--ignore-scripts/gu) !== 1 ||
-    countMatches(publicationRun, /(?:^|\s)--provenance(?=\s|$)/gu) !== 1 ||
-    countMatches(publicationRun, /\bNPM_CONFIG_PROVENANCE=true\b/gu) !== 1 ||
-    !publicationRun.includes("npm_config_provenance|npm_config_provenance_file") ||
-    provenanceIdentityCarriers.some(
-      (carrier) => publicationEnv?.[carrier] !== "" || publicationRun.split(`--unset=${carrier}`).length !== 2
-    ) ||
-    publicationRun.includes("--provenance-file") ||
-    !publicationRun.includes('--provenance --access public --tag "$CHANNEL" --ignore-scripts') ||
-    JSON.stringify(npmPublish?.needs) !== JSON.stringify(["verify"]) ||
-    record(npmPublish?.permissions)?.["id-token"] !== "write" ||
-    record(npmPublish?.environment)?.name !== "npm-publish" ||
-    npmPublishSteps.some((step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@")) ||
-    publicationRun.includes("--pack-destination")
+    !handoffDownloadRun.includes("sha256sum -c release-files.sha256")
   ) {
-    problems.push("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
+    problems.push("release must select and reverify the exact CI-gated npm artifact");
+  }
+
+  // PR A (GitHub-only stable): the GitHub Release is the ONLY publication channel and npm
+  // stays an internal build tool (lockfile, `npm ci`, `npm pack` for the canonical
+  // tarball). Every external publication path must therefore fail closed here instead of
+  // merely being absent today: an npm publish command, an npm provenance flag, an OIDC
+  // id-token grant, a publish secret, or an MCP Registry publish path.
+  const releaseJobIds = releaseJobs === null ? [] : Object.keys(releaseJobs).sort();
+  if (JSON.stringify(releaseJobIds) !== JSON.stringify(["github_release", "verify"])) {
+    problems.push("release must expose exactly the verify and github_release jobs");
+  }
+  for (const { pattern, problem } of EXTERNAL_PUBLICATION_PROHIBITIONS) {
+    if (pattern.test(inputs.release)) problems.push(problem);
   }
 
   const explicitBranch = inputs.consumer.indexOf("if (canonicalArtifact !== null)");

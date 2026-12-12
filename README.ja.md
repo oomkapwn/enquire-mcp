@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
 
 <div align="center">
 
@@ -12,9 +12,8 @@
 
 **セッションのたびにコンテキストを説明し直すのはもう終わりです。enquire-mcp は Markdown と PDF/OCR をハイブリッド検索し、構造化ツールで Canvas を解析し、Dataview 形式の LIST/TABLE クエリと対応する Obsidian Base フィルターを実行します。あなたの知識が、すべての MCP 対応エージェントで使える出典付きの検索可能な記憶になります。**
 
-[![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -23,7 +22,7 @@
 **Claude Code —— 1 行で：**
 
 ```bash
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 </div>
@@ -50,7 +49,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 > 3. **`serve` 中に enquire が開始する外向きネットワーク呼び出しはゼロ。** モデルはローカルにキャッシュされます（HuggingFace から明示的に一度ダウンロード）。内容は接続した MCP クライアントにのみ返され、そのクライアントやトンネルによるデータ処理は、それぞれの信頼境界です。
 > 4. **鮮度を意識した呼び戻し。** すべてのヒットが、そのノートがどれくらい古いかを報告します。オプトインの鮮度リランキングにより、エージェントは新しい知識を優先し、古くなった事実を再検証対象としてフラグ付けできます——これは忘却を意識したフロンティアであり、あなたのファイルがもともと持っている `mtime` の上に構築されています。
 
-**47 ツール · 19 MCP プロンプト · 2373+ ユニットテスト · 50+ 言語 · v3.11.x 安定版 · semver 準拠 · MIT · npm ビルドプロベナンス（SLSA L2）。**
+**47 ツール · 19 MCP プロンプト · 2373+ ユニットテスト · 50+ 言語 · v3.11.x 安定版 · semver 準拠 · MIT · GitHub Releases のみで配布。**
 
 ---
 
@@ -69,7 +68,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 | **Obsidian の知識面を網羅** | ✅ Markdown、wikilink、frontmatter、Canvas、Bases、PDF、OCR |
 | **難問向けのエージェント検索** | ✅ HyDE、サブ質問分解、context packs、GraphRAG-light、19 の MCP プロンプト |
 | **制御を失わないスケール** | ✅ HNSW ライブ更新、永続化、adaptive refill、int8 量子化 |
-| **プロダクションの信頼性** | ✅ 既定で read-only、privacy filter、認証 HTTP、semver 契約、2373 tests、13 release gates、npm に公開済みのリリース向けの SLSA L2 provenance |
+| **プロダクションの信頼性** | ✅ 既定で read-only、privacy filter、認証 HTTP、semver 契約、2373 tests、13 release gates、検証可能な 8 つの GitHub Release アセット |
 
 **一つの Vault。すべてのエージェント。完全な検索スタック。クラウドロックインなし。**
 
@@ -80,7 +79,8 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 ## ⚡ クイックスタート
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
+# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -90,8 +90,8 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 {
   "mcpServers": {
     "obsidian": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp", "serve", "--vault", "/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/path/to/vault"]
     }
   }
 }
@@ -99,7 +99,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### レビュー可能なデスクトップバンドルなら MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) では `enquire-mcp-basic-4.0.0-rc.9.mcpb` と checksum、inventory、SBOM、notices、provenance を提供します。バンドルにはサーバー JavaScript と通常の依存関係が含まれ、対応 MCPB ホスト側で Node.js 22.13 以降を提供する必要があります。
+[GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) では `enquire-mcp-basic-4.0.0-rc.8.mcpb` と checksum、inventory、SBOM、notices、provenance を提供します。バンドルにはサーバー JavaScript と通常の依存関係が含まれ、対応 MCPB ホスト側で Node.js 22.13 以降を提供する必要があります。
 
 Basic は **13 個の読み取り専用ツール**と **0 プロンプト**に固定され、書き込み、永続インデックス、モデル、PDF/OCR、watcher はありません。実際のデスクトップ GUI、署名、ディレクトリ承認、カタログはメンテナーによる検証が未完了です。enquire は serve 中に外向き通信を開始しませんが、要求されたノート本文は接続した MCP クライアントへ渡り、そのプライバシー条件に従います。
 
@@ -108,9 +108,9 @@ Basic は **13 個の読み取り専用ツール**と **0 プロンプト**に�
 **完全なハイブリッドの威力が欲しい？** ハイブリッドの事前確認を完了してから起動します：
 
 ```bash
-# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
-# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+cd package && pnpm install --prod           # dependencies are installed from the public registry
+pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -134,7 +134,7 @@ enquire-mcp serve --vault <path> --persistent-index --enable-reranker --use-hnsw
 
 ```bash
 # MCP サーバーを Claude Code の設定に追加する（一度だけ）
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 その後、任意の Claude Code セッションで：
@@ -173,7 +173,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 <details>
 <summary><b>OpenClaw / Codex / その他の任意の MCP クライアント</b></summary>
 
-同じ `npx -y @oomkapwn/enquire-mcp serve --vault <path>` コマンドが、あらゆる MCP 対応クライアントで動作します。サーバーエントリをどこに置くかは、各クライアント自身の MCP 設定ドキュメントを参照し、上記のいずれかのプロンプトを使ってください。
+同じ `enquire-mcp serve --vault <path>` コマンドが、あらゆる MCP 対応クライアントで動作します。サーバーエントリをどこに置くかは、各クライアント自身の MCP 設定ドキュメントを参照し、上記のいずれかのプロンプトを使ってください。
 
 </details>
 
@@ -283,9 +283,9 @@ graph LR
 | **Frontmatter** | `js-yaml@5` の `load`（YAML 1.2 コアスキーマ、デフォルトで安全）—— コード実行なし |
 | **キャッシュ + インデックスファイル** | POSIX モードが機能する環境では Enquire が機密ファイルへベストエフォートで `0600` を再適用。Enquire が作成した親ディレクトリは `0700` で開始し、既存/カスタムの親は運用者管理のまま |
 | **2373 ユニットテスト · リリース必須 CI チェック 13 個 · 現在ブランチ保護対象は全 13 個** | 現在確認済みのリリース状態。運用詳細は下に固定しています。 |
-| **CI** | `release.yml` は **13 個のリリース gate** を直接列挙し、各 PR ですべて実行します（`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic`、`docker`）。固定された Windows hostile-filesystem job `test-windows` は追加の名前付き check-run で、`smoke` のブロッキング前提条件として推移的に強制されます。ブランチ保護は現在 **13 個すべて**を強制します（ブランチ保護スナップショットは 2026-08-21 にライブ確認）。`test-macos` は `continue-on-error` を持つ唯一のアドバイザリ job です。`docker` gate は image を build し、bounded CLI と MCP introspection probe を実行します。CodeQL は [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) により 2 つの独立した未保護分析を実行します。npm publish 前に `release.yml` がタグ付き SHA 上で直接列挙した 13 個の gate を再検証します。 |
+| **CI** | `release.yml` は **13 個のリリース gate** を直接列挙し、各 PR ですべて実行します（`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic`、`docker`）。固定された Windows hostile-filesystem job `test-windows` は追加の名前付き check-run で、`smoke` のブロッキング前提条件として推移的に強制されます。ブランチ保護は現在 **13 個すべて**を強制します（ブランチ保護スナップショットは 2026-08-21 にライブ確認）。`test-macos` は `continue-on-error` を持つ唯一のアドバイザリ job です。`docker` gate は image を build し、bounded CLI と MCP introspection probe を実行します。CodeQL は [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) により 2 つの独立した未保護分析を実行します。GitHub Release の公開前に `release.yml` がタグ付き SHA 上で直接列挙した 13 個の gate を再検証します。 |
 | **カバレッジ** | 行 ≥86% · ステートメント ≥82% · 関数 ≥75% · 分岐 ≥74%（ゲート付き） |
-| **リリース** | タグごとに GitHub リリース（実行が何も公開しなかったタグを除く。タグ `v4.0.0-rc.8` にはリリースがない：実行は `verify` で失敗）；このリリースでは npm 公開を拒否 · semver · **署名付きビルドプロベナンス**（npm + Sigstore、SLSA Build L2）は npm に公開済みのリリースのみ；MCPB バンドルは未署名のプロベナンスレコードを同梱 · L3 ジェネレータはロードマップ上 |
+| **リリース** | タグごとに GitHub Release 1 件 · semver · 各リリースで 8 つのアセットを公開（MCPB Basic バンドルと完全配布アーカイブ、それぞれに checksum、加えて content manifest、SBOM、第三者ライセンス、ビルド/リリースの来歴記録） |
 | **安定性** | v3.0+ semver 準拠 —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約 |
 
 完全なスタンス：**[SECURITY.md](./SECURITY.md)** · 安定性サーフェス：**[STABILITY.md](./STABILITY.md)** · 脆弱性：`oomkapwn@gmail.com`。
@@ -314,7 +314,7 @@ graph LR
 
 `v2.0` ハイブリッド検索（BM25+TF-IDF+埋め込みを RRF で） · `v2.6` リモート MCP · `v2.7-2.8` PDF 統合 · `v2.9` BGE リランカー · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` 評価ハーネス · `v2.13` HNSW · `v2.14` ステートフルセッション · `v2.15` late-chunking · `v2.16` HNSW 永続化 · `v2.17` int8 量子化 · `v3.8.0` 安定版 · `v3.8.7` HTTP トランスポート強化 · **`v3.9.0` 安定版**：OCR された PDF のウォッチャー embed-sync、ファイル変更時の HNSW インメモリライブ更新、R-10 適応的 HNSW リフィル（>66% 除外時のアンダーリターンを解消）。 · **`v3.10` 安定版**：忘却を意識した鮮度 —— `age_days` + `stale` フラグ + オプトインの `--recency-weight` リランキング + frontmatter を意識した `obsidian_search`。
 
-チャネル：`npm install @oomkapwn/enquire-mcp` → 最新安定版（`@latest` = v3.11.x）。プレリリース：`npm install @oomkapwn/enquire-mcp@rc` → v4 SDK-v2 候補；`@rc` ディスタグは最新の公開済み RC を指す；`4.0.0-rc.9` は npm に公開されません — そのバンドルはこのタグの GitHub リリースにあります。完全な変更履歴：**[CHANGELOG.md](./CHANGELOG.md)** · 今後の計画：**[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**。
+チャネル：GitHub Releases のみ — 各タグは 8 つのアセットを公開します：MCPB Basic バンドルと完全配布アーカイブ（それぞれに checksum）、さらに content manifest、SBOM、第三者ライセンス、ビルド/リリースの来歴記録。npm 公開は終了済みで、パッケージは凍結されています（`@latest` = 3.11.6、`@rc` = 4.0.0-rc.3） (npm publication retired — frozen history, no further versions)。MCP Registry への公開も終了しています。 完全な変更履歴：**[CHANGELOG.md](./CHANGELOG.md)** · 今後の計画：**[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**。
 
 ---
 

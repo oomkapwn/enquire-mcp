@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [Русский](./README.ru.md) · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · **한국어** · [Deutsch](./README.de.md)</sub>
 
-<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: `npm i -g @oomkapwn/enquire-mcp`. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: 최신 [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — MCPB Basic 번들 또는 전체 아카이브. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 AI 메모리를 위한 #1 Obsidian MCP.
 
@@ -17,11 +17,9 @@
 *측정 결과: BGE 크로스 인코더 리랭커는 [재현 가능한 60개 쿼리 어블레이션](./docs/benchmarks.md)에서 일반 하이브리드 대비 **+15.5 NDCG@10 / +24.7 MRR**을 더합니다 — 완전한 최신 IR 스택으로, **당신이** 직접 작성한 마크다운을 다시 불러옵니다(출처 인용 가능, 편집 가능). 클라우드의 의역이 아닙니다.*
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
-[![downloads](https://img.shields.io/npm/dm/@oomkapwn/enquire-mcp.svg?color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-신뢰)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -30,7 +28,7 @@
 **Claude Code — 한 줄로:**
 
 ```bash
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 </div>
@@ -57,7 +55,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 > 3. **`serve` 중 enquire가 시작하는 외부 네트워크 호출 0건.** q8 임베딩 모델은 **당신의 머신에서** 실행되어 **당신이** 작성한 마크다운을 인덱싱합니다 — 그래서 클라우드 API 키가 아니라 명시적인 일회성 로컬 다운로드(~118 MB)입니다. 콘텐츠는 연결한 MCP 클라이언트에만 반환되며, 해당 클라이언트나 터널의 데이터 처리는 그 자체의 신뢰 경계입니다([강제됨](./SECURITY.md), 희망 사항이 아님).
 > 4. **신선도를 인식하는 회상.** 모든 결과는 노트가 얼마나 오래되었는지 보고합니다. 선택형 최신성 재순위는 에이전트가 신선한 지식을 선호하고 재검증이 필요한 오래된 사실을 표시하도록 합니다 — 망각을 인식하는 최전선이, 당신의 파일이 이미 가진 `mtime` 위에 구축됩니다.
 
-**도구 47개 · MCP 프롬프트 19개 · 단위 테스트 2373+개 · 50+ 개 언어 · v3.11.x stable · semver 결속 · MIT · npm 빌드 출처 증명(SLSA L2).**
+**도구 47개 · MCP 프롬프트 19개 · 단위 테스트 2373+개 · 50+ 개 언어 · v3.11.x stable · semver 결속 · MIT · GitHub Releases로만 배포.**
 
 ---
 
@@ -76,7 +74,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 | **Obsidian 지식 표면 전체** | ✅ Markdown, wikilink, frontmatter, Canvas, Bases, PDF, OCR |
 | **어려운 질문을 위한 agentic retrieval** | ✅ HyDE, sub-question decomposition, context packs, GraphRAG-light, MCP 프롬프트 19개 |
 | **통제권을 잃지 않는 확장성** | ✅ HNSW live update, persistence, adaptive refill, int8 quantization |
-| **프로덕션 신뢰** | ✅ 기본 read-only, privacy filter, 인증 HTTP, semver contracts, 2373 tests, 13 release gates, npm에 게시된 릴리스에만 해당하는 SLSA L2 provenance |
+| **프로덕션 신뢰** | ✅ 기본 read-only, privacy filter, 인증 HTTP, semver contracts, 2373 tests, 13 release gates, 검증 가능한 GitHub Release asset 8개 |
 
 **하나의 Vault. 모든 에이전트. 완전한 검색 스택. 클라우드 종속 없음.**
 
@@ -87,7 +85,8 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 ## ⚡ 빠른 시작
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
+# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -97,8 +96,8 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 {
   "mcpServers": {
     "obsidian": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp", "serve", "--vault", "/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/path/to/vault"]
     }
   }
 }
@@ -106,7 +105,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 검토 가능한 데스크톱 번들이 필요하신가요? MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)는 `enquire-mcp-basic-4.0.0-rc.9.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
+[GitHub Release `v4.0.0-rc.8`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8)는 `enquire-mcp-basic-4.0.0-rc.8.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
 
 Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**로 제한됩니다. 쓰기, 영구 인덱스, 모델, PDF/OCR, watcher는 없습니다. 실제 데스크톱 GUI, 서명, 디렉터리 승인 및 카탈로그는 유지관리자의 검증이 남아 있습니다. enquire는 serve 중 외부 호출을 시작하지 않지만 요청된 노트 텍스트는 연결된 MCP 클라이언트로 전달되며 해당 클라이언트의 개인정보 보호 조건을 따릅니다.
 
@@ -115,9 +114,9 @@ Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**
 **완전한 하이브리드 성능을 원하시나요?** 하이브리드 사전 점검을 마친 뒤 서버를 시작하세요:
 
 ```bash
-# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
-# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz   # full distribution archive from the GitHub Release
+cd package && pnpm install --prod           # dependencies are installed from the public registry
+pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -141,7 +140,7 @@ enquire-mcp serve --vault <path> --persistent-index --enable-reranker --use-hnsw
 
 ```bash
 # Claude Code 설정에 MCP 서버 추가 (1회)
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 그런 다음 아무 Claude Code 세션에서:
@@ -180,7 +179,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 <details>
 <summary><b>OpenClaw / Codex / 그 외 모든 MCP 클라이언트</b></summary>
 
-동일한 `npx -y @oomkapwn/enquire-mcp serve --vault <path>` 명령이 모든 MCP 호환 클라이언트에서 작동합니다. 서버 항목을 어디에 넣을지는 해당 클라이언트의 MCP 설정 문서를 참고한 뒤, 위 프롬프트 중 아무거나 사용하세요.
+동일한 `enquire-mcp serve --vault <path>` 명령이 모든 MCP 호환 클라이언트에서 작동합니다. 서버 항목을 어디에 넣을지는 해당 클라이언트의 MCP 설정 문서를 참고한 뒤, 위 프롬프트 중 아무거나 사용하세요.
 
 </details>
 
@@ -290,9 +289,9 @@ graph LR
 | **Frontmatter** | `js-yaml@5` `load` (YAML 1.2 코어 스키마, 기본 안전) — 코드 실행 없음 |
 | **캐시 + 인덱스 파일** | POSIX 모드가 동작하는 환경에서 Enquire는 민감한 파일에 `0600`을 최선 노력으로 다시 적용하며, Enquire가 만든 부모 디렉터리는 `0700`으로 시작하고 기존/사용자 지정 부모는 운영자가 관리 |
 | **단위 테스트 2373개 · 릴리스 필수 CI 검사 13개 · 현재 브랜치 보호 전체 13개** | 현재 검증된 릴리스 상태이며 운영 세부사항은 아래에 고정되어 있습니다. |
-| **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. npm publish 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
+| **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. GitHub Release 게시 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
 | **커버리지** | 라인 ≥86% · 구문 ≥82% · 함수 ≥75% · 브랜치 ≥74% (게이트됨) |
-| **릴리스** | 태그별 GitHub 릴리스, 단 실행이 아무것도 게시하지 않은 태그는 제외 (태그 `v4.0.0-rc.8`에는 릴리스가 없습니다: 실행이 `verify`에서 실패); 이번 릴리스는 npm 게시를 거부 · semver · **서명된 빌드 출처 증명** (npm + Sigstore, SLSA Build L2)은 npm에 게시된 릴리스에만 해당; MCPB 번들은 서명되지 않은 출처 레코드를 포함 · L3 생성기는 로드맵에 |
+| **릴리스** | 태그마다 GitHub Release 1개 · semver · 릴리스당 8개 자산 공개(MCPB Basic 번들과 전체 배포 아카이브, 각각 checksum 포함, 추가로 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록) |
 | **안정성** | v3.0+ semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
 
 전체 자세: **[SECURITY.md](./SECURITY.md)** · 안정성 표면: **[STABILITY.md](./STABILITY.md)** · 취약점: `oomkapwn@gmail.com`.
@@ -321,7 +320,7 @@ graph LR
 
 `v2.0` 하이브리드 검색 (BM25+TF-IDF+임베딩 via RRF) · `v2.6` 원격 MCP · `v2.7-2.8` PDF 융합 · `v2.9` BGE 리랭커 · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` 평가 하니스 · `v2.13` HNSW · `v2.14` 상태 유지 세션 · `v2.15` late-chunking · `v2.16` HNSW 영속화 · `v2.17` int8 양자화 · `v3.8.0` stable · `v3.8.7` HTTP 전송 강화 · **`v3.9.0` stable**: OCR된 PDF 워처 임베딩 동기화, 파일 변경 시 HNSW 인메모리 실시간 업데이트, R-10 적응형 HNSW 리필(>66% 제외 시의 과소 반환 문제 해결). · **`v3.10` stable**: 망각을 인식하는 신선도 — `age_days` + `stale` 플래그 + 선택형 `--recency-weight` 재순위 + frontmatter를 인식하는 `obsidian_search`.
 
-채널: `npm install @oomkapwn/enquire-mcp` → 최신 stable (`@latest` = v3.11.x). 사전 릴리스: `npm install @oomkapwn/enquire-mcp@rc` → v4 SDK-v2 후보; `@rc` 디스트 태그는 최신 게시된 RC를 가리킵니다; `4.0.0-rc.9`는 npm에 게시되지 않습니다 — 해당 번들은 이 태그의 GitHub 릴리스에 있습니다. 전체 변경 로그: **[CHANGELOG.md](./CHANGELOG.md)** · 향후 계획: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+채널: GitHub Releases만 — 각 태그는 8개 자산을 공개합니다: MCPB Basic 번들과 전체 배포 아카이브(각각 checksum 포함), 그리고 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록. npm 게시는 중단되었으며 패키지는 동결 상태입니다(`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions). MCP Registry 게시도 중단되었습니다. 전체 변경 로그: **[CHANGELOG.md](./CHANGELOG.md)** · 향후 계획: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

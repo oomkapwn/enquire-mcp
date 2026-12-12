@@ -17,11 +17,13 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 import {
   RELEASE_MUTATION_V3_CHANGED_SOURCES,
   RELEASE_MUTATION_V3_CURRENT_MCPB_INPUTS,
+  RELEASE_MUTATION_V3_EXPECTED_DECLARATIVE_COUNT,
   RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT,
   RELEASE_MUTATION_V3_EXPECTED_LEGACY_COUNT,
   RELEASE_MUTATION_V3_EXPECTED_SOURCE_COUNT,
   RELEASE_MUTATION_V3_NEW_IDENTITIES,
   RELEASE_MUTATION_V3_NEW_SOURCES,
+  RELEASE_MUTATION_V3_RETIRED_IDENTITIES,
   RELEASE_MUTATION_V3_RETIRED_SOURCES,
   RELEASE_MUTATION_V3_SUCCESSORS,
   RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS,
@@ -264,19 +266,23 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(fixture.schemaVersion).toBe(2);
     expect(createHash("sha256").update(fixtureSource, "utf8").digest("hex")).toBe(HISTORICAL_FIXTURE_SHA256);
     expect(fixture.mutations).toHaveLength(560);
-    expect(new Set(successorOldIds).size).toBe(77);
+    expect(new Set(successorOldIds).size).toBe(39);
     expect(successorOldIds.every((id) => historicalMutationIds.has(id))).toBe(true);
-    expect(new Set(currentOnlyMutationIds).size).toBe(134);
+    expect(new Set(currentOnlyMutationIds).size).toBe(72);
     expect(currentOnlyMutationIds.some((id) => historicalMutationIds.has(id))).toBe(false);
-    expect(fixture.mutations.length - successorOldIds.length).toBe(483);
-    expect(RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS).toHaveLength(483);
-    expect(new Set([...RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS, ...successorOldIds])).toEqual(historicalMutationIds);
+    expect(fixture.mutations.length - successorOldIds.length).toBe(521);
+    expect(RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS).toHaveLength(258);
+    const retiredIdentityIds = RELEASE_MUTATION_V3_RETIRED_IDENTITIES.map((entry) => entry.id);
+    expect(new Set(retiredIdentityIds).size).toBe(263);
+    expect(new Set([...RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS, ...successorOldIds, ...retiredIdentityIds])).toEqual(
+      historicalMutationIds
+    );
     expect(RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS).toEqual(
       expect.arrayContaining(["release.m490", "release.m491", "release.m496", "release.m497"])
     );
     expect(RELEASE_MUTATION_V3_SUCCESSORS).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ oldId: "release.m290", newId: "release.m694" }),
+        expect.objectContaining({ oldId: "release.m455", newId: "release.m697" }),
         expect.objectContaining({ oldId: "release.m477", newId: "release.m695" })
       ])
     );
@@ -285,19 +291,54 @@ describe("release mutation schema-v3 transition authority", () => {
         ["release.m490", "release.m491", "release.m496", "release.m497"].includes(entry.oldId)
       )
     ).toBe(false);
-    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES).toHaveLength(57);
-    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES.filter((entry) => entry.role === "root")).toHaveLength(56);
+    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES).toHaveLength(33);
+    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES.filter((entry) => entry.role === "root")).toHaveLength(32);
     expect(RELEASE_MUTATION_V3_NEW_IDENTITIES.filter((entry) => entry.role === "dependency")).toHaveLength(1);
     expect(
       RELEASE_MUTATION_V3_NEW_IDENTITIES.filter((entry) => {
         const numericId = Number(entry.id.slice("release.m".length));
         return numericId >= 582 && numericId <= 627;
       }).map((entry) => entry.id)
-    ).toEqual(Array.from({ length: 46 }, (_, index) => `release.m${582 + index}`));
-    expect(new Set(RELEASE_MUTATION_V3_NEW_IDENTITIES.map((entry) => entry.logicalProjectionSha256)).size).toBe(57);
-    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES.slice(20, 29).map((entry) => entry.id)).toEqual(
-      Array.from({ length: 9 }, (_, index) => `release.m${685 + index}`)
-    );
+    ).toEqual([
+      "release.m582",
+      "release.m590",
+      "release.m591",
+      "release.m592",
+      "release.m593",
+      "release.m594",
+      "release.m595",
+      "release.m596",
+      "release.m597",
+      "release.m598",
+      "release.m607",
+      "release.m608",
+      "release.m611",
+      "release.m612",
+      "release.m613",
+      "release.m614",
+      "release.m615",
+      "release.m618",
+      "release.m619",
+      "release.m620",
+      "release.m621",
+      "release.m622",
+      "release.m623",
+      "release.m624",
+      "release.m625",
+      "release.m627"
+    ]);
+    expect(new Set(RELEASE_MUTATION_V3_NEW_IDENTITIES.map((entry) => entry.logicalProjectionSha256)).size).toBe(33);
+    expect(RELEASE_MUTATION_V3_NEW_IDENTITIES.slice(20, 29).map((entry) => entry.id)).toEqual([
+      "release.m619",
+      "release.m620",
+      "release.m621",
+      "release.m622",
+      "release.m623",
+      "release.m624",
+      "release.m625",
+      "release.m627",
+      "release.m702"
+    ]);
     expect(
       RELEASE_MUTATION_V3_NEW_IDENTITIES.every((entry) => /^[0-9a-f]{64}$/u.test(entry.logicalProjectionSha256))
     ).toBe(true);
@@ -325,9 +366,9 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(
       RELEASE_MUTATION_V3_NEW_IDENTITIES.find((entry) => entry.id === "release.m627")?.valueDerivation
     ).toMatchObject({ kind: "tainted-release-transaction-sha256" });
-    expect(RELEASE_MUTATION_V3_EXPECTED_LEGACY_COUNT).toBe(523);
-    expect(RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT).toBe(617);
-    expect(RELEASE_MUTATION_V3_EXPECTED_SOURCE_COUNT).toBe(33);
+    expect(RELEASE_MUTATION_V3_EXPECTED_LEGACY_COUNT).toBe(330);
+    expect(RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT).toBe(330);
+    expect(RELEASE_MUTATION_V3_EXPECTED_SOURCE_COUNT).toBe(27);
     expect(RELEASE_MUTATION_V3_CURRENT_MCPB_INPUTS).toHaveLength(16);
     expect(RELEASE_MUTATION_V3_CURRENT_MCPB_INPUTS.map((entry) => entry.property)).toEqual([
       "manifest",
@@ -350,20 +391,20 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(RELEASE_MUTATION_V3_RETIRED_SOURCES.map((entry) => entry.id)).toEqual([
       "fragment.npm-pack-command",
       "fragment.github-create-channel",
-      "fragment.npm-publish-command"
+      "fragment.npm-publish-command",
+      "workflow.registry-publish-step",
+      "fragment.npm-provenance-audit-command",
+      "fragment.npm-provenance-evaluator-command"
     ]);
     expect(historicalSourceIds.has("fragment.npm-pack-command")).toBe(true);
     expect(RELEASE_MUTATION_V3_NEW_SOURCES.map((entry) => entry.id)).toEqual([
       "fragment.github-create-channel-v4",
-      "fragment.npm-publish-command-v4",
-      "fragment.npm-tarball-assignment",
-      "fragment.npm-manifest-assignment",
       "script.entrypoint",
       "script.npm-artifact"
     ]);
     expect(RELEASE_MUTATION_V3_NEW_SOURCES.some((entry) => historicalSourceIds.has(entry.id))).toBe(false);
-    expect(RELEASE_MUTATION_V3_CHANGED_SOURCES).toHaveLength(18);
-    expect(RELEASE_MUTATION_V3_UNCHANGED_SOURCES).toHaveLength(9);
+    expect(RELEASE_MUTATION_V3_CHANGED_SOURCES).toHaveLength(17);
+    expect(RELEASE_MUTATION_V3_UNCHANGED_SOURCES).toHaveLength(7);
     expect(
       new Set([
         ...RELEASE_MUTATION_V3_UNCHANGED_SOURCES,
@@ -398,11 +439,13 @@ describe("release mutation schema-v3 transition authority", () => {
     const observeCandidate = (candidate: string) =>
       observeReleaseMutationTransitionPopulation(candidate, historicalFixtureSource, HISTORICAL_FIXTURE_SHA256, {
         currentMcpbInputs: RELEASE_MUTATION_V3_CURRENT_MCPB_INPUTS,
+        expectedDeclarativeCount: RELEASE_MUTATION_V3_EXPECTED_DECLARATIVE_COUNT,
         expectedIdentityCount: RELEASE_MUTATION_V3_EXPECTED_IDENTITY_COUNT,
         expectedLegacyCount: RELEASE_MUTATION_V3_EXPECTED_LEGACY_COUNT,
         expectedSourceCount: RELEASE_MUTATION_V3_EXPECTED_SOURCE_COUNT,
         newIdentities: RELEASE_MUTATION_V3_NEW_IDENTITIES,
         newSources: RELEASE_MUTATION_V3_NEW_SOURCES,
+        retiredIdentityIds: RELEASE_MUTATION_V3_RETIRED_IDENTITIES.map((entry) => entry.id),
         retiredSourceIds: RELEASE_MUTATION_V3_RETIRED_SOURCES.map((entry) => entry.id),
         successors: RELEASE_MUTATION_V3_SUCCESSORS,
         unchangedOldIds: RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS
@@ -428,12 +471,12 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(observe(matrixSource)).toEqual([]);
     const referencedConstantDrift = replaceExactly(
       matrixSource,
-      '                --provenance --access public --tag "$CHANNEL" --ignore-scripts\';',
-      '                --provenance --access public --tag "$CHANNEL" --ignore-scripts # drift\';'
+      '        "  github_release:\\n    name: Publish exact GitHub Release assets\\n    needs:\\n      - verify\\n",',
+      '        "  github_release:\\n    name: Publish exact GitHub Release assets\\n    needs:\\n      - verify\\n    # drift\\n",'
     );
     expect(referencedConstantDrift).not.toBe(matrixSource);
     expect(observe(referencedConstantDrift)).toContain(
-      "current new identity release.m603 disagrees with its reviewed logical projection"
+      "current new identity release.m704 disagrees with its reviewed logical projection"
     );
 
     const derivationDrift = replaceExactly(
@@ -458,8 +501,8 @@ describe("release mutation schema-v3 transition authority", () => {
 
     const unchangedSuccessorDrift = replaceExactly(
       matrixSource,
-      'replaceExactly(workflow, "  actions: read", "  actions: none", 4)',
-      'replaceExactly(workflow, "  actions: read", "  actions: write", 4)'
+      'replaceExactly(workflow, "  actions: read", "  actions: none", 2)',
+      'replaceExactly(workflow, "  actions: read", "  actions: write", 2)'
     );
     expect(unchangedSuccessorDrift).not.toBe(matrixSource);
     expect(observe(unchangedSuccessorDrift)).toContain(
@@ -476,23 +519,23 @@ describe("release mutation schema-v3 transition authority", () => {
       "current successor release.m563 disagrees with its reviewed target witnesses"
     );
 
-    const m151WitnessDrift = replaceExactly(
+    const successorWitnessDrift = replaceExactly(
       matrixSource,
-      ["        anchor: MCPB_EXACT_NPM_PUBLISH.slice(0, 512),", "        before: 1,", "        after: 2"].join("\n"),
-      ["        anchor: MCPB_EXACT_NPM_PUBLISH.slice(0, 512),", "        before: 0,", "        after: 2"].join("\n")
+      "replaceExactly(workflow, RAW_GH_READ_DEADLINE_GUARD, MUTATED_RAW_GH_READ_DEADLINE_GUARD, GH_READ_GUARD_COUNT)",
+      "replaceExactly(workflow, RAW_GH_READ_DEADLINE_GUARD, MUTATED_RAW_GH_READ_DEADLINE_GUARD, 4)"
     );
-    expect(m151WitnessDrift).not.toBe(matrixSource);
-    const m151Observation = observeCandidate(m151WitnessDrift);
-    const m151Problems = auditWithCoarseWitnessesRepinned(m151WitnessDrift, m151Observation);
-    expect(m151Problems).not.toEqual(
+    expect(successorWitnessDrift).not.toBe(matrixSource);
+    const successorWitnessObservation = observeCandidate(successorWitnessDrift);
+    const successorWitnessProblems = auditWithCoarseWitnessesRepinned(
+      successorWitnessDrift,
+      successorWitnessObservation
+    );
+    expect(successorWitnessProblems).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/current matrix (?:source|slice) witness mismatch/)])
     );
-    expect(m151Problems).toEqual(
+    expect(successorWitnessProblems).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/current successor release\.m636 disagrees with its reviewed target witnesses/),
-        expect.stringMatching(
-          /current declarative identity release\.m636 witness disagrees with independently derived semantics/
-        )
+        expect.stringMatching(/current successor release\.m707 disagrees with its reviewed target witnesses/)
       ])
     );
 

@@ -92,7 +92,7 @@ the same outcome?
 | **Available-signal fallback + quarantine on uncertain semantic state** | ✅ | ✕ | ✕ | ✕ |
 | **Read-only default + explicit write gate + privacy filters** | ✅ | ✕ | ✕ | ✕ |
 | **47 tools + 19 MCP prompts + semver-bound MCP contract** | ✅ | ✕ | ✕ | ✕ |
-| **2373 declared test registrations + 13 release gates + signed npm provenance on npm-published releases** | ✅ | ✕ | ✕ | ✕ |
+| **2373 declared test registrations + 13 release gates + 8 verified GitHub Release assets** | ✅ | ✕ | ✕ | ✕ |
 
 **Legend:** `✅` means the complete row is built in. `✕` means the complete
 combination was not documented on the reviewed public product surface; it does
@@ -146,7 +146,7 @@ private branches, future releases, or unadvertised behavior.
 | **Local scale controls** | HNSW, int8 vectors, persistence, live watcher updates, and adaptive refill | Dense retrieval stays practical as a real vault grows |
 | **Remote-agent readiness** | Streamable HTTP, exact-Origin admission, bearer auth, CORS, rate/session/connection bounds | The same vault can safely serve local and remote MCP clients |
 | **Safe defaults** | Read-only by default, explicit write gate, privacy filters, dry-run support | Agents receive the minimum authority they need |
-| **Release trust** | 13 release gates, semver contracts, signed npm provenance on npm-published releases | Buyers can verify behavior; package origin is attestable only for npm-published releases |
+| **Release trust** | 13 release gates, 8 verified GitHub Release assets, semver contracts | Buyers can verify both behavior and package origin |
 
 ## Proof surface
 
@@ -161,7 +161,7 @@ These numbers are derived from the current repository and guarded by CI:
 | Supported embedder languages | **50+** |
 | Default write posture | **Off / read-only** |
 | Outbound calls initiated by enquire during serve | **Zero** |
-| Package provenance | **Sigstore / SLSA Build L2** on npm-published releases; the MCPB bundle ships an unsigned provenance record |
+| Release assets | **8 per release: MCPB Basic bundle + full archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record** |
 
 Retrieval quality is measured separately from feature inventory. The
 [reproducible 60-query ablation](./benchmarks.md) publishes MRR, NDCG@10,
@@ -216,8 +216,10 @@ boundaries.
 
 Every publication is gated by lint, tests on two Node versions, smoke,
 dependency audit, coverage floors, version consistency, generated docs, and a
-state-driven drift audit. npm packages carry build provenance tied to the
-release commit.
+state-driven drift audit. Each GitHub Release publishes 8 assets — the MCPB Basic
+bundle and the full distribution archive, each with a checksum, plus a content
+manifest, SBOM, third-party licenses and a build/release provenance record tied to
+the release commit.
 
 ---
 
@@ -231,7 +233,7 @@ Choose enquire-mcp when you want:
 - hybrid Markdown/PDF/OCR recall plus Canvas, Dataview LIST/TABLE, supported
   Base filters, and graph context in one server;
 - read-first security with explicit, bounded writes;
-- reproducible retrieval evidence and a release chain whose npm-published artifacts carry signed provenance;
+- reproducible retrieval evidence and a verifiable release chain;
 - local ownership without giving up remote MCP access.
 
 The product is intentionally a headless MCP server and CLI. That keeps the
@@ -247,7 +249,9 @@ freshness, document coverage, agent workflows, privacy controls, and a
 production release discipline—install enquire-mcp.
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+cd package && pnpm install --prod
+pnpm link --global
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -263,11 +267,11 @@ enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path> --app
 ## Copy-ready launch and directory kit
 
 This is prepared acquisition copy, not evidence that a listing has already
-been submitted, accepted, or published. Keep `@oomkapwn/enquire-mcp@latest` in
-public install instructions; prereleases are for evaluation, not the default
-shown by directories. Do not add mutable tool, test, download, star, visitor,
-or directory-size counts to copied listings—link to the live proof surfaces
-instead.
+been submitted, accepted, or published. Point public install instructions at the
+GitHub Release assets — npm and MCP Registry publication are retired, so a
+registry package is frozen history (npm publication retired — frozen history, no further versions). Do not add mutable tool, test,
+download, star, visitor, or directory-size counts to copied listings—link to the
+live proof surfaces instead.
 
 ### Canonical directory card
 
@@ -308,7 +312,7 @@ instead.
 **Identity and links**
 
 - Repository: https://github.com/oomkapwn/enquire-mcp
-- Package: https://www.npmjs.com/package/@oomkapwn/enquire-mcp
+- Release: https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8
 - Product page: https://oomkapwn.github.io/enquire-mcp/
 - Documentation:
   https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md
@@ -327,7 +331,9 @@ instead.
 For a guided, review-before-save client configuration:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp@latest
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+cd package && pnpm install --prod
+pnpm link --global
 enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"
 ```
 
@@ -337,8 +343,8 @@ For a generic stdio MCP configuration:
 {
   "mcpServers": {
     "enquire": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp@latest", "serve", "--vault", "/absolute/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/absolute/path/to/vault"]
     }
   }
 }
@@ -377,7 +383,7 @@ subcommand is omitted; a configuration without `--vault` is not working.
 - [Retrieval methodology and ablation](https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md)
 - [Security and privacy model](https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md)
 - [Release CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-- [Signed npm package](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
+- [GitHub Release — 8 verified assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8)
 
 ### Copy-ready community launch
 
@@ -411,13 +417,15 @@ subcommand is omitted; a configuration without `--vault` is not working.
 >
 > The measurable parts of that claim are linked to a dated capability matrix,
 > a runnable synthetic-vault result, a disclosed retrieval ablation, release
-> CI, and signed npm packages:
+> CI, and verified GitHub Release assets:
 > https://github.com/oomkapwn/enquire-mcp/blob/main/docs/COMPARISON.md
 >
 > A minimal setup is:
 >
 > ```bash
-> npm install -g @oomkapwn/enquire-mcp@latest
+> tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+> cd package && pnpm install --prod
+> pnpm link --global
 > enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"
 > ```
 >

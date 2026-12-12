@@ -35,8 +35,10 @@
 //       docs/*.md must match a `program.command("<cmd>")` in src/cli.ts.
 //   4b. STALE-CURRENCY-CLAIM in docs/*.md headers (extends 1 to docs/).
 //   4c. SHELL-SCRIPT-STALENESS — scripts/*.sh referencing removed commands.
-//   4d. SLSA build-provenance LEVEL claim vs release.yml mechanism +
-//       (network) published-attestation presence. [rewritten rc.8 / audit S2]
+//   4d. GITHUB-ONLY DISTRIBUTION MECHANISM + provenance claim — release.yml
+//       must stay verify → github_release with no external publication path,
+//       and no claim surface may assert signed provenance or a SLSA level.
+//       [rewritten rc.8 / audit S2; re-pointed by the GitHub-only change]
 //   4e. OCR OFFLINE-GUARD — docs claiming "zero outbound / no runtime CDN /
 //       install-ocr-lang" must be backed by the real code guards in ocr.ts
 //       (assertOcrLangsInstalled + cacheMethod:"readOnly") + cli.ts
@@ -70,9 +72,10 @@
 //       the one bounded retry helper exactly once, after setup-node, with the
 //       reviewed whole-job budget. Legacy/bare `npm ci`, duplicate/bypass steps
 //       and missing inventory entries fail closed. [added rc.20; class-fixed rc.3]
-//   11. MCP-REGISTRY VERSION DRIFT — canonical registry version vs npm
-//       `@latest` (non-fatal advisory; remediation is maintainer-gated). [rc.32]
-//   11b. NPM RC DRIFT — npm `@rc` must not trail the current main RC line.
+//   11. RETIRED NPM CHANNEL CLAIMS — npm is no longer a distribution channel,
+//       so a dist-tag or npm-install claim must be frozen history and must name
+//       the frozen registry state. Replaces the former network advisories
+//       (registry-vs-`@latest` drift, `@rc` tag lag). [GitHub-only change]
 //   12. STALE-DIST-TOOLS-IMPORT — scripts/*.mjs must not import the pre-split
 //       `dist/tools.js` (TypeScript now emits `dist/tools/index.js`). [rc.35]
 //   12b. ORPHAN-DIST-FILE — every emitted `dist/<p>.{js,d.ts}` must have a
@@ -122,7 +125,7 @@ if (initialVitestBootstrapFindings.length > 0) {
 const { load } = await import("js-yaml");
 const { expectedCoverageSourceFiles, normalizeCoverageReportedPath } = await import("./lib/coverage-policy.mjs");
 const { inspectEmbeddingsOfflineGuards } = await import("./lib/oia-offline-guard.mjs");
-const { inspectReleaseProvenanceWorkflow } = await import("./lib/oia-release-claims.mjs");
+const { inspectReleaseDistributionWorkflow } = await import("./lib/oia-release-claims.mjs");
 const { inspectRepositoryVitestFocusControls } = await import("./lib/oia-vitest-focus.mjs");
 const { inspectRepositoryVitestSelectionControls } = await import("./lib/oia-vitest-selection.mjs");
 
@@ -358,55 +361,45 @@ walk("scripts", ".sh", (file) => {
   }
 });
 
-// ─── Check 4d: SLSA build-provenance LEVEL claim vs actual mechanism ───
-// v3.9.0-rc.8 (audit S2) — REWRITTEN. The old check only verified that the
-// current npm version had SOME slsa.dev attestation, and its wording still
-// said "SLSA-3" — the exact overclaim (#15) that rc.7 had to retract. It
-// could NOT detect the actual bug (a doc claiming SLSA-3/Build L3 when the
-// workflow only earns L2), and it silently no-op'd on unpublished RCs (i.e.
-// it was effectively OFF for every pre-stable release that CI runs).
-//
-// This is the "claimed-guarantee vs code-guard" class (CLAUDE.md anti-pattern
-// since rc.7): the SLSA *level* claimed in docs MUST match what release.yml
-// actually does.
-//   • npm Trusted Publishing (+ GitHub OIDC) with an explicit `--provenance`
-//     flag, closed `NPM_CONFIG_PROVENANCE=true`, scrubbed provenance-file
-//     aliases, and closed NPM_ID_TOKEN/SIGSTORE_ID_TOKEN/GITLAB_CI identity
-//     carriers emits provenance and earns SLSA Build **L2** without a
-//     long-lived token.
-//   • SLSA Build **L3** requires an isolated, non-falsifiable builder, i.e.
-//     the `slsa-framework/slsa-github-generator` reusable workflow.
-//
-// Part A (STATIC, always runs — offline + on RCs): derive the EARNED level
-// from release.yml, then fail if any doc claims a HIGHER level than earned.
-// This catches the #15 regression with zero network dependency.
+// ─── Check 4d: GitHub-only distribution mechanism + provenance claim ──────
+// v3.9.0-rc.8 (audit S2) introduced this check as the SLSA-level guard for
+// overclaim #15. npm publication and MCP Registry publication are retired, so
+// the release emits no attestation any more and the guard is re-pointed at the
+// distribution mechanism itself (same "claimed-guarantee vs code-guard" class):
+//   • Part A (STATIC, always runs — offline): release.yml must stay GitHub-only
+//     (exactly verify → github_release, no npm publish command, no MCP Registry
+//     publisher or API call, no OIDC id-token: write, no repository-secret
+//     reference, no publication job or environment), and no claim surface may
+//     assert signed build provenance or a SLSA level as current state.
+//   • The former network probe (published npm attestation) is gone: with no
+//     registry publication left there is nothing to attest, and OIA is offline.
 {
   const releaseYml = readLines(".github/workflows/release.yml").join("\n");
   let releaseInspection = {
-    earnedLevel: 0,
-    publishCommandCount: 0,
-    provenancePublishCommandCount: 0,
+    externalPublishCommandCount: 0,
+    registryPublishCommandCount: 0,
+    publicationJobCount: 0,
+    idTokenWriteJobCount: 0,
+    secretReferenceCount: 0,
     problems: ["release workflow is not valid YAML"]
   };
   try {
-    releaseInspection = inspectReleaseProvenanceWorkflow(load(releaseYml));
+    releaseInspection = inspectReleaseDistributionWorkflow(load(releaseYml));
   } catch (error) {
     releaseInspection.problems = [
       `release workflow parse failed: ${error instanceof Error ? error.message : String(error)}`
     ];
   }
-  const earnedLevel = releaseInspection.earnedLevel;
-  const doesProvenance = releaseInspection.provenancePublishCommandCount === 1;
   for (const problem of releaseInspection.problems) {
     record(
-      "SLSA-WORKFLOW-MECHANISM",
+      "RELEASE-DISTRIBUTION-MECHANISM",
       ".github/workflows/release.yml",
       1,
       problem,
-      "Keep one semantic jobs.npm_publish Trusted Publishing command behind the exact verified handoff, protected environment, OIDC permission, canonical tarball, explicit --provenance, closed provenance config and identity carriers, and --ignore-scripts boundary."
+      "Keep the release GitHub-only: exactly verify → github_release, with no npm publish command, no MCP Registry publisher or API call, no OIDC id-token: write, no repository-secret reference, and no publication job or environment."
     );
   }
-  // Surfaces that carry the public SLSA/provenance claim. v3.9.0-rc.18 added
+  // Surfaces that carry the public provenance claim. v3.9.0-rc.18 added
   // assets/social-preview.svg — the GitHub social card is the most-shared
   // visual of the repo and it carried a stale "SLSA-3" badge that rc.7's
   // sweep (and this check's original scope) both missed for 11 RCs.
@@ -419,73 +412,32 @@ walk("scripts", ".sh", (file) => {
     "STABILITY.md",
     "assets/social-preview.svg"
   ];
-  // Patterns that assert SLSA Build Level 3 (or the legacy "SLSA-3" shorthand,
-  // or a badge linking to the L3 spec anchor).
-  const l3ClaimRe = /\bSLSA[-\s]?3\b|\bSLSA\s+(?:Build\s+)?L(?:evel\s*)?3\b|levels#build-l3/i;
-  const l2ClaimRe =
-    /\bSLSA[-\s]?2\b|\bSLSA\s+(?:Build\s+)?L(?:evel\s*)?2\b|levels#build-l2|\bsigned\s+(?:npm\s+)?(?:build\s+)?provenance\b/i;
+  // Any assertion that the release carries signed build provenance or a SLSA
+  // level. The workflow emits no attestation, so every such claim is an
+  // overclaim unless the line is negated or explicitly historical. Roadmap
+  // framing is deliberately NOT enough: "L2 today, L3 on the roadmap" is exactly
+  // the shape this check must reject now that no level is earned.
+  const provenanceClaimRe =
+    /\bSLSA[-\s]?[1-4]\b|\bSLSA\s+(?:Build\s+)?L(?:evel\s*)?[1-4]\b|levels#build-l[1-4]|\bsigned\s+(?:npm\s+)?(?:build\s+)?provenance\b|\bSigstore\b/iu;
+  const negationRe = /\b(?:no|not|never|without|neither)\b/iu;
+  const historyRe =
+    /\b(?:history|historical|legacy|previously|former|formerly|was|were|up to|until|retired|frozen|no longer)\b/iu;
   for (const file of claimFiles) {
     const lines = readLines(file);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i] ?? "";
-      if (l2ClaimRe.test(line) && earnedLevel < 2) {
-        record(
-          "SLSA-LEVEL-OVERCLAIM",
-          file,
-          i + 1,
-          line.trim().slice(0, 140),
-          `Doc claims signed npm/SLSA Build L2 provenance but release.yml earns Build L${earnedLevel}. Require one exact lifecycle-disabled npm Trusted Publishing command with verified handoff, protected environment, and effective id-token: write; comments and echo text do not count.`
-        );
-      }
-      if (!l3ClaimRe.test(line)) continue;
-      // A doc may legitimately mention L3 as a ROADMAP/future target — skip
-      // lines that frame it as not-yet-earned.
-      if (/\b(roadmap|on the roadmap|planned|future|earn|target|not yet|L3 generator)\b/i.test(line)) continue;
-      if (earnedLevel < 3) {
-        record(
-          "SLSA-LEVEL-OVERCLAIM",
-          file,
-          i + 1,
-          line.trim().slice(0, 140),
-          `Doc claims SLSA Build L3 but release.yml only earns Build L${earnedLevel} (it does ${doesProvenance ? "one exact OIDC Trusted Publishing command with explicit fail-closed provenance" : "no proven publication provenance"}; L3 needs a pinned generator job linked into publication). Either adopt the isolated-builder generator, OR phrase the L3 mention as a roadmap target (add "roadmap"/"planned"/"on the roadmap").`
-        );
-      }
+      if (!provenanceClaimRe.test(line)) continue;
+      if (negationRe.test(line)) continue;
+      const context = lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 2)).join(" ");
+      if (historyRe.test(context)) continue;
+      record(
+        "PROVENANCE-CLAIM-OVERCLAIM",
+        file,
+        i + 1,
+        line.trim().slice(0, 140),
+        "The release workflow publishes only GitHub Release assets and emits no signed build provenance, so a current-state signed-provenance or SLSA-level claim is unenforced. Remove it, or frame it as history (for example \"npm-published versions up to v4.0.0-rc.3 carried …\")."
+      );
     }
-  }
-}
-
-// Part B (NETWORK, opt-out via --skip-network): for a PUBLISHED version,
-// confirm the npm artifact actually carries the L2 provenance attestation
-// the docs promise. Skips cleanly for unpublished RCs (no claim to verify
-// yet) and on infra failure — Part A is the always-on guard.
-const SKIP_NETWORK = process.argv.includes("--skip-network");
-if (!SKIP_NETWORK) {
-  try {
-    const { execSync } = await import("node:child_process");
-    const npmJson = execSync(`npm view @oomkapwn/enquire-mcp@${currentVersion} --json 2>/dev/null`, {
-      encoding: "utf8",
-      timeout: 10_000
-    });
-    if (npmJson && npmJson.trim().length > 0) {
-      const npmData = JSON.parse(npmJson);
-      const hasAttestation = npmData.dist?.attestations?.provenance?.predicateType?.includes("slsa.dev");
-      if (!hasAttestation) {
-        record(
-          "SLSA-PROVENANCE-MISSING",
-          "package.json",
-          5,
-          `npm @oomkapwn/enquire-mcp@${currentVersion} has no signed build-provenance attestation`,
-          `Docs claim signed build provenance (SLSA L2) but the current published version lacks dist.attestations. This typically means publication bypassed the protected npm Trusted Publishing job. Releases must go through release.yml's exact verified handoff and OIDC boundary. Pass --skip-network to skip (offline environments).`
-        );
-      }
-    }
-    // npmJson empty = version not yet published — OK, no claim to verify.
-  } catch (err) {
-    // Network failure or `npm` not installed — silently skip with a stderr note.
-    // (Don't fail OIA on infrastructure issues outside the repo's control.)
-    console.error(
-      `[oia-walk] SLSA-PROVENANCE network check skipped: ${err instanceof Error ? err.message : String(err)}`
-    );
   }
 }
 
@@ -912,15 +864,15 @@ const DOC_CURRENT_STATE_PATTERNS = [
   // stat delimiters so historical prose ("based on v3.8.x stable") in any
   // language is not misclassified as live channel currency.
   [/(?:^|·\s*)v?(\d+\.\d+)\.[\dx]\s+stable(?:\s*·|$)/i, "stable version claim", "stable"],
-  // Language-neutral stable-channel anchors shared by every localized README.
-  // The surrounding prose is translated, but both the badge slug and npm
-  // dist-tag syntax are invariant. These close the false-negative where adding
-  // all 11 README files to the walk was only nominal for translations whose
-  // word for "stable" is not the English literal.
+  // Language-neutral stable-channel anchor shared by every localized README.
+  // The surrounding prose is translated, but the badge slug is invariant. This
+  // closes the false-negative where adding all 11 README files to the walk was
+  // only nominal for translations whose word for "stable" is not the English
+  // literal. npm dist-tag claims are no longer stable-channel claims: npm is a
+  // retired channel and Check 11 owns them.
   [/\bbadge\/v?(\d+\.\d+)\.[\dx]-stable\b/i, "stable badge claim", "stable"],
-  [/@latest[^\n]{0,24}?\bv?(\d+\.\d+)\.[\dx]\b/i, "npm @latest claim", "stable"],
-  // "@latest on npm ... v3.X.x" or "ships v3.X.x" — current npm channel claim
-  [/(?:@latest|ships)\s+v?(\d+\.\d+)\.[\dx]/i, "npm @latest claim", "stable"],
+  // "ships v3.X.x" — current-line claim (npm channel claims moved to Check 11).
+  [/ships\s+v?(\d+\.\d+)\.[\dx]/i, "ships claim", "candidate"],
   // "covers the v3.X.x stable surface" — scope claim
   [/covers\s+the\s+\*?\*?v?(\d+\.\d+)\.[\dx]/i, "coverage scope claim", "candidate"],
   // "exact for v3.X.x" — claim of current accuracy
@@ -1211,7 +1163,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
             rel,
             i + 1,
             line.trim().slice(0, 120),
-            'A `run:` release-archive download is tag-pinned but not SHA256-verified — a tag can be force-moved / a release asset re-uploaded. Content-pin it: download to a file, then `echo "<sha256>  <file>" | sha256sum -c -` before extracting/executing (see release.yml\'s mcp-publisher block, rc.26).'
+            'A `run:` release-archive download is tag-pinned but not SHA256-verified — a tag can be force-moved / a release asset re-uploaded. Content-pin it: download to a file, then `echo "<sha256>  <file>" | sha256sum -c -` before extracting/executing (the rc.26 mcp-publisher download was content-pinned this way; no such download remains in release.yml).'
           );
         }
       }
@@ -1378,13 +1330,10 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
     ["ci.yml#mcpb-basic-package", "72f8f9db912e223c63e5245d948adc6c23299a60262bd7ba22d2c106654181f6"],
     ["ci.yml#mcpb-basic-matrix", "428a7037595e3943656994b9fd69aec7639287929316ef9ffbe017c37490ae82"],
     ["ci.yml#audit", "33699ced18ec2e83eaa81b42f84e9727fed6b47d4ed97186b4c20f5fd7013937"],
-    ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
     ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
     ["regenerate-lock.yml#regenerate", "5a7a0a09a89ee7c03d193825c673e1da4092c6f798850cdbd33abd7bf909571d"],
-    ["release.yml#verify", "634636b9d25bd66aad71619e08086e5b310c935abf6e9e3e7185c53ada144235"],
-    ["release.yml#npm_publish", "2486876be9061db2f8004e4923042784ea13f2a7de780861a50d6959ab651a8d"],
-    ["release.yml#github_release", "108ecb3285e85905af15541a079ba1877e7713da88bb51e3c0f8f00f30aa5dec"],
-    ["release.yml#mcp_registry", "d70a7be8dfcff2a2e062a88235709adc0186487cda56100c9e33f3ec423f385a"]
+    ["release.yml#verify", "952c91c0f61cb1fcc51dd1d509408e60edf09154f9cce58398eb25a3a4618e0f"],
+    ["release.yml#github_release", "d69f1a4914329d4a64e4e78ca1d46240f6206f573e65e58ece1a8153cd0c2c72"],
   ]);
   const expectedPreauditDigests = new Map([
     ["ci.yml#audit", "4df5b579cbd641a18492f14c12acf4c35174769e8646f1ed6de027eca130e9a3"],
@@ -1895,97 +1844,89 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
   }
 }
 
-// ─── Check 11: MCP Registry version must not drift behind npm @latest ────
-// v3.9.0-rc.32 (NETWORK, skipped under --skip-network) — the canonical MCP
-// Registry (registry.modelcontextprotocol.io) is what Glama / mcp.so /
-// smithery auto-sync from, so a stale registry entry silently propagates an
-// outdated "current version" across the whole directory ecosystem. Pre-rc.32
-// the registry was published manually after each stable and fell ~7 versions
-// behind (stuck at 3.8.4 while npm @latest was 3.8.8). rc.32 automates the
-// publish via OIDC in release.yml (stable-only); this check is the state-driven
-// backstop that surfaces drift if that automation ever regresses. Compares the
-// registry's isLatest version to npm's `latest` dist-tag; flags a mismatch.
-// Skips cleanly offline / on infra failure (Part-A checks are the always-on guard).
-if (!SKIP_NETWORK) {
-  try {
-    const { execSync } = await import("node:child_process");
-    const npmLatest = execSync("npm view @oomkapwn/enquire-mcp dist-tags.latest 2>/dev/null", {
-      encoding: "utf8",
-      timeout: 10_000
-    }).trim();
-    const regJson = execSync(
-      'curl -fsSL --max-time 12 "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.oomkapwn/enquire-mcp" 2>/dev/null',
-      { encoding: "utf8", timeout: 15_000 }
-    );
-    if (npmLatest && regJson && regJson.trim().length > 0) {
-      const parsed = JSON.parse(regJson);
-      const servers = parsed.servers ?? [];
-      // The registry returns all published versions; find the one flagged
-      // isLatest (the official-registry metadata block carries the flag).
-      let regLatest = null;
-      for (const entry of servers) {
-        const sv = entry.server ?? entry;
-        const meta = entry._meta?.["io.modelcontextprotocol.registry/official"] ?? entry._meta ?? {};
-        if (meta.isLatest === true || sv.isLatest === true) regLatest = sv.version ?? meta.version ?? null;
-      }
-      // ADVISORY, not a hard finding: when the registry trails npm @latest we
-      // print a visible warning but do NOT exit 1. Remediation (re-publish to
-      // the registry) is maintainer-gated — it runs only on a STABLE tag via
-      // the OIDC step in release.yml, or a manual `mcp-publisher login`. A PR
-      // author cannot fix registry state inside their PR, so hard-failing the
-      // `oia` gate on it would block unrelated work. (Same principle as the
-      // SLSA network check skipping on infra it doesn't control.) The advisory
-      // keeps the drift visible; the OIDC automation is the actual fix.
-      if (regLatest && regLatest !== npmLatest) {
-        console.error(
-          `[oia-walk] ADVISORY — MCP-REGISTRY-VERSION-DRIFT: registry isLatest=${regLatest} but npm @latest=${npmLatest}. ` +
-            "The canonical registry (Glama/mcp.so/smithery auto-sync from it) trails npm. " +
-            "Stable releases auto-publish via OIDC (release.yml, v3.9.0-rc.32); to reconcile now, re-run the release workflow on the latest stable tag or `mcp-publisher login github-oidc && mcp-publisher publish`. Non-fatal (maintainer-gated remediation)."
-        );
-      }
+// ─── Check 11: retired npm channel claims must stay frozen history ───────
+// npm publication and MCP Registry publication are retired while npm stays an
+// internal build tool, so npm is no longer a distribution channel. A doc may
+// mention npm dist-tags or npm install instructions only as frozen history, and
+// any version such a claim names must be the frozen registry state recorded
+// here (verified 2026-12-12; the project no longer publishes to npm, so this
+// state cannot change without a reviewed edit of this block). This replaces the
+// former network advisories (registry-vs-`@latest` drift and `@rc` tag lag):
+// with no publication path left there is nothing to compare against a live
+// registry, and OIA stays fully offline.
+{
+  const FROZEN_NPM_DIST_TAGS = Object.freeze({ latest: "3.11.6", rc: "4.0.0-rc.3" });
+  const frozenMajorMinor = (tag) => FROZEN_NPM_DIST_TAGS[tag].replace(/^(\d+\.\d+).*$/u, "$1");
+  const retiredFraming =
+    /\b(?:frozen|retired|no longer|not published|never published|historical|history|legacy|previously|former|formerly|last published|stopped|up to|until|carried|used to)\b/iu;
+  // A dist-tag mention is a VERSION claim only when a version token belongs to
+  // it: the nearest version within 40 characters on either side, with no
+  // sentence boundary (`;` or `.`) in between. That keeps an unrelated version
+  // later on the same line ("… `@rc` preview**; command since v2.11.0") from
+  // being read as the dist-tag's version. A bare `@latest`/`@rc` mention with
+  // no associated version is not a version claim and is left to the docs sweep.
+  const distTagToken = /@(latest|rc)\b/giu;
+  const versionToken = /\bv?(\d+\.\d+)(?:\.\d+|x)?\b/iu;
+  const maxVersionGap = 40;
+  const blockedGap = /[;.]/u;
+  const claimedVersionFor = (line, tokenIndex, tokenLength) => {
+    const forward = line.slice(tokenIndex + tokenLength, tokenIndex + tokenLength + maxVersionGap);
+    const forwardMatch = versionToken.exec(forward);
+    if (forwardMatch && !blockedGap.test(forward.slice(0, forwardMatch.index))) {
+      return forwardMatch[1] ?? "";
     }
-  } catch (err) {
-    console.error(
-      `[oia-walk] MCP-REGISTRY-VERSION-DRIFT network check skipped: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-}
-
-// ─── Check 11b: npm @rc must not trail main's RC line (tag/publish-gap) ───
-// v3.11.6-rc.14 (NETWORK, advisory) — the root-cause audit found rc.3→rc.10
-// were squash-merged to main but NEVER tagged/published: npm @rc sat at
-// rc.2 for 8 merged RCs because the post-merge tag step is a PROCEDURE with
-// no structural check (same class as the pre-rc.32 registry drift, one channel
-// up). This advisory compares package.json's rc number against npm's `rc`
-// dist-tag: a lag ≥ 2 (normal in-flight state is exactly 1 ahead) means merged
-// RCs are going unpublished. ADVISORY (non-fatal): publishing is the
-// maintainer/agent release step, not something a PR can fix.
-if (!SKIP_NETWORK) {
-  try {
-    const { execSync } = await import("node:child_process");
-    const pkgVer = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
-    const rcMatch = /^(\d+\.\d+\.\d+)-rc\.(\d+)$/.exec(pkgVer);
-    if (rcMatch) {
-      const npmRc = execSync(`npm view @oomkapwn/enquire-mcp dist-tags.rc 2>/dev/null`, {
-        encoding: "utf8",
-        timeout: 15000
-      }).trim();
-      const npmMatch = /^(\d+\.\d+\.\d+)-rc\.(\d+)$/.exec(npmRc);
-      if (npmMatch && npmMatch[1] === rcMatch[1]) {
-        const lag = Number.parseInt(rcMatch[2], 10) - Number.parseInt(npmMatch[2], 10);
-        if (lag >= 2) {
-          console.error(
-            `[oia-walk] ADVISORY — NPM-RC-TAG-LAG: package.json is ${pkgVer} but npm @rc = ${npmRc} (lag ${lag}). ` +
-              "Merged RCs are going unpublished — the post-merge procedure is: git tag vX.Y.Z-rc.N <squash-SHA on main> && git push origin <tag> " +
-              "(release.yml publishes @rc). Non-fatal (release-step remediation)."
+    const backward = line.slice(Math.max(0, tokenIndex - maxVersionGap), tokenIndex);
+    let lastMatch = null;
+    for (const match of backward.matchAll(new RegExp(versionToken.source, "giu"))) lastMatch = match;
+    if (lastMatch && !blockedGap.test(backward.slice((lastMatch.index ?? 0) + lastMatch[0].length))) {
+      return lastMatch[1] ?? "";
+    }
+    return null;
+  };
+  const installInstruction = /\bnpm\s+(?:i|install)\b[^\n]*@oomkapwn\/enquire-mcp/iu;
+  for (const docFile of DOCS_FILES_TO_SCAN) {
+    const fullPath = join(repoRoot, docFile);
+    if (!existsSync(fullPath)) continue;
+    const lines = readFileSync(fullPath, "utf8").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i] ?? "";
+      const context = lines.slice(Math.max(0, i - 2), Math.min(lines.length, i + 3)).join(" ");
+      const framed = retiredFraming.test(context);
+      for (const tokenMatch of line.matchAll(distTagToken)) {
+        const tag = tokenMatch[1]?.toLowerCase() === "rc" ? "rc" : "latest";
+        const claimed = claimedVersionFor(line, tokenMatch.index ?? 0, tokenMatch[0].length);
+        if (claimed === null) continue;
+        const claimedMajorMinor = claimed.replace(/^(\d+\.\d+).*$/u, "$1");
+        if (!framed) {
+          record(
+            "NPM-CHANNEL-RETIRED",
+            docFile,
+            i + 1,
+            line.trim().slice(0, 120),
+            `npm is no longer a distribution channel; frame this @${tag} claim as frozen history (for example "frozen at v${FROZEN_NPM_DIST_TAGS[tag]}") or remove it.`
+          );
+          continue;
+        }
+        if (claimedMajorMinor !== frozenMajorMinor(tag)) {
+          record(
+            "NPM-CHANNEL-FROZEN-VERSION",
+            docFile,
+            i + 1,
+            line.trim().slice(0, 120),
+            `This @${tag} claim names v${claimedMajorMinor} but the frozen npm state is v${FROZEN_NPM_DIST_TAGS[tag]} (verified 2026-12-12). Correct the version or remove the dist-tag claim.`
           );
         }
       }
+      if (installInstruction.test(line) && !framed) {
+        record(
+          "NPM-CHANNEL-RETIRED",
+          docFile,
+          i + 1,
+          line.trim().slice(0, 120),
+          "npm is no longer a distribution channel; an npm install instruction for @oomkapwn/enquire-mcp must be framed as frozen history or replaced with the GitHub Release install path (Basic MCPB bundle or Full archive)."
+        );
+      }
     }
-  } catch (err) {
-    console.error(
-      `[oia-walk] NPM-RC-TAG-LAG network check skipped: ${err instanceof Error ? err.message : String(err)}`
-    );
   }
 }
 

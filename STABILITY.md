@@ -4,11 +4,11 @@
 
 ## TL;DR
 
-On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resource URI, MCP prompt name, and exported TypeScript symbol below is **semver-bound**. Breaking changes require a major bump. Minor releases add backward-compatible functionality; patch releases fix defects without adding a new public capability. Explicit `@rc` previews remain prerelease surfaces until stable promotion. npm `@latest` remains the stable v3 line while v4 is exercised on `@rc`.
+On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resource URI, MCP prompt name, and exported TypeScript symbol below is **semver-bound**. Breaking changes require a major bump. Minor releases add backward-compatible functionality; patch releases fix defects without adding a new public capability. Explicit prerelease previews remain prerelease surfaces until stable promotion. npm publication is retired: the npm package is frozen history (`@latest` = v3.11.6, `@rc` = v4.0.0-rc.3) (npm publication retired — frozen history, no further versions), and the stable v3.11.x line continues to be the semver-bound contract.
 
 ## v4.x prerelease compatibility boundary
 
-`4.0.0-rc.9` is the current preview of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`:
+`4.0.0-rc.8` is the current preview of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`:
 
 - The 47 tool names and argument shapes, 19 prompt names and schemas, resources, CLI flags/defaults, privacy controls, and write gates remain compatible with v3. Storage is not blanket-compatible: the exact custom-path admission boundary and HNSW layout migration are called out below.
 - Custom persistence paths now require exact case-sensitive family suffixes: `.json` for parse cache (excluding reserved `.feedback.json`/`.hnsw.meta.json` subclasses), `.fts5.db`, `.embed.db`, `.feedback.json`, and `.hnsw`. This is an intentional v4 prerelease break from v3's arbitrary custom spellings. There is no automatic migration or broad legacy eraser: stop all enquire processes, manually inspect/remove the old main and sidecars, then select a compliant path.
@@ -19,9 +19,9 @@ On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resou
 - Persistent-index ownership APIs are additive. `@oomkapwn/enquire-mcp/fts5` exposes `FtsIndexOwnedMeta`, the discriminated `FtsIndexDiscovery`, `assertTokenizeMode()`, and `discoverFtsIndexConfig()`; `@oomkapwn/enquire-mcp/embed-db` exposes `EmbedDbOwnedMeta`, the discriminated `EmbedDbConfigDiscovery`, `discoverEmbedDbConfig()`, its root/file-isolated cached sibling `discoverEmbedDbConfigCached()`, and the recovery-guidance gate `assertEmbedDbRecoveryOwnership()`. The existing `peekFtsMetaSafe()`, `peekEmbedDbMeta()`, and `peekEmbedDbMetaCached()` retain their one-argument compatibility and add an optional expected-root filter. Discovery is configuration guidance rather than standalone mutation authority: production callers pass the result into the additive optional `open(expectedDiscovery)` parameter so a changed configuration refuses before bootstrap, while the legacy no-argument `open()` remains available for explicitly configured low-level rebuilds. The mutating open's live-handle checks remain authoritative in both forms.
 - Modern HTTP and legacy-stateless HTTP are per-request. Legacy stateful HTTP retains its session lifecycle. Persistent writes on stdio and every HTTP leg are drained or rolled back before shared persistence resources close.
 
-Because this is an `@rc`, the v4 contract is not a stable-channel promise yet. Stable v4 promotion additionally requires real-client evidence and an explicit maintainer decision; installing `@latest` continues to select v3.
+Because this is a prerelease, the v4 contract is not a stable-channel promise yet. Stable v4 promotion additionally requires real-client evidence and an explicit maintainer decision; the frozen npm `@latest` (v3.11.6) stays on v3 and current releases ship as GitHub Release assets.
 
-The `enquire-mcp-basic-4.0.0-rc.9.mcpb` asset is the current build of the deliberately narrower preview profile introduced in `v4.0.0-rc.2`, not a replacement for the full npm/CLI surface. It fixes one vault, exactly 13 read-only tools, zero prompts, and no writes, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface; its compatible host must provide Node.js 22.13 or newer. Its release is remotely gated and provenance-bound, but real desktop UI acceptance, signing, and directory/catalog approval remain outside this RC's claims.
+The `enquire-mcp-basic-4.0.0-rc.8.mcpb` asset is the current build of the deliberately narrower preview profile introduced in `v4.0.0-rc.2`, not a replacement for the full distribution archive (`enquire-mcp-full-4.0.0-rc.8.tgz`) or the CLI surface. It fixes one vault, exactly 13 read-only tools, zero prompts, and no writes, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface; its compatible host must provide Node.js 22.13 or newer. Its release is remotely gated and provenance-bound, but real desktop UI acceptance, signing, and directory/catalog approval remain outside this RC's claims.
 
 ## v3.x stable surfaces
 
@@ -53,9 +53,9 @@ The `enquire-mcp-basic-4.0.0-rc.9.mcpb` asset is the current build of the delibe
 
 ### CLI flags
 
-Every flag available from stable `@latest` on `enquire-mcp serve` / `serve-http` / `index` / `build-embeddings` / `setup` / `eval` / `doctor` / `configure` / `clear-cache` / `clear-index` / `clear-embeddings` / `gen-token` / `install-model` / `install-ocr-lang` / `query` / `prune` is stable. New flags arrive in minor releases; existing flag names, accepted values, and defaults do not change without a major bump.
+Every flag available from the stable v3.11.x surface on `enquire-mcp serve` / `serve-http` / `index` / `build-embeddings` / `setup` / `eval` / `doctor` / `configure` / `clear-cache` / `clear-index` / `clear-embeddings` / `gen-token` / `install-model` / `install-ocr-lang` / `query` / `prune` is stable. New flags arrive in minor releases; existing flag names, accepted values, and defaults do not change without a major bump.
 
-`eval-compare` and `first-run` are v3.12.0 `@rc` previews. They join this stability promise when the minor release is promoted to `@latest`; until then their prerelease contracts may still be refined. `first-run` is preview-first: adding `--apply` is the explicit authorization boundary for local index/model-cache preparation.
+`eval-compare` and `first-run` are v3.12.0 prerelease previews. They join this stability promise when the minor release is promoted to a stable release; until then their prerelease contracts may still be refined. `first-run` is preview-first: adding `--apply` is the explicit authorization boundary for local index/model-cache preparation.
 
 Notable defaults that are part of the contract:
 - `serve` is read-only by default — `--enable-write` required for the write tools.

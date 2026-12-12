@@ -1,8 +1,8 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum.
 
 # Quickstart — enquire-mcp in 5 minutes
 
-From `npm install` to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside Claude Desktop (or any MCP client). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
+From one GitHub Release to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside Claude Desktop (or any MCP client). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
 
 > **What "memory layer" means here.** Unlike vendor-specific chat memory (Claude Memory, ChatGPT Memory, Cursor memory) that locks your knowledge into one provider's cloud, enquire-mcp turns any directory of `.md` files into queryable, semantically-searchable memory accessible from every MCP-compatible agent. The knowledge is yours, in plain markdown, portable forever.
 
@@ -15,39 +15,35 @@ From `npm install` to a working **long-term memory layer for your AI agents**, b
 
 ## Prerequisites
 
-- **Node 22.13+ required** (since v3.12.0-rc.22 the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control). On Node 20 npm reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
+- **Node 22.13+ required** (since v3.12.0-rc.22 the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control). On Node 20 the package manager reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
 - **An Obsidian vault folder** — any directory containing `.md` files. If you don't have one, `mkdir ~/TestVault && echo "# Hello" > ~/TestVault/note.md` is enough to follow this guide.
 - **An MCP client** — one of: Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex, OpenClaw, or any other MCP-compatible client.
 
-## Step 1 — Choose a channel and install
+## Step 1 — Download the release from GitHub
 
-For the stable zero-setup server shown in Step 3, install `@latest`:
+Every release publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
 
-```bash
-npm install -g @oomkapwn/enquire-mcp
-```
+**Basic — MCPB bundle.** The [`v4.0.0-rc.8` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.8) provides `enquire-mcp-basic-4.0.0-rc.8.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
 
-This source guide also documents the `v4.0.0-rc.9` preview. It keeps the v3 tool/prompt/resource and CLI surface while moving to the official MCP SDK v2: modern `2026-07-28` and supported legacy clients share one registration factory, with strict no-downgrade routing and remote protocol/package gates. It also includes the tier-aware source-preserving doctor, preview-first `first-run`, verified client-specific install actions, explicit q8 local embedding weights, and the literal Node 22.13.0 runtime floor. npm `@latest` remains stable v3; to exercise v4 from the registry, install the last published prerelease globally and keep preparation plus generated runtime on this one installation:
-
-```bash
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease (@rc)
-enquire-mcp --version
-```
-
-Expected output: the newest `@latest` version for the stable path, or exactly `4.0.0-rc.3` after selecting the prerelease. `4.0.0-rc.9` is not published to the npm registry, so this npm path is unavailable for it: use the MCPB Basic bundle below. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each channel.
-
-### Alternative preview path — MCPB Basic
-
-The [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides the Basic bundle below together with its checksum, inventory, SBOM, notices, and provenance. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
-
-1. Download `enquire-mcp-basic-4.0.0-rc.9.mcpb` and its `.sha256` file.
+1. Download `enquire-mcp-basic-4.0.0-rc.8.mcpb` and its `.sha256` file.
 2. Verify the downloaded bundle against that checksum.
 3. Open the `.mcpb` in your compatible host, review its manifest, and choose the one vault directory it may access.
-4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the npm-specific configuration in Steps 2–3.
+4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the archive-based configuration in Steps 2–3.
 
 The manifest exposes exactly these 13 read-only tools: `obsidian_list_notes`, `obsidian_read_note`, `obsidian_search`, `obsidian_search_text`, `obsidian_get_recent_edits`, `obsidian_stale_notes`, `obsidian_resolve_wikilink`, `obsidian_get_backlinks`, `obsidian_get_outbound_links`, `obsidian_list_tags`, `obsidian_stats`, `obsidian_frontmatter_get`, and `obsidian_frontmatter_search`. `obsidian_search` is the recommended agent-facing search and lazily uses in-memory TF-IDF in Basic; `obsidian_search_text` remains available for exact lexical diagnostics. The bundle exposes zero prompts and no write, watcher, persistent/on-disk index, model-install, PDF, or OCR controls. Its fixed launch contract also blocks discovery of any full-edition embedding database and watcher guard already present for the vault. The shared runtime still contains general CLI modules and ordinary JavaScript dependencies, but those extra controls are not admitted by the fixed manifest allowlist; native/optional hybrid dependencies are omitted.
 
 For inspection, the release workflow requires build/release provenance, a deterministic logical-content inventory, a CycloneDX SBOM, and a third-party license/notice inventory before publication. The `.mcpb` byte stream itself is not reproducible because the pinned upstream packer records pack-time metadata. The bundle initiates no outbound calls while serving; note content requested by the connected MCP client leaves enquire's local process boundary and is then governed by that client's privacy terms. Real desktop GUI installation, signing, directory approval, and any public directory listing remain maintainer-gated acceptance work.
+
+**Full — distribution archive.** `enquire-mcp-full-4.0.0-rc.8.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. Unpack it and install its dependencies with pnpm from the public registry:
+
+```bash
+tar -xzf enquire-mcp-full-4.0.0-rc.8.tgz
+cd package && pnpm install --prod
+pnpm link --global
+enquire-mcp --version
+```
+
+Expected output: exactly `4.0.0-rc.8`. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
 
 For a client-specific install action, run `enquire-mcp configure --client <name> --vault /absolute/path`. The preview prints a native review URI only where the client officially accepts an arbitrary local definition (VS Code), a copy-and-run command where the client exposes one (Claude Code and Codex), and an explicit **copy-only** label where public one-click routes are limited to Marketplace/Registry entries. Every mode includes the exact generated config as the fallback.
 
@@ -102,7 +98,7 @@ What each piece does:
 Notes:
 
 - The vault path **must be absolute** — `~/MyVault` won't work; use `/Users/you/MyVault` (or run `realpath ~/MyVault` to get the absolute form).
-- If Claude Desktop can't find `enquire-mcp` on its `PATH`, replace `"command": "enquire-mcp"` with `"command": "npx"` and `"args": ["-y", "@oomkapwn/enquire-mcp@latest", "serve", "--vault", "/absolute/path/to/your/vault"]`. The `npx` form is also what [`examples/claude-desktop.json`](../examples/claude-desktop.json) ships with.
+- If Claude Desktop can't find `enquire-mcp` on its `PATH`, point `"command"` at the absolute path of the executable you installed (for example the unpacked full archive) and keep the same `serve` and `--vault` arguments. npm and npx are retired acquisition channels: the npm package is frozen history (npm publication retired — frozen history, no further versions).
 
 Save the file.
 
@@ -156,7 +152,7 @@ You now have working TF-IDF search. To unlock the full hybrid stack:
   research capture, and exact-confirmation safe writes.
 - **Prepare hybrid (`v3.12.0-rc.2+`)** — first preview `enquire-mcp first-run --tier hybrid --client claude-desktop --vault /absolute/path/to/your/vault`; inspect its generated config and planned effects, then repeat with `--apply`. It runs the same physical package's idempotent `setup`, verified `rerank-bge` acquisition, and tier-aware `doctor`, stopping at the first failure with an exact resume command. The manual equivalent remains `setup` → `install-model rerank-bge` → `doctor --tier hybrid` → `configure`; use it when you need to drive individual steps.
 
-The physical pin deliberately prioritizes exact package/cache coherence over automatic upgrades. Re-run `configure` after moving or upgrading Node/enquire-mcp, changing installation method, or clearing an npx cache; a config whose pinned executable was removed cannot update itself.
+The physical pin deliberately prioritizes exact package/cache coherence over automatic upgrades. Re-run `configure` after moving or upgrading Node/enquire-mcp, changing installation method, or clearing a package cache; a config whose pinned executable was removed cannot update itself.
 - **PDF search** — add `--include-pdfs` to setup, verify with `doctor --tier hybrid-live`, and generate the client config with `configure --tier hybrid-live`. PDFs get blended into `obsidian_search` results with `[page: N]` citation markers.
 - **Cross-encoder reranking** — pre-cache `rerank-bge`, then add `--enable-reranker`. Measured +15.5 NDCG@10 / +24.7 MRR (60-query ablation).
 - **Approximate nearest-neighbor retrieval** — add `--use-hnsw`. The HNSW index persists to disk to avoid an unchanged-corpus rebuild; benchmark latency and recall on your own vault.
@@ -171,13 +167,13 @@ The hybrid JSON in [`examples/claude-desktop-hybrid.json`](../examples/claude-de
 
 **Search returns 0 results.** Confirm three things: (1) `--vault` is an **absolute** path (run `realpath` if unsure); (2) the directory actually contains `.md` files (`find /path/to/vault -name "*.md" | head` should print at least one); (3) for the preview path, the `doctor --tier basic` command printed by the same `configure` invocation exits 0. If you have privacy globs configured elsewhere, also check that `--exclude-glob` / `--read-paths` aren't accidentally hiding everything.
 
-**`enquire-mcp: command not found`.** The npm global bin directory isn't on your `PATH`. Run `npm config get prefix` to find it, then add `<prefix>/bin` to your `PATH` — or switch to the `npx` form of the Claude Desktop config (see Step 3): `"command": "npx"`, `"args": ["-y", "@oomkapwn/enquire-mcp@latest", "serve", "--vault", "/abs/path"]`.
+**`enquire-mcp: command not found`.** The directory that holds the `enquire-mcp` executable is not on your `PATH`. Add it — for the unpacked full archive that is the `node_modules/.bin` directory of the archive, or the global link created by `pnpm link --global` — or point the client config at the absolute executable path (see Step 3).
 
 **`ENOENT` or `unsupported engine` on install.** You're on Node < 22.13. Run `node --version` to confirm, then upgrade (e.g. via `nvm install 22 && nvm use 22`). enquire-mcp's required `test (22)` and `smoke` jobs run at exactly 22.13.0, matching `engines.node >=22.13.0`; `test (24)` is the newer-major control. For non-PDF Node 20 users, pin to v3.7.12.
 
 **`Error: vault path does not exist`.** Either the path is wrong, or you used `~` instead of the absolute form. MCP clients don't expand `~` — use `/Users/you/MyVault` on macOS/Linux or `C:\Users\you\MyVault` on Windows. Paths containing spaces are fine as long as the JSON string itself is well-formed; no shell escaping needed inside `claude_desktop_config.json`.
 
-**Embedding or reranker reports a cache miss.** Runtime commands (`serve`, `serve-http`, `query`, and `eval`) never download ML models implicitly; a missing cache fails closed and `obsidian_search` preserves its non-ML/RRF fallback order. Regenerate the config with the same installed executable that runs `setup`, `install-model`, and `doctor`; `configure` pins its real Node + entry paths. A global, project, or npx install can have a different package-local cache even when the package version matches.
+**Embedding or reranker reports a cache miss.** Runtime commands (`serve`, `serve-http`, `query`, and `eval`) never download ML models implicitly; a missing cache fails closed and `obsidian_search` preserves its non-ML/RRF fallback order. Regenerate the config with the same installed executable that runs `setup`, `install-model`, and `doctor`; `configure` pins its real Node + entry paths. Two unpacked copies of the same version can still resolve different package-local caches.
 
 After vault content changes, rerun `setup` or use `--watch`; a doctor READY result verifies structure/runtime prerequisites, not index freshness or corpus completeness.
 

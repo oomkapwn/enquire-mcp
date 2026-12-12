@@ -111,7 +111,7 @@ running.
   that those bytes were saved. Stop every write-enabled enquire process for
   that vault before inspection and purge so no concurrent cancellation can
   publish a new namespace during removal.
-- **Third parties.** npm/GitHub package distribution, Hugging Face model
+- **Third parties.** GitHub Release asset distribution, Hugging Face model
   acquisition, the Tesseract language-pack repository, any connected MCP
   client, and any tunnel/proxy are independent services governed by their own
   privacy terms.
@@ -350,16 +350,18 @@ the newly resolved graph. A green npm audit only certifies advisories visible to
 severity policy; it is not proof that this independently identified residual vanished.
 
 A consumer may report multiple vulnerable package nodes because npm propagates advisories through
-parent packages. Promotion to npm `@latest` still requires a clean published-consumer audit plus the
-separate compatibility, independent-audit and maintainer-authorization gates.
+parent packages. Every release still requires a clean published-consumer audit plus the separate
+compatibility, independent-audit and maintainer-authorization gates. npm publication itself is retired
+(npm publication retired — frozen history, no further versions): the release assets are the GitHub
+Release artifacts, and the consumer audit still governs what they contain.
 
 ## MCPB Basic boundary (`v4.0.0-rc.9`; introduced in `v4.0.0-rc.2`)
 
-The Basic bundle is an intentionally narrower distribution profile, not the full npm edition. Its manifest grants one user-selected vault directory and launches a fixed surface of exactly 13 read-only tools with zero prompts. It disables write tools, watcher controls, persistent/on-disk indexes, embedding-model discovery, PDF, and OCR. Recommended search falls back to live in-memory TF-IDF, and the fixed launch contract also refuses to consult a full edition's existing embedding database or watcher-startup guard.
+The Basic bundle is an intentionally narrower distribution profile, not the full distribution archive. Its manifest grants one user-selected vault directory and launches a fixed surface of exactly 13 read-only tools with zero prompts. It disables write tools, watcher controls, persistent/on-disk indexes, embedding-model discovery, PDF, and OCR. Recommended search falls back to live in-memory TF-IDF, and the fixed launch contract also refuses to consult a full edition's existing embedding database or watcher-startup guard.
 
 The archive contains the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. The isolated dependency graph pins patched `@hono/node-server@2.1.11` and `hono@4.13.23`; the remote consumer contract verifies the versions actually present in the archive along with its content inventory, CycloneDX SBOM, and license/notice inventory. Those controls do not claim a real desktop GUI acceptance run, signing, or directory approval.
 
-enquire initiates no outbound calls while serving, but requested note content is returned to the MCP client. The host's directory approval and the client's own cloud/privacy behavior remain separate trust boundaries. Review the manifest and the published checksum/provenance before granting a vault.
+enquire initiates no outbound calls while serving, but requested note content is returned to the MCP client. The host's directory approval and the client's own cloud/privacy behavior remain separate trust boundaries. Review the manifest and the published checksum/provenance record before granting a vault.
 
 <a id="ocr-network-posture"></a>
 

@@ -119,6 +119,11 @@ ASSET="artifacts/enquire-mcp-basic-$VERSION.mcpb"
 CONTENT="artifacts/enquire-mcp-basic-$VERSION.content-manifest.json"
 SBOM="artifacts/enquire-mcp-basic-$VERSION.sbom.cdx.json"
 LICENSES="artifacts/enquire-mcp-basic-$VERSION.third-party-licenses.json"
+FULL="artifacts/enquire-mcp-full-$VERSION.tgz"
+# The one reviewed asset inventory of this transaction: every GitHub Release
+# asset is enumerated exactly once, in publication order.
+RELEASE_ASSETS=("$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" \
+  "$ASSET.provenance.json" "$FULL" "$FULL.sha256")
 SOURCE_SHA="$MCPB_RELEASE_SOURCE_SHA"
 RELEASE_EVALUATOR="scripts/check-release-integrity.mjs"
 if [ ! -f "$RELEASE_EVALUATOR" ] || [ -L "$RELEASE_EVALUATOR" ]; then
@@ -132,13 +137,16 @@ fi
 # Frozen release.m389 identity anchor only: awk -v heading="## [$VERSION] — "
 NOTES="$MCPB_RELEASE_BODY_PATH"
 release_state() {
+  RELEASE_ASSET_NAMES=()
+  for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+    RELEASE_ASSET_NAMES+=("$(basename "$LOCAL_ASSET")")
+  done
   EXPECTED_RELEASE_NAME="$TAG" EXPECTED_RELEASE_BODY="$NOTES" \
     EXPECTED_RELEASE_BODY_SHA256="$MCPB_RELEASE_BODY_SHA256" \
     EXPECTED_RELEASE_BODY_BYTES="$MCPB_RELEASE_BODY_BYTES" \
     EXPECTED_RELEASE_BODY_CHARS="$MCPB_RELEASE_BODY_CHARS" \
     node "$RELEASE_EVALUATOR" release-state "$TAG" "$EXPECTED_PRERELEASE" \
-    "$(basename "$ASSET")" "$(basename "$ASSET.sha256")" "$(basename "$CONTENT")" \
-    "$(basename "$SBOM")" "$(basename "$LICENSES")" "$(basename "$ASSET.provenance.json")"
+    "${RELEASE_ASSET_NAMES[@]}"
 }
 # One exec argument is capped at 32 pages (MAX_ARG_STRLEN, 131072 bytes) while
 # shell function arguments are not, so a release snapshot must never reach an
@@ -385,24 +393,26 @@ RELEASE_STATE=$(jq -n --argjson release "$RELEASE_JSON" --argjson assets "$REMOT
 RELEASE_ACTION=$(printf '%s' "$RELEASE_STATE" | release_state | jq -r '.action')
 ACTUAL_COUNT=$(printf '%s' "$REMOTE_ASSETS" | jq 'length')
 while IFS= read -r REMOTE_NAME; do
-  if [ "$REMOTE_NAME" != "$(basename "$ASSET")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$ASSET.sha256")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$CONTENT")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$SBOM")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$LICENSES")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$ASSET.provenance.json")" ]; then
+  EXPECTED_NAME_MATCH=0
+  for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+    if [ "$REMOTE_NAME" = "$(basename "$LOCAL_ASSET")" ]; then
+      EXPECTED_NAME_MATCH=1
+      break
+    fi
+  done
+  if [ "$EXPECTED_NAME_MATCH" -ne 1 ]; then
     echo "::error::Release $TAG contains unexpected asset $REMOTE_NAME"
     exit 1
   fi
 done < <(printf '%s' "$REMOTE_ASSETS" | jq -r '.[].name')
-if [ "$RELEASE_DRAFT" = "false" ] && [ "$ACTUAL_COUNT" -ne 6 ]; then
+if [ "$RELEASE_DRAFT" = "false" ] && [ "$ACTUAL_COUNT" -ne 8 ]; then
   echo "::error::Published release $TAG is partial; refusing to mutate an externally visible release"
   exit 1
 fi
 # Freeze the canonical local projection and verify every already
 # visible remote asset before authorizing any new upload.
 LOCAL_ASSET_PROJECTION='[]'
-for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASSET.provenance.json"; do
+for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
   if [ ! -f "$LOCAL_ASSET" ] || [ -L "$LOCAL_ASSET" ]; then
     echo "::error::Release asset is missing, non-regular, or a symlink: $LOCAL_ASSET"
     exit 1
@@ -446,7 +456,7 @@ for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASS
 done
 LOCAL_ASSET_PROJECTION=$(printf '%s' "$LOCAL_ASSET_PROJECTION" | jq -cS 'sort_by(.name)')
 
-for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASSET.provenance.json"; do
+for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
   NAME=$(basename "$LOCAL_ASSET")
   if [ -e "$IDENTITY_DIR/$NAME" ]; then
     echo "Verified exact existing release asset: $NAME"
@@ -702,7 +712,7 @@ for (( asset_set_attempt=1; asset_set_attempt<=12; asset_set_attempt++ )); do
   FINAL_ACTION=$(printf '%s' "$FINAL_STATE" | release_state | jq -r '.action')
   FINAL_COUNT=$(printf '%s' "$FINAL_ASSETS" | jq 'length')
   ASSET_SET_ACTION=$(node "$RELEASE_EVALUATOR" visibility \
-    "$FINAL_COUNT" 6 "$asset_set_attempt" 12 "release $TAG asset set" | jq -r '.action')
+    "$FINAL_COUNT" 8 "$asset_set_attempt" 12 "release $TAG asset set" | jq -r '.action')
   if [ "$ASSET_SET_ACTION" = "ready" ]; then break; fi
   if [ "$FINAL_ACTION" != "resume_draft" ]; then
     echo "::error::Release $TAG changed state while its asset collection was converging"
@@ -714,7 +724,7 @@ done
 FINAL_LOCAL_PROJECTION=$(printf '%s' "$FINAL_ASSETS" | jq -cS \
   '[.[] | {name, content_type, size, digest}] | sort_by(.name)')
 if [ "$FINAL_LOCAL_PROJECTION" != "$LOCAL_ASSET_PROJECTION" ]; then
-  echo "::error::Final release metadata differs from the canonical local six-asset projection"
+  echo "::error::Final release metadata differs from the canonical local eight-asset projection"
   exit 1
 fi
 FINAL_DIR=".mcpb-release-final-$GITHUB_RUN_ID"
@@ -724,17 +734,19 @@ if [ -e "$FINAL_DIR" ]; then
 fi
 mkdir "$FINAL_DIR"
 while IFS= read -r REMOTE_NAME; do
-  if [ "$REMOTE_NAME" != "$(basename "$ASSET")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$ASSET.sha256")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$CONTENT")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$SBOM")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$LICENSES")" ] && \
-     [ "$REMOTE_NAME" != "$(basename "$ASSET.provenance.json")" ]; then
+  EXPECTED_NAME_MATCH=0
+  for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+    if [ "$REMOTE_NAME" = "$(basename "$LOCAL_ASSET")" ]; then
+      EXPECTED_NAME_MATCH=1
+      break
+    fi
+  done
+  if [ "$EXPECTED_NAME_MATCH" -ne 1 ]; then
     echo "::error::Final release contains unexpected asset $REMOTE_NAME"
     exit 1
   fi
 done < <(printf '%s' "$FINAL_ASSETS" | jq -r '.[].name')
-for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASSET.provenance.json"; do
+for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
   NAME=$(basename "$LOCAL_ASSET")
   MATCH_COUNT=$(printf '%s' "$FINAL_ASSETS" | jq --arg name "$NAME" \
     '[.[] | select(.name == $name)] | length')
@@ -847,13 +859,13 @@ if [ "$FINAL_ACTION" = "publish_draft" ]; then
     assert_remote_tag_identity
     echo "Recovered an externally completed exact publication before repeating PATCH"
   else
-    echo "::error::Immediate six-asset state is not safe for publication or reuse"
+    echo "::error::Immediate eight-asset state is not safe for publication or reuse"
     exit 1
   fi
 elif [ "$FINAL_ACTION" = "reuse_published" ]; then
   assert_remote_tag_identity
 else
-  echo "::error::Exact six-asset set produced unexpected release action $FINAL_ACTION"
+  echo "::error::Exact eight-asset set produced unexpected release action $FINAL_ACTION"
   exit 1
 fi
 for (( publish_attempt=1; publish_attempt<=12; publish_attempt++ )); do
@@ -979,7 +991,7 @@ for (( post_publish_asset_attempt=1; post_publish_asset_attempt<=12; post_publis
   POST_ASSET_COUNT=$(printf '%s' "$POST_ASSETS" | jq 'length')
   POST_ASSET_INVENTORY=$(printf '%s' "$POST_ASSETS" | jq -c \
     '[.[] | [.id, .name, .state, .content_type, .size, .digest]]')
-  if [ "$POST_ASSET_COUNT" -ge 6 ] && [ "$POST_ASSET_INVENTORY" != "$POST_ASSET_PREVIOUS_INVENTORY" ]; then
+  if [ "$POST_ASSET_COUNT" -ge 8 ] && [ "$POST_ASSET_INVENTORY" != "$POST_ASSET_PREVIOUS_INVENTORY" ]; then
     POST_ASSET_PREVIOUS_INVENTORY="$POST_ASSET_INVENTORY"
     if [ "$post_publish_asset_attempt" -eq 12 ]; then
       echo "::error::Published asset collection did not reach a stable inventory after 12 bounded checks"
@@ -989,14 +1001,14 @@ for (( post_publish_asset_attempt=1; post_publish_asset_attempt<=12; post_publis
     continue
   fi
   POST_ASSET_PREVIOUS_INVENTORY="$POST_ASSET_INVENTORY"
-  if [ "$POST_ASSET_COUNT" -lt 6 ]; then
+  if [ "$POST_ASSET_COUNT" -lt 8 ]; then
     PENDING_RELEASE=$(printf '%s' "$EXACT_RELEASE" | jq -c '.draft = true')
     PENDING_STATE=$(jq -n --argjson release "$PENDING_RELEASE" --argjson assets "$POST_ASSETS" \
       '{release: $release, assets: $assets}')
     printf '%s' "$PENDING_STATE" | release_state >/dev/null
   fi
   POST_ASSET_VISIBILITY=$(node "$RELEASE_EVALUATOR" visibility \
-    "$POST_ASSET_COUNT" 6 "$post_publish_asset_attempt" 12 "published release $TAG asset set" | \
+    "$POST_ASSET_COUNT" 8 "$post_publish_asset_attempt" 12 "published release $TAG asset set" | \
     jq -r '.action')
   if [ "$POST_ASSET_VISIBILITY" = "retry" ]; then
     sleep 5

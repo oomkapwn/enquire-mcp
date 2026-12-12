@@ -188,13 +188,10 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
   ["ci.yml#mcpb-basic-package", "72f8f9db912e223c63e5245d948adc6c23299a60262bd7ba22d2c106654181f6"],
   ["ci.yml#mcpb-basic-matrix", "428a7037595e3943656994b9fd69aec7639287929316ef9ffbe017c37490ae82"],
   ["ci.yml#audit", "33699ced18ec2e83eaa81b42f84e9727fed6b47d4ed97186b4c20f5fd7013937"],
-  ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
   ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
   ["regenerate-lock.yml#regenerate", "5a7a0a09a89ee7c03d193825c673e1da4092c6f798850cdbd33abd7bf909571d"],
-  ["release.yml#verify", "634636b9d25bd66aad71619e08086e5b310c935abf6e9e3e7185c53ada144235"],
-  ["release.yml#npm_publish", "2486876be9061db2f8004e4923042784ea13f2a7de780861a50d6959ab651a8d"],
-  ["release.yml#github_release", "108ecb3285e85905af15541a079ba1877e7713da88bb51e3c0f8f00f30aa5dec"],
-  ["release.yml#mcp_registry", "d70a7be8dfcff2a2e062a88235709adc0186487cda56100c9e33f3ec423f385a"]
+  ["release.yml#verify", "952c91c0f61cb1fcc51dd1d509408e60edf09154f9cce58398eb25a3a4618e0f"],
+  ["release.yml#github_release", "d69f1a4914329d4a64e4e78ca1d46240f6206f573e65e58ece1a8153cd0c2c72"]
 ]);
 
 /** Reviewed semantic digests of every step before each bounded dependency audit. */

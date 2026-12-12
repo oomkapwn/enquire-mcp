@@ -211,7 +211,7 @@
           <div class="section-heading split-heading">
             <div>
               <p class="eyebrow">The complete stack wins</p>
-              <h2 id="compare-title">One package.<br><em>No missing layers.</em></h2>
+              <h2 id="compare-title">One release.<br><em>No missing layers.</em></h2>
             </div>
             <p>
               The comparison uses complete product combinations—not isolated features.
@@ -238,7 +238,7 @@
                 <tr><th scope="row">Markdown/PDF hybrid + Canvas, Dataview, Base-filter tools</th><td class="wins">✓</td><td>×</td><td>×</td><td>×</td></tr>
                 <tr><th scope="row">Per-signal scores and stage explanations</th><td class="wins">✓</td><td>×</td><td>×</td><td>×</td></tr>
                 <tr><th scope="row">Read-only default + write gate + privacy filters</th><td class="wins">✓</td><td>×</td><td>×</td><td>×</td></tr>
-                <tr><th scope="row">Signed release + 9 gates + semver contract</th><td class="wins">✓</td><td>×</td><td>×</td><td>×</td></tr>
+                <tr><th scope="row">Verified release assets + 13 gates + semver contract</th><td class="wins">✓</td><td>×</td><td>×</td><td>×</td></tr>
               </tbody>
             </table>
           </div>
@@ -271,15 +271,15 @@
             </article>
             <article class="metric-card">
               <span class="metric-label">RELEASE INTEGRITY</span>
-              <strong>9/9</strong>
-              <p>Lint, Node 22/24 tests, smoke, audit, coverage, version sync, docs, and outside-in drift checks.</p>
+              <strong>13/13</strong>
+              <p>Lint, Node 22/24 tests, smoke, audit, coverage, version sync, docs, OIA drift walk, protocol conformance, packed-package consumer, MCPB Basic and Docker — all green before a release is published.</p>
               <a href="https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml">View live CI <span aria-hidden="true">→</span></a>
             </article>
           </div>
           <div class="proof-note">
             <span class="proof-note-mark" aria-hidden="true">✓</span>
-            <p><strong>Signed supply chain.</strong> npm releases carry Sigstore provenance bound to the tagged main commit; stable and RC channels stay separate.</p>
-            <a href="https://www.npmjs.com/package/@oomkapwn/enquire-mcp">Verify on npm</a>
+            <p><strong>Verified release assets.</strong> Every GitHub Release publishes 8 assets — the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record.</p>
+            <a href="https://github.com/oomkapwn/enquire-mcp/releases">Get the release</a>
           </div>
         </div>
       </section>
@@ -317,7 +317,7 @@
             <p class="eyebrow">No account. No API key. No migration.</p>
             <h2 id="install-title">Start with live scan.<br><em>Add depth when you need it.</em></h2>
             <ol class="install-steps">
-              <li><span>1</span><div><strong>Install</strong><p>One npm package. Node 22.13+.</p></div></li>
+              <li><span>1</span><div><strong>Install</strong><p>8 GitHub Release assets. Node 22.13+.</p></div></li>
               <li><span>2</span><div><strong>Point at your vault</strong><p>Keep Markdown where it already lives.</p></div></li>
               <li><span>3</span><div><strong>Connect an agent</strong><p>Generate the strongest verified action for its client.</p></div></li>
             </ol>
@@ -327,7 +327,7 @@
           <div class="terminal" data-install-selector>
             <div class="terminal-top">
               <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>Quick install</span>
+              <span>Install from the GitHub Release</span>
               <span class="terminal-version">build __ENQUIRE_VERSION__</span>
             </div>
             <div class="client-tabs" role="tablist" aria-label="Choose your AI client">
@@ -339,28 +339,28 @@
 
             <div class="command-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude" data-panel="claude">
               <p>Install and connect Claude Code in two commands:</p>
-              <pre><code id="command-claude"><span class="prompt">$</span> npm install -g @oomkapwn/enquire-mcp
+              <pre><code id="command-claude"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
 <span class="prompt">$</span> claude mcp add obsidian -- enquire-mcp serve --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-claude">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-vscode" aria-labelledby="tab-vscode" data-panel="vscode" hidden>
               <p>Generate VS Code’s official native review-and-install URI:</p>
-              <pre><code id="command-vscode"><span class="prompt">$</span> npm install -g @oomkapwn/enquire-mcp
+              <pre><code id="command-vscode"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
 <span class="prompt">$</span> enquire-mcp configure --client vscode --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-vscode">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" data-panel="codex" hidden>
               <p>Generate the exact <code>codex mcp add</code> command and TOML fallback:</p>
-              <pre><code id="command-codex"><span class="prompt">$</span> npm install -g @oomkapwn/enquire-mcp
+              <pre><code id="command-codex"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
 <span class="prompt">$</span> enquire-mcp configure --client codex --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-codex">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" data-panel="other" hidden>
               <p>Print reviewed config for Claude Desktop, Cursor, Windsurf, HTTP, or every client:</p>
-              <pre><code id="command-other"><span class="prompt">$</span> npm install -g @oomkapwn/enquire-mcp
+              <pre><code id="command-other"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
 <span class="prompt">$</span> enquire-mcp configure --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-other">Copy commands</button>
             </div>
@@ -434,7 +434,7 @@
         <nav aria-label="Project links">
           <strong>Project</strong>
           <a href="https://github.com/oomkapwn/enquire-mcp">GitHub</a>
-          <a href="https://www.npmjs.com/package/@oomkapwn/enquire-mcp">npm</a>
+          <a href="https://github.com/oomkapwn/enquire-mcp/releases">Releases</a>
           <a href="https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md">Security</a>
           <a href="https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md#privacy-policy">Privacy</a>
           <a href="https://github.com/oomkapwn/enquire-mcp/blob/main/LICENSE">MIT license</a>

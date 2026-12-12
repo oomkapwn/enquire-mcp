@@ -5,10 +5,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { load } from "js-yaml";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expectedCoverageSourceFiles } from "../scripts/lib/coverage-policy.mjs";
 // @ts-expect-error — dependency-free .mjs workflow helper has no declaration file.
-import { inspectReleaseProvenanceWorkflow } from "../scripts/lib/oia-release-claims.mjs";
+import { inspectReleaseDistributionWorkflow } from "../scripts/lib/oia-release-claims.mjs";
 import {
   ciWorkflowReceiptDigest,
   EXPECTED_VITEST_BOOTSTRAP_FILES,
@@ -672,7 +672,9 @@ function hybridOnboardingProblems(
   previewVersion: string
 ): string[] {
   const problems: string[] = [];
-  const install = markdown.indexOf(`npm install -g @oomkapwn/enquire-mcp@${previewVersion}`);
+  // v4 PR A: npm is no longer a distribution channel, so the onboarding must
+  // start from the GitHub Release Full archive instead of an npm global install.
+  const install = markdown.indexOf(`enquire-mcp-full-${previewVersion}.tgz`);
   const version = markdown.indexOf("enquire-mcp --version", Math.max(0, install));
   const firstRunCommand = "enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>";
   const firstRunPreview = markdown.indexOf(`${firstRunCommand}\n`, Math.max(0, version));
@@ -685,7 +687,7 @@ function hybridOnboardingProblems(
     Math.max(0, doctor)
   );
   const serve = markdown.indexOf("enquire-mcp serve --vault <path>", Math.max(0, configure));
-  if (install < 0) problems.push("missing exact prerelease package");
+  if (install < 0) problems.push("missing exact Full release archive");
   if (version < 0) problems.push("missing version verification");
   if (firstRunPreview < 0) problems.push("missing non-destructive first-run preview");
   if (firstRunApply < 0) problems.push("missing explicit first-run apply");
@@ -965,7 +967,13 @@ function statefulSecurityPostureProblems(security: string, deleteDrainMs: number
   return problems;
 }
 
-/** Stable API docs must not label already-stable capabilities with their prerelease build number. */
+/**
+ * Stable API docs must not label capabilities with a retired npm dist-tag.
+ *
+ * v4 PR A: npm is frozen, so `@rc` / `@latest` markers are banned from the
+ * command table. A prerelease build must still mark its candidate rows with the
+ * word "preview"; a stable version needs no preview marker at all.
+ */
 function stableApiLabelProblems(apiMd: string, previewVersion: string): string[] {
   const problems: string[] = [];
   const prereleaseLabels = [...apiMd.matchAll(/\bv\d+\.\d+\.\d+-rc\.\d+\b/g)].map((m) => m[0]);
@@ -973,15 +981,22 @@ function stableApiLabelProblems(apiMd: string, previewVersion: string): string[]
   const unexpected = prereleaseLabels.filter((label) => label !== allowed);
   if (unexpected.length > 0) problems.push(`unexpected prerelease labels remain: ${unexpected.join(", ")}`);
   const rows = apiMd.split("\n").filter((line) => line.startsWith("| `"));
-  const previewRows = rows.filter((line) => line.includes(allowed));
-  if (previewRows.length === 0) problems.push(`missing explicit ${allowed} preview rows`);
-  for (const row of previewRows) {
-    if (!row.includes("`@rc` preview")) problems.push(`candidate row lacks @rc preview marker: ${row.slice(0, 80)}`);
+  if (/-rc\.\d+$/u.test(previewVersion)) {
+    const previewRows = rows.filter((line) => line.includes(allowed));
+    if (previewRows.length === 0) problems.push(`missing explicit ${allowed} preview rows`);
+    for (const row of previewRows) {
+      if (!/\bpreview\b/iu.test(row)) problems.push(`candidate row lacks a preview marker: ${row.slice(0, 80)}`);
+    }
+    for (const command of ["doctor", "setup", "configure", "first-run", "eval", "eval-compare", "install-model"]) {
+      const row = rows.find((line) => line.startsWith(`| \`${command}\``)) ?? "";
+      if (!row.includes(allowed) || !/\bpreview\b/iu.test(row)) {
+        problems.push(`${command} row is missing its explicit ${allowed} preview contract`);
+      }
+    }
   }
-  for (const command of ["doctor", "setup", "configure", "first-run", "eval", "eval-compare", "install-model"]) {
-    const row = rows.find((line) => line.startsWith(`| \`${command}\``)) ?? "";
-    if (!row.includes(allowed) || !row.includes("`@rc` preview")) {
-      problems.push(`${command} row is missing its explicit ${allowed} @rc preview contract`);
+  for (const row of rows) {
+    if (/@(?:rc|latest)\b/u.test(row)) {
+      problems.push(`row retains a retired npm dist-tag marker: ${row.slice(0, 80)}`);
     }
   }
   if (apiMd.includes("@rc-only")) problems.push("stale @rc-only channel wording remains");
@@ -3516,6 +3531,9 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       const problems: string[] = [];
       if (!markdown.includes(`/releases/tag/v${version}`)) problems.push("release tag drift");
       if (!markdown.includes(`enquire-mcp-basic-${version}.mcpb`)) problems.push("asset filename drift");
+      // v4 PR A: the Full archive is the second acquisition path and must be
+      // named on the same surfaces as the Basic bundle.
+      if (!markdown.includes(`enquire-mcp-full-${version}.tgz`)) problems.push("full archive filename drift");
       return problems;
     };
     expect(mcpbVersionProblems(readme, packageVersion)).toEqual([]);
@@ -3556,7 +3574,8 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     }
     expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 6), packageVersion)).toEqual([
       "release tag drift",
-      "asset filename drift"
+      "asset filename drift",
+      "full archive filename drift"
     ]);
     expect(readme).toContain("| Complete leadership standard | **enquire-mcp** | Smart Connections");
     expect(readme).toContain("✅ = the complete row is built in");
@@ -3601,18 +3620,23 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md",
-      "https://www.npmjs.com/package/@oomkapwn/enquire-mcp",
+      `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${packageVersion}`,
       "https://oomkapwn.github.io/enquire-mcp/"
     ]) {
       expect(launchKit, `launch kit missing proof/activation link ${proofLink}`).toContain(proofLink);
     }
-    const canonicalInstall =
-      '"args": ["-y", "@oomkapwn/enquire-mcp@latest", "serve", "--vault", "/absolute/path/to/vault"]';
-    const hasCanonicalInstall = (text: string): boolean => text.includes(canonicalInstall);
-    expect(hasCanonicalInstall(launchKit)).toBe(true);
-    expect(hasCanonicalInstall(replaceExactly(launchKit, ', "--vault", "/absolute/path/to/vault"', "", 1))).toBe(false);
-    expect(hasCanonicalInstall(replaceExactly(canonicalInstall, "@latest", "@rc", 1))).toBe(false);
-    expect(launchKit).not.toMatch(/@rc|-rc\.\d+/i);
+    // v4 PR A: the launch kit may no longer carry a retired npm dist-tag, so the
+    // canonical runtime assertion pins the channel-free invocation shape and the
+    // GitHub Release URL instead of an npx package spec.
+    const canonicalRuntime = '"serve", "--vault", "/absolute/path/to/vault"';
+    const hasCanonicalRuntime = (text: string): boolean => text.includes(canonicalRuntime);
+    expect(hasCanonicalRuntime(launchKit)).toBe(true);
+    expect(hasCanonicalRuntime(replaceExactly(launchKit, ', "--vault", "/absolute/path/to/vault"', "", 1))).toBe(false);
+    expect(launchKit).toContain(`/releases/tag/v${packageVersion}`);
+    expect(launchKit).not.toMatch(/@(?:rc|latest)\b/iu);
+    expect("@oomkapwn/enquire-mcp@latest serve", "the retired dist-tag ban must match the known bad shape").toMatch(
+      /@(?:rc|latest)\b/iu
+    );
     expect(launchKit).not.toContain("omits either `serve` or `--vault`");
     expect(launchKit).not.toContain("Writes are disabled by default and require an explicit `--enable-write`");
     for (const privateOperation of [
@@ -3973,12 +3997,31 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       "Version labels below identify the first stable release.",
       ...["doctor", "setup", "configure", "first-run", "eval", "eval-compare", "install-model"].map(
         (command, index) =>
-          `| \`${command}\` | ${allowedPreviewLabel} \`@rc\` preview${index === 0 ? `; ${stalePreviewLabel}` : ""} |`
+          `| \`${command}\` | ${allowedPreviewLabel} preview${index === 0 ? `; ${stalePreviewLabel}` : ""} |`
       )
     ].join("\n");
     expect(stableApiLabelProblems(otherwiseValidApiFixture, previewVersion)).toEqual([
       `unexpected prerelease labels remain: ${stalePreviewLabel}`
     ]);
+    // A stable version needs no preview marker at all, and no row may keep a
+    // retired npm dist-tag label.
+    const stableApiFixture = [
+      "Version labels below identify the first stable release.",
+      ...["doctor", "setup", "configure", "first-run", "eval", "eval-compare", "install-model"].map(
+        (command) => `| \`${command}\` | v4.0.0 stable |`
+      )
+    ].join("\n");
+    expect(stableApiLabelProblems(stableApiFixture, "4.0.0")).toEqual([]);
+    const stableApiFixtureWithRetiredDistTag = [
+      "Version labels below identify the first stable release.",
+      "| `doctor` | v4.0.0 `@latest` stable |",
+      ...["setup", "configure", "first-run", "eval", "eval-compare", "install-model"].map(
+        (command) => `| \`${command}\` | v4.0.0 stable |`
+      )
+    ].join("\n");
+    expect(stableApiLabelProblems(stableApiFixtureWithRetiredDistTag, "4.0.0")).toContain(
+      "row retains a retired npm dist-tag marker: | `doctor` | v4.0.0 `@latest` stable |"
+    );
     expect(packagedMarkdownLinkProblems(apiMd, "docs/api.md", pkg.files ?? [])).toEqual([]);
     expect(
       packagedMarkdownLinkProblems("[eval](EVALUATION.md)", "docs/api.md", ["docs/api.md"]).length,
@@ -4226,71 +4269,85 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       );
       const releaseFixture = path.join(fixtureRoot, ".github", "workflows", "release.yml");
       const releaseWorkflow = await fs.readFile(releaseFixture, "utf8");
-      expect(inspectReleaseProvenanceWorkflow(load(releaseWorkflow)).problems).toEqual([]);
-      const provenanceMutants = [
+      expect(inspectReleaseDistributionWorkflow(load(releaseWorkflow)).problems).toEqual([]);
+      // v4 PR A: the release is GitHub-only, so the negative controls re-introduce
+      // each external publication authority the mechanism check must refuse.
+      const releaseWithNpmPublish = replaceExactly(
+        releaseWorkflow,
+        "      - name: Download and verify exact release handoff\n",
+        "      - name: Publish to npm\n" +
+          "        run: npm publish --provenance --access public\n" +
+          "      - name: Download and verify exact release handoff\n"
+      );
+      const distributionMutants = [
         {
-          label: "missing explicit provenance flag",
-          source: replaceExactly(
-            releaseWorkflow,
-            '                --provenance --access public --tag "$CHANNEL" --ignore-scripts',
-            '                --access public --tag "$CHANNEL" --ignore-scripts'
-          ),
-          problem: /exactly one npm publish --provenance/u
+          label: "re-added npm publish command",
+          source: releaseWithNpmPublish,
+          problem: /jobs\.github_release must not execute an npm publish command/u
         },
         {
-          label: "disabled closed provenance config",
+          label: "re-added OIDC publication authority",
           source: replaceExactly(
             releaseWorkflow,
-            "                NPM_CONFIG_PROVENANCE=true \\\n",
-            "                NPM_CONFIG_PROVENANCE=false \\\n"
+            "      actions: read\n      contents: write\n    environment:\n      name: github-release",
+            "      actions: read\n      contents: write\n      id-token: write\n    environment:\n      name: github-release"
           ),
-          problem: /pin NPM_CONFIG_PROVENANCE=true/u
-        },
-        ...(["NPM_ID_TOKEN", "SIGSTORE_ID_TOKEN", "GITLAB_CI"] as const).flatMap((carrier) => [
-          {
-            label: `${carrier} survives at the irreversible publish command`,
-            source: replaceExactly(releaseWorkflow, `--unset=${carrier}`, ""),
-            problem: /unconditionally unset NPM_ID_TOKEN, SIGSTORE_ID_TOKEN, and GITLAB_CI/u
-          },
-          {
-            label: `${carrier} is not closed in the publish step environment`,
-            source: replaceExactly(releaseWorkflow, `          ${carrier}: ''`, `          ${carrier}: inherited`),
-            problem: /pin empty step env/u
-          }
-        ]),
-        {
-          label: "inherited provenance config survives",
-          source: replaceExactly(
-            releaseWorkflow,
-            "|npm_config_provenance|npm_config_provenance_file)",
-            "|npm_config_provenance_file)"
-          ),
-          problem: /scrub both provenance and provenance-file/u
+          problem: /jobs\.github_release must not grant id-token: write/u
         },
         {
-          label: "inherited provenance-file config survives",
+          label: "re-added MCP Registry publisher",
           source: replaceExactly(
             releaseWorkflow,
-            "|npm_config_provenance|npm_config_provenance_file)",
-            "|npm_config_provenance)"
+            "      - name: Download and verify exact release handoff\n",
+            "      - name: Publish to the MCP Registry\n" +
+              "        run: mcp-publisher publish\n" +
+              "      - name: Download and verify exact release handoff\n"
           ),
-          problem: /scrub both provenance and provenance-file/u
+          problem: /jobs\.github_release must not execute an MCP Registry publisher/u
+        },
+        {
+          label: "re-added MCP Registry API call",
+          source: replaceExactly(
+            releaseWorkflow,
+            "      - name: Download and verify exact release handoff\n",
+            "      - name: Call the MCP Registry API\n" +
+              "        run: curl -sS https://registry.modelcontextprotocol.io/v0/publish\n" +
+              "      - name: Download and verify exact release handoff\n"
+          ),
+          problem: /jobs\.github_release must not call the MCP Registry API/u
+        },
+        {
+          label: "re-added repository secret reference",
+          source: replaceExactly(
+            releaseWorkflow,
+            "      - name: Download and verify exact release handoff\n",
+            "      - name: Authenticate\n" +
+              "        run: echo authenticated\n" +
+              "        env:\n" +
+              "          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n" +
+              "      - name: Download and verify exact release handoff\n"
+          ),
+          problem: /jobs\.github_release must not reference repository secrets/u
+        },
+        {
+          label: "broken verify -> github_release gate",
+          source: replaceExactly(
+            releaseWorkflow,
+            "    if: ${{ !cancelled() && needs.verify.result == 'success' }}",
+            "    if: ${{ !cancelled() }}"
+          ),
+          problem: /jobs\.github_release must run only after a successful verify job/u
         }
       ] as const;
-      for (const mutant of provenanceMutants) {
-        expect(inspectReleaseProvenanceWorkflow(load(mutant.source)).problems, mutant.label).toContainEqual(
+      for (const mutant of distributionMutants) {
+        expect(inspectReleaseDistributionWorkflow(load(mutant.source)).problems, mutant.label).toContainEqual(
           expect.stringMatching(mutant.problem)
         );
       }
-      const releaseWithoutTrustedPublishingOidc = replaceExactly(
-        releaseWorkflow,
-        "      id-token: write\n    environment:\n      name: npm-publish",
-        "    environment:\n      name: npm-publish"
-      );
       await fs.writeFile(
         releaseFixture,
         replaceExactly(
-          releaseWithoutTrustedPublishingOidc,
+          releaseWithNpmPublish,
           "      - name: Audit source and published-consumer dependency graphs\n" +
             "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit",
           "      - name: Poison audit shell\n" +
@@ -4302,6 +4359,18 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
             "      - name: Audit source and published-consumer dependency graphs\n" +
             "        run: /usr/bin/timeout --kill-after=10s 600s npm run check:audit"
         )
+      );
+      // v4 PR A: the release emits no attestation any more, so a current-state
+      // signed-provenance claim must be reported while an explicitly historical
+      // framing must not.
+      const readmeFixture = path.join(fixtureRoot, "README.md");
+      const readmeFixtureSource = await fs.readFile(readmeFixture, "utf8");
+      await fs.writeFile(readmeFixture, `Every release ships signed SLSA Build L2 provenance.\n${readmeFixtureSource}`);
+      const stabilityFixture = path.join(fixtureRoot, "STABILITY.md");
+      const stabilityFixtureSource = await fs.readFile(stabilityFixture, "utf8");
+      await fs.writeFile(
+        stabilityFixture,
+        `npm-published versions up to v4.0.0-rc.3 carried signed build provenance.\n${stabilityFixtureSource}`
       );
       const npmCiHelperFixture = path.join(fixtureRoot, "scripts", "npm-ci-with-retry.mjs");
       const npmCiHelper = await fs.readFile(npmCiHelperFixture, "utf8");
@@ -4433,11 +4502,14 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       expect(output, "OIA must reject semantic drift between install and the release audit").toContain(
         "[NPM-AUDIT-DEADLINE] .github/workflows/release.yml:"
       );
-      expect(output, "comments and echo text must not replace the npm Trusted Publishing OIDC boundary").toContain(
-        "[SLSA-LEVEL-OVERCLAIM]"
+      expect(output, "a re-added npm publisher must fail the GitHub-only release mechanism").toContain(
+        "[RELEASE-DISTRIBUTION-MECHANISM] .github/workflows/release.yml:1"
       );
-      expect(output, "the missing real publisher OIDC permission must fail the release mechanism itself").toContain(
-        "[SLSA-WORKFLOW-MECHANISM] .github/workflows/release.yml:1"
+      expect(output, "a current-state signed-provenance claim must be reported").toContain(
+        "[PROVENANCE-CLAIM-OVERCLAIM] README.md:1"
+      );
+      expect(output, "an explicitly historical provenance framing must not be reported").not.toContain(
+        "[PROVENANCE-CLAIM-OVERCLAIM] STABILITY.md:"
       );
       expect(output, "OIA must reject semantic drift in the helper retry policy").toContain("[NPM-CI-HELPER-POLICY]");
       expect(output, "OIA must reject a disabled shared entrypoint guard").toContain(
@@ -4580,7 +4652,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const problems = hybridOnboardingProblems(stale, DEFAULT_RERANKER_ALIAS, hybridFlags, previewVersion);
     expect(problems).toContain("missing reranker cache");
     expect(problems).toContain("missing tiered doctor");
-    expect(problems).toContain("missing exact prerelease package");
+    expect(problems).toContain("missing exact Full release archive");
     expect(problems).toContain("missing version verification");
     expect(problems).toContain("missing non-destructive first-run preview");
     expect(problems).toContain("missing explicit first-run apply");
@@ -5320,4 +5392,93 @@ describe("docs/code consistency — AI-agent text surfaces + AGENTS.md numeric c
       `CITATION.cff version must equal the latest STABLE release ${latestStable} (its own tracking rule) — bump version + date-released at each stable promotion`
     ).toBe(latestStable);
   });
+});
+
+// v4 PR A — the deleted npm dist-tag policy script's guarantees now live in OIA
+// Check 11 ("retired npm channel claims stay frozen history"). Every rejection kind
+// gets its own causal negative control on an isolated repository copy, and the real
+// documentation must stay clean. The injected line is padded with blank lines so the
+// detector's ±2-line framing window sees only the injected text.
+describe("OIA Check 11 — retired npm channel claims stay frozen history", () => {
+  const injectedFile = "SUPPORT.md";
+  let tempRoot = "";
+  let fixtureRoot = "";
+  let originalInjected = "";
+
+  const runOia = (): string => {
+    const result = spawnSync(process.execPath, [path.join(fixtureRoot, "scripts/oia-walk.mjs"), "--allow"], {
+      cwd: fixtureRoot,
+      encoding: "utf8",
+      timeout: 60_000,
+      maxBuffer: 4 * 1024 * 1024
+    });
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    expect(result.error, output).toBeUndefined();
+    expect(result.signal, output).toBeNull();
+    expect(output, "the isolated OIA run must reach its report footer").toContain("[oia-walk] Report complete:");
+    return output;
+  };
+
+  const outputWithInjectedLine = async (line: string): Promise<string> => {
+    await fs.writeFile(path.join(fixtureRoot, injectedFile), `${line}\n\n\n${originalInjected}`);
+    return runOia();
+  };
+
+  beforeAll(async () => {
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "enquire-oia-npm-channel-"));
+    fixtureRoot = path.join(tempRoot, "repo");
+    const excludedRoots = new Set([".git", "coverage", "dist", "node_modules"]);
+    await fs.cp(repoRoot, fixtureRoot, {
+      recursive: true,
+      filter(source) {
+        const relative = path.relative(repoRoot, source);
+        const topLevel = relative.split(path.sep)[0] ?? "";
+        return relative === "" || !excludedRoots.has(topLevel);
+      }
+    });
+    // OIA Check 4f parses executable TypeScript with the installed compiler, so the
+    // fixture needs the checkout's read-only dependency tree.
+    await fs.symlink(path.join(repoRoot, "node_modules"), path.join(fixtureRoot, "node_modules"), "dir");
+    await refreshVitestBootstrapFixtureReceipt(fixtureRoot);
+    originalInjected = await fs.readFile(path.join(fixtureRoot, injectedFile), "utf8");
+  }, 120_000);
+
+  afterAll(async () => {
+    if (tempRoot) await fs.rm(tempRoot, { recursive: true, force: true });
+  }, 60_000);
+
+  it("NEGATIVE: an unframed @rc channel claim is reported as a retired channel", async () => {
+    const output = await outputWithInjectedLine("The `@rc` channel ships v4.0.0-rc.8 today.");
+    expect(output).toContain(`[NPM-CHANNEL-RETIRED] ${injectedFile}:1`);
+  }, 120_000);
+
+  it("NEGATIVE: an unframed @latest channel claim is reported as a retired channel", async () => {
+    const output = await outputWithInjectedLine("The `@latest` channel ships v3.11.6 today.");
+    expect(output).toContain(`[NPM-CHANNEL-RETIRED] ${injectedFile}:1`);
+  }, 120_000);
+
+  it("NEGATIVE: a framed claim that names a non-frozen version is reported", async () => {
+    const output = await outputWithInjectedLine("npm is frozen: the `@rc` channel stays at v3.10.0 forever.");
+    expect(output).toContain(`[NPM-CHANNEL-FROZEN-VERSION] ${injectedFile}:1`);
+  }, 120_000);
+
+  it("NEGATIVE: an unframed npm install instruction for the package is reported", async () => {
+    const output = await outputWithInjectedLine("Run `npm install -g @oomkapwn/enquire-mcp` to install the release.");
+    expect(output).toContain(`[NPM-CHANNEL-RETIRED] ${injectedFile}:1`);
+  }, 120_000);
+
+  it("a frozen-history framing that names the frozen versions is accepted", async () => {
+    const output = await outputWithInjectedLine(
+      "npm publication is frozen: `@rc` stays at v4.0.0-rc.3 and `@latest` at v3.11.6."
+    );
+    expect(output).not.toContain(`[NPM-CHANNEL-RETIRED] ${injectedFile}:`);
+    expect(output).not.toContain(`[NPM-CHANNEL-FROZEN-VERSION] ${injectedFile}:`);
+  }, 120_000);
+
+  it("the real documentation carries no retired-channel finding", async () => {
+    await fs.writeFile(path.join(fixtureRoot, injectedFile), originalInjected);
+    const output = runOia();
+    expect(output).not.toContain("[NPM-CHANNEL-RETIRED]");
+    expect(output).not.toContain("[NPM-CHANNEL-FROZEN-VERSION]");
+  }, 120_000);
 });

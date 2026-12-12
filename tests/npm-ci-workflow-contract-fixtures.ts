@@ -169,7 +169,7 @@ export const NPM_CI_PREINSTALL_DIGESTS = new Map<string, string>([
   ["ci.yml#mcpb-basic-matrix", "3650b210c4943cfbc7725e381fa4ab4c0ad72c4d5e3303d2f502b63bcebf56b6"],
   ["ci.yml#audit", "d6d9a6ab99423dc354d027dbb535c854e9e95836acb250c1f4bfa21d28a7d302"],
   ["publish-docs.yml#build", "d6d9a6ab99423dc354d027dbb535c854e9e95836acb250c1f4bfa21d28a7d302"],
-  ["release.yml#verify", "add39e96ceac3beefa408d899638c13ef462ee9a85ca184bfb7a9a48c0a95144"]
+  ["release.yml#verify", "0613fb556007935fd023b932ac2fb09f4cdbb075a967d390fd623d16491d8c06"]
 ]);
 
 /** Reviewed semantic digests of every literal npm-bearing workflow command inventory. */
@@ -191,7 +191,7 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
   ["dist-tag-cleanup.yml#cleanup", "b1dcb901eb22fd286c299b8e3ee1ac9f21cb529665be150c9a476b5a305e4ce0"],
   ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
   ["regenerate-lock.yml#regenerate", "5a7a0a09a89ee7c03d193825c673e1da4092c6f798850cdbd33abd7bf909571d"],
-  ["release.yml#verify", "66dd9eabbca4d89aa8f53b8fe254c98b52da62b3e6fdddf3a28b8899edcbaeaf"],
+  ["release.yml#verify", "e3c70596cbba381114a270cb33f28222ba4dad5ba9e4ed075b558b5863675612"],
   ["release.yml#npm_publish", "2486876be9061db2f8004e4923042784ea13f2a7de780861a50d6959ab651a8d"],
   ["release.yml#github_release", "108ecb3285e85905af15541a079ba1877e7713da88bb51e3c0f8f00f30aa5dec"],
   ["release.yml#mcp_registry", "d70a7be8dfcff2a2e062a88235709adc0186487cda56100c9e33f3ec423f385a"]
@@ -200,7 +200,7 @@ export const NPM_CI_COMMAND_DIGESTS = new Map<string, string>([
 /** Reviewed semantic digests of every step before each bounded dependency audit. */
 export const NPM_CI_PREAUDIT_DIGESTS = new Map<string, string>([
   ["ci.yml#audit", "4df5b579cbd641a18492f14c12acf4c35174769e8646f1ed6de027eca130e9a3"],
-  ["release.yml#verify", "cc04209af39705adeddc6e5eaa10f53a6a259bd0b84efefb2dd5d5c0471f31c7"]
+  ["release.yml#verify", "2c920c78bb5399de0dbf971aef2f2ec60b7305014bf11fb867fe15c9b89d5af1"]
 ]);
 
 /** Dependency-installing jobs that intentionally use one exact Bash default. */

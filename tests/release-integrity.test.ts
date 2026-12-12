@@ -82,9 +82,9 @@ import {
   SPLIT_VERIFY_OUTPUTS
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "b43907fa6df59980879d14c09e4b90fcb89a06f38508b29db4a00b83b465a3c3";
-const SPLIT_PROJECTION_SHA256 = "7799facfb2539ae8f2cc4e41514b481c87d9a40e374b0f82093cb1a205dee086";
-const NPM_CI_CONTRACT_FIXTURE_SHA256 = "5d846f3bf2706fef71835fa570da257cfcaf684217585fe9e57aa28dad5544aa";
+const SPLIT_FIXTURE_SHA256 = "e76cd5e24482efa54f372be2671312256f693fc94f10610340a2c482f4813450";
+const SPLIT_PROJECTION_SHA256 = "57086b45517119d5d43ca7641d1fa1a8d778fe1f28b6eba987e58e558db0319e";
+const NPM_CI_CONTRACT_FIXTURE_SHA256 = "9c98653a0ebfa7d3b890e9402a6b263844c225247abdfaa267720178cad58b51";
 
 interface WorkflowJob {
   id: number;
@@ -6373,7 +6373,7 @@ function releasePaginationRetryProblems(
         decodeWait: 'ci_wait "CI job strict decode failed',
         terminal: 'if [ "$attempt" -eq 120 ]; then',
         failure: "Exact CI workflow-run job pages remained unstable after 60 minutes",
-        consume: "JSON=$(jq"
+        consume: 'JSON=$(printf \'%s\\n\' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"'
       }
     ],
     [
@@ -6752,8 +6752,11 @@ function releasePollProblems(workflow: string): string[] {
     !body.includes(". <= 9007199254740991") ||
     !body.includes("actions/runs/$WORKFLOW_RUN_ID/jobs?filter=all&per_page=100") ||
     !body.includes("flatten-field jobs") ||
-    !body.includes('--argjson workflow_run "$WORKFLOW_RUN" --argjson jobs "$JOBS"') ||
-    !body.includes("'{workflow_run: $workflow_run, jobs: $jobs}'") ||
+    !body.includes(`JSON=$(printf '%s\\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"`) ||
+    !body.includes('if length != 1 then error("release gate payload must be exactly one jobs list") end') ||
+    !body.includes("| .[0] as $jobs") ||
+    !body.includes("{workflow_run: $workflow_run, jobs: $jobs}')") ||
+    body.includes('--argjson jobs "$JOBS"') ||
     !body.includes('check-release-integrity.mjs checks "$SHA"') ||
     body.includes("check-runs?") ||
     body.includes("filter=latest")

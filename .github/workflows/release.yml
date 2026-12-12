@@ -232,6 +232,10 @@ jobs:
             WORKFLOW_RUN=$(printf '%s' "$CI_RUNS" | jq '.[0]')
             WORKFLOW_RUN_ID=$(printf '%s' "$WORKFLOW_RUN" | jq -er \
               '.id | select(type == "number" and . > 0 and floor == . and . <= 9007199254740991)')
+            # GATE-04: the jobs list is read with filter=all, so one CI run carries every attempt
+            # of every job and that list can exceed the per-argument limit (MAX_ARG_STRLEN), which
+            # makes jq fail with status 126. The jobs list therefore travels through stdin and the
+            # stream must hold exactly one jobs list; the small run object stays an argument.
             if ! JOB_PAGES=$(gh_read api --paginate --slurp \
               "repos/${{ github.repository }}/actions/runs/$WORKFLOW_RUN_ID/jobs?filter=all&per_page=100"); then
               if [ "$attempt" -eq 120 ]; then
@@ -249,8 +253,10 @@ jobs:
               ci_wait "CI job strict decode failed (attempt $attempt/120) — restarting at page 1 in 30s..."
               continue
             fi
-            JSON=$(jq -n --argjson workflow_run "$WORKFLOW_RUN" --argjson jobs "$JOBS" \
-              '{workflow_run: $workflow_run, jobs: $jobs}')
+            JSON=$(printf '%s\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN" '
+              if length != 1 then error("release gate payload must be exactly one jobs list") end
+              | .[0] as $jobs
+              | {workflow_run: $workflow_run, jobs: $jobs}')
             RESULT=$(printf '%s' "$JSON" | node scripts/check-release-integrity.mjs checks "$SHA")
             STATE=$(printf '%s' "$RESULT" | jq -r '.state')
             if [ "$STATE" = "failed" ]; then
@@ -473,9 +479,14 @@ jobs:
               flatten-field artifacts)
             CANDIDATE_RUN=$(printf '%s' "$RUNS" | jq -ce --argjson id "$CANDIDATE_RUN_ID" \
               '[.[] | select(.id == $id)] | if length == 1 then .[0] else error("candidate run identity changed") end')
-            CANDIDATE_PAYLOAD=$(jq -n --argjson workflow_run "$CANDIDATE_RUN" \
-              --argjson jobs "$JOBS" --argjson artifacts "$CANDIDATE_ARTIFACTS" \
-              '{workflow_run: $workflow_run, jobs: $jobs, artifacts: $artifacts}')
+            # GATE-04: the candidate jobs list is the same filter=all view and can exceed the
+            # per-argument limit, so it travels through stdin; the stream must hold exactly one
+            # jobs list and one artifact list.
+            CANDIDATE_PAYLOAD=$(printf '%s\n%s\n' "$JOBS" "$CANDIDATE_ARTIFACTS" | jq -s \
+              --argjson workflow_run "$CANDIDATE_RUN" '
+              if length != 2 then error("candidate payload must be one jobs list and one artifact list") end
+              | .[0] as $jobs | .[1] as $artifacts
+              | {workflow_run: $workflow_run, jobs: $jobs, artifacts: $artifacts}')
             CANDIDATE_RESULT=$(printf '%s' "$CANDIDATE_PAYLOAD" | node scripts/check-release-integrity.mjs \
               candidate "$SOURCE_SHA" "${PINNED_RUN_ATTEMPT:--}" \
               "${PINNED_ARTIFACT_ID:--}" "${PINNED_ARTIFACT_DIGEST:--}")

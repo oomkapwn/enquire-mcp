@@ -391,6 +391,24 @@ function releaseWorkflowProblems(source: string): string[] {
     problems.push("release-canonical-ci-artifacts");
   }
 
+  // GATE-04: the CI jobs list is read with filter=all, so one run carries every attempt of every
+  // job and that list can exceed the per-argument limit (MAX_ARG_STRLEN), which makes jq exit 126.
+  // No release step may hand that list to jq through argv; it travels through stdin and the
+  // stream length stays checked.
+  const githubRuns = githubSteps.map((step) => run(step)).join("\n");
+  if (verifyRuns.includes('--argjson jobs "$JOBS"') || githubRuns.includes('--argjson jobs "$JOBS"')) {
+    problems.push("release-gate-argv-payload");
+  }
+  const stdinPayloads: ReadonlyArray<readonly [string, string]> = [
+    [verifyRuns, `JSON=$(printf '%s\\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"`],
+    [verifyRuns, `if length != 1 then error("release gate payload must be exactly one jobs list") end`],
+    [verifyRuns, `CANDIDATE_PAYLOAD=$(printf '%s\\n%s\\n' "$JOBS" "$CANDIDATE_ARTIFACTS" | jq -s`],
+    [verifyRuns, `if length != 2 then error("candidate payload must be one jobs list and one artifact list") end`]
+  ];
+  if (stdinPayloads.some(([body, needle]) => !body.includes(needle))) {
+    problems.push("release-gate-stdin-payload");
+  }
+
   const privilegedSource = JSON.stringify({ githubRelease, mcpRegistry, npmPublish });
   if (
     privilegedSource.includes("$GITHUB_WORKSPACE") ||
@@ -933,6 +951,35 @@ describe("privileged maintenance workflow invariants", () => {
         )
       )
     ).toContain("release-channel-boundary");
+    // GATE-04: a jobs list that returns to argv, and a stdin payload whose stream length is no
+    // longer checked, must both be reported.
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          `JSON=$(printf '%s\\n' "$JOBS" | jq -s --argjson workflow_run "$WORKFLOW_RUN"`,
+          `jq -n --argjson workflow_run "$WORKFLOW_RUN" --argjson jobs "$JOBS"`
+        )
+      )
+    ).toContain("release-gate-argv-payload");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          `CANDIDATE_PAYLOAD=$(printf '%s\\n%s\\n' "$JOBS" "$CANDIDATE_ARTIFACTS" | jq -s`,
+          `CANDIDATE_PAYLOAD=$(jq -n --argjson jobs "$JOBS"`
+        )
+      )
+    ).toContain("release-gate-argv-payload");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          `if length != 1 then error("release gate payload must be exactly one jobs list") end`,
+          `true`
+        )
+      )
+    ).toContain("release-gate-stdin-payload");
     expect(
       releaseWorkflowProblems(
         replaceOnce(

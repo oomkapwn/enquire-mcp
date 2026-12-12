@@ -74,7 +74,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 | **Вся поверхность знаний Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF и OCR |
 | **Агентный поиск для сложных вопросов** | ✅ HyDE, декомпозиция на подвопросы, context packs, GraphRAG-light и 19 MCP-промптов |
 | **Масштаб без потери контроля** | ✅ Live-update HNSW, персистентность, адаптивное дозаполнение и int8-квантизация |
-| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2373 тестов, 13 релизных гейтов и SLSA L2 provenance |
+| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2373 тестов, 13 релизных гейтов и SLSA L2 provenance для релизов, опубликованных в npm |
 
 **Одно хранилище. Все агенты. Полный стек поиска. Никакого облачного lock-in.**
 
@@ -319,7 +319,7 @@ graph LR
 
 `v2.0` гибридный поиск (BM25+TF-IDF+эмбеддинги через RRF) · `v2.6` удалённый MCP · `v2.7-2.8` вплетённые PDF · `v2.9` BGE-реранкер · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` фреймворк оценки · `v2.13` HNSW · `v2.14` сессии с состоянием · `v2.15` late-chunking · `v2.16` персистентность HNSW · `v2.17` int8-квантизация · `v3.8.0` стабильная · `v3.8.7` усиление HTTP-транспорта · **`v3.9.0` стабильная**: embed-синхронизация watcher для PDF с OCR, живое обновление HNSW в памяти при изменении файлов, адаптивное дозаполнение HNSW R-10 (закрывает недовозврат при >66% исключённых). · **`v3.10` стабильная**: свежесть с осознанием забывания — `age_days` + флаг `stale` + опциональное переранжирование `--recency-weight` + `obsidian_search` с учётом frontmatter.
 
-Канал: `npm install @oomkapwn/enquire-mcp` → последняя стабильная (`@latest` = v3.11.x). Предрелиз: `npm install @oomkapwn/enquire-mcp@rc` (последний кандидат на релиз — см. [CHANGELOG.md](./CHANGELOG.md)). Полный список изменений: **[CHANGELOG.md](./CHANGELOG.md)** · Дальнейший план: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Канал: `npm install @oomkapwn/enquire-mcp` → последняя стабильная (`@latest` = v3.11.x). Предрелиз: `npm install @oomkapwn/enquire-mcp@rc` → кандидат v4 SDK-v2, сейчас `4.0.0-rc.3`; `4.0.0-rc.9` не публикуется в npm — его бандл лежит в GitHub Release этого тега. Полный список изменений: **[CHANGELOG.md](./CHANGELOG.md)** · Дальнейший план: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

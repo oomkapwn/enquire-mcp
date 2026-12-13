@@ -17,9 +17,17 @@
 //   - each pin being rewritten still equals the committed value (a stale tree
 //     is refused rather than silently repinned).
 //
+// A structural re-target (retired identities, added or removed inventory rows,
+// a different fixture path) changes those invariants on purpose. Those moves
+// need an explicit --allow-structural permission, and the retired rows are
+// held to their own shape: a retired identity keeps its exact historical
+// witness value and never silently comes back, while the successor rows are
+// compared by identity rather than by count.
+//
 // Usage:
 //   gh run download <run-id> -n emitted-release-mutation-transition -D <dir>
 //   node scripts/apply-transition-artifact.mjs <dir> --allow workflow.ci,manifest.package-lock [--dry-run]
+//   node scripts/apply-transition-artifact.mjs <dir> --allow-structural [--fixture-path=tests/fixtures/release-mutation-transition.v3.json]
 //
 // Pure Node built-ins; no dependencies, no network.
 
@@ -58,9 +66,15 @@ const allowed = new Set(
     .map((s) => s.trim())
     .filter(Boolean)
 );
+const structural = args.includes("--allow-structural");
+const fixturePathArg = args.find((a) => a.startsWith("--fixture-path="))?.slice("--fixture-path=".length);
+const fixturePath = fixturePathArg === undefined ? FIXTURE : path.resolve(ROOT, fixturePathArg);
 
 const artifactText = readFileSync(path.join(dir, "release-mutation-transition.v3.json"), "utf8");
 const committedText = readFileSync(FIXTURE, "utf8");
+if (fixturePath !== FIXTURE && !structural) {
+  fail("a different fixture path needs --allow-structural");
+}
 const artifact = JSON.parse(artifactText);
 const committed = JSON.parse(committedText);
 
@@ -68,16 +82,43 @@ const committed = JSON.parse(committedText);
 if (`${JSON.stringify(artifact, null, 2)}\n` !== artifactText) {
   fail("artifact is not in the generator's byte format (JSON.stringify(x, null, 2) + LF)");
 }
+// The transition module's own row contract: a retired identity carries one canonical
+// historical witness string, a successor carries the from/to pair. `in` throws on a
+// string witness, so the shape is checked before any field is read.
+const CANONICAL_WITNESS = /^sha256:[0-9a-f]{64}$/u;
+const isCanonicalWitness = (value) => typeof value === "string" && CANONICAL_WITNESS.test(value);
+const isWitnessPair = (value) =>
+  value !== null &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  isCanonicalWitness(value.from) &&
+  isCanonicalWitness(value.to);
 const witnesses = (doc) => new Map(doc.sourceChanges.map((c) => [c.id, c.witness]));
 const aw = witnesses(artifact);
 const fw = witnesses(committed);
 const ids = [...fw.keys()].sort();
 if (JSON.stringify(ids) !== JSON.stringify([...aw.keys()].sort())) {
-  fail("the set of sourceChanges ids differs from the committed fixture");
+  if (!structural) fail("the set of sourceChanges ids differs from the committed fixture");
+  console.log(
+    `apply-transition-artifact: sourceChanges ids changed (${ids.length} → ${aw.size}); structural transition`
+  );
 }
-const movedFrom = ids.filter((id) => aw.get(id).from !== fw.get(id).from);
+// A source that leaves `sourceChanges` (or drops its from/to pair) is a structural re-target, never a
+// witness-only move: it needs --allow-structural and never reaches the historical-witness comparison.
+const movedFrom = [];
+const moved = [];
+for (const id of ids) {
+  const before = fw.get(id);
+  const after = aw.get(id);
+  if (!isWitnessPair(before) || !isWitnessPair(after)) {
+    if (!structural) fail(`source change ${id} left the from/to witness shape`);
+    console.log(`apply-transition-artifact: ${id} left the from/to witness shape; structural transition`);
+    continue;
+  }
+  if (after.from !== before.from) movedFrom.push(id);
+  if (after.to !== before.to) moved.push(id);
+}
 if (movedFrom.length) fail(`historical witness moved for ${movedFrom.join(", ")} — never expected`);
-const moved = ids.filter((id) => aw.get(id).to !== fw.get(id).to);
 const unexpected = moved.filter((id) => !allowed.has(id));
 if (unexpected.length) {
   fail(`witness.to moved for ${unexpected.join(", ")}; name each intended id with --allow=`);
@@ -86,13 +127,62 @@ const notMoved = [...allowed].filter((id) => !moved.includes(id));
 if (notMoved.length) fail(`--allow named ${notMoved.join(", ")} but it did not move`);
 for (const key of INVENTORIES) {
   if (artifact[key].length !== committed[key].length) {
-    fail(`${key} length changed ${committed[key].length} → ${artifact[key].length}; not a witness-only transition`);
+    if (!structural) {
+      fail(`${key} length changed ${committed[key].length} → ${artifact[key].length}; not a witness-only transition`);
+    }
+    console.log(
+      `apply-transition-artifact: ${key} length changed ${committed[key].length} → ${artifact[key].length}; structural transition`
+    );
   }
 }
 const currentDiff = Object.keys(artifact.current).filter((k) => artifact.current[k] !== committed.current[k]);
 const allowedCurrent = new Set(["matrixSourceSha256", "matrixSliceSha256"]);
 if (currentDiff.some((k) => !allowedCurrent.has(k))) {
-  fail(`current changed in ${currentDiff.join(", ")}; only the matrix digests may move`);
+  if (!structural) {
+    fail(`current changed in ${currentDiff.join(", ")}; only the matrix digests may move`);
+  }
+  console.log(`apply-transition-artifact: current changed in ${currentDiff.join(", ")}; structural transition`);
+}
+const retiredRows = (doc) => (doc.identityTransitions ?? []).filter((row) => !("newId" in row));
+const successorRows = (doc) => (doc.identityTransitions ?? []).filter((row) => "newId" in row);
+for (const row of artifact.identityTransitions ?? []) {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) {
+    fail("every identity transition row must be an object");
+  }
+  const hasNewId = "newId" in row;
+  if (hasNewId && !isWitnessPair(row.witness)) {
+    fail(`identity successor ${row.oldId} must carry a from/to witness pair`);
+  }
+  if (!hasNewId && !isCanonicalWitness(row.witness)) {
+    fail(`retired identity ${row.oldId} must carry its historical witness`);
+  }
+}
+// A retired identity is held to its exact historical witness value, not merely to the retired set:
+// membership alone would admit an artifact that rewrites one reviewed SHA with another.
+const committedRetired = new Map(retiredRows(committed).map((row) => [row.oldId, row.witness]));
+const artifactRetired = new Map(retiredRows(artifact).map((row) => [row.oldId, row.witness]));
+for (const [id, historicalWitness] of committedRetired) {
+  if (!artifactRetired.has(id)) {
+    fail(`retired identity ${id} is no longer retired; a retired identity must not come back`);
+  }
+  if (artifactRetired.get(id) !== historicalWitness) {
+    fail(`retired identity ${id} moved its historical witness — never expected`);
+  }
+}
+// The successor rows are compared by identity: an equal count would admit swapping one reviewed
+// successor for another.
+const committedSuccessors = new Set(successorRows(committed).map((row) => row.newId));
+const artifactSuccessors = new Set(successorRows(artifact).map((row) => row.newId));
+const addedSuccessors = [...artifactSuccessors].filter((id) => !committedSuccessors.has(id));
+const removedSuccessors = [...committedSuccessors].filter((id) => !artifactSuccessors.has(id));
+const successorsChanged = addedSuccessors.length > 0 || removedSuccessors.length > 0;
+if (successorsChanged && !structural) {
+  fail("the successor identity set changed without --allow-structural");
+}
+if (successorsChanged) {
+  console.log(
+    `apply-transition-artifact: successor identity set changed (removed ${removedSuccessors.join(", ") || "(none)"}; added ${addedSuccessors.join(", ") || "(none)"}); structural transition`
+  );
 }
 if (moved.length === 0 && currentDiff.length === 0) {
   console.log("artifact equals the committed fixture — nothing to apply");
@@ -123,10 +213,20 @@ const plan = [
 console.log(plan.join("\n"));
 if (dryRun) process.exit(0);
 
-writeFileSync(FIXTURE, artifactText);
+const hybridSliceMatch = /const CURRENT_HYBRID_MATRIX_SLICE_SHA256 = "([0-9a-f]{64})";/.exec(audit);
+if (!hybridSliceMatch) fail("CURRENT_HYBRID_MATRIX_SLICE_SHA256 not found in release-mutation-identity-audit.ts");
+if (hybridSliceMatch[1] !== committed.current.matrixSliceSha256) {
+  fail("CURRENT_HYBRID_MATRIX_SLICE_SHA256 does not match the committed fixture's matrixSliceSha256");
+}
+writeFileSync(fixturePath, artifactText);
 writeFileSync(META, meta.replace(pinMatch[1], sha256(artifactText)));
 if (currentDiff.includes("matrixSourceSha256")) {
   audit = audit.replace(hybridMatch[1], artifact.current.matrixSourceSha256);
+}
+if (currentDiff.includes("matrixSliceSha256")) {
+  audit = audit.replace(hybridSliceMatch[1], artifact.current.matrixSliceSha256);
+}
+if (currentDiff.includes("matrixSourceSha256") || currentDiff.includes("matrixSliceSha256")) {
   writeFileSync(AUDIT, audit);
 }
 console.log("applied");

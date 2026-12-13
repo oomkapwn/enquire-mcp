@@ -8,6 +8,12 @@
 // and the graph a registry consumer resolves, and fails on every advisory EXCEPT the
 // ones in the scope-specific allowlists below. A NEW advisory still fails CI.
 //
+// The GitHub-only release line changed the PUBLICATION target, not this gate: npm
+// remains an internal build tool (lockfile, `npm ci`, `npm pack` for the canonical
+// tarball), so the consumer scope below still audits the exact graph that installing
+// the packed artifact resolves. Only the "npm publication is a live channel" wording
+// was corrected; the thresholds, the allowlists and the RC-only boundary are intact.
+//
 // This is the project's documented-rejection pattern (CHANGELOG, since v3.5.14) applied
 // to supply-chain: accept with reasoning, in a visible, reviewable place, not by
 // weakening the gate.
@@ -474,12 +480,19 @@ const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 /**
- * Resolve the npm dist-tag from a strict SemVer package version.
+ * Resolve the release channel from a strict SemVer package version.
  *
  * A prerelease identifier named `latest` is rejected rather than allowed to
- * alias npm's stable channel. The release workflow imports this same resolver,
- * keeping publication routing and consumer-exception policy in one semantic
- * space.
+ * alias the stable release channel. The release workflow imports this same
+ * resolver, keeping release routing and consumer-exception policy in one
+ * semantic space.
+ *
+ * This is NOT an npm dist-tag resolver: the GitHub-only release line publishes
+ * to the GitHub Release, and npm remains an INTERNAL build tool (lockfile, `npm
+ * ci`, `npm pack` for the canonical tarball). The channel name still routes the
+ * release and still gates the consumer allowlist below, so the resolver keeps
+ * its name and its semantics; only the publication target it used to name
+ * changed.
  *
  * @param {string} version - Packed or source package version.
  * @returns {string} `latest` for stable versions, otherwise the first prerelease identifier.
@@ -491,7 +504,7 @@ export function releaseChannelForVersion(version) {
   if (!prerelease) return "latest";
   const channel = prerelease.split(".")[0];
   if (channel === "latest") {
-    throw new Error(`prerelease version cannot target the stable npm channel: ${version}`);
+    throw new Error(`prerelease version cannot target the stable release channel: ${version}`);
   }
   return channel;
 }
@@ -499,8 +512,12 @@ export function releaseChannelForVersion(version) {
 /**
  * Consumer exceptions are permitted only on the explicit `rc` prerelease
  * channel. Stable versions and other prerelease channels receive an empty
- * effective allowlist, so neither a version bump nor a dist-tag-shaped
- * prerelease can promote a known advisory to npm `latest`.
+ * effective allowlist, so neither a version bump nor a channel-shaped
+ * prerelease can promote a known advisory to the stable release channel.
+ *
+ * The boundary is unchanged by the GitHub-only release line: the channel gate
+ * is what keeps a temporary upstream exception off a stable release, and npm
+ * publication is not what grants it.
  *
  * @param {string} version - Packed package version.
  * @param {Record<string,string>} allowlist - Configured RC-only exceptions.

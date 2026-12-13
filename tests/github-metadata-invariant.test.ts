@@ -49,6 +49,11 @@ const EXPECTED_TOPICS = [
 const ABOUT_LEADS_WITH = /^The #1 Obsidian MCP for AI memory\b/i;
 const ABOUT_REQUIRED_TOKENS = ["freshness-aware", "cited", "local-first", "read-only", "dataview", "bases", "pdfs"];
 const EXPECTED_HOMEPAGE = "https://oomkapwn.github.io/enquire-mcp/";
+// The live About description, verified 2026-12-12 with `gh api
+// repos/oomkapwn/enquire-mcp`. It carries no SLSA claim, so the tightened
+// SLSA analyzer is safe against the real repository state.
+const LIVE_ABOUT_DESCRIPTION =
+  "The #1 Obsidian MCP for AI memory — freshness-aware, cited, local-first and read-only by default. Dataview, Bases, PDFs, every agent.";
 
 // v3.11.0-rc.7 introduced bounded retry for this network-backed invariant.
 // The current class fix removes the redundant `gh auth status` preflight that
@@ -387,25 +392,33 @@ function findTopicDrift(topics: string[]): { missing: string[]; unexpected: stri
   };
 }
 
-// v3.9.0-rc.31 — SLSA-overclaim guard for the repo About description.
+// v3.9.0-rc.31 — SLSA-claim guard for the repo About description.
 //
 // Background: overclaim #15 (rc.7) downgraded an unenforced "SLSA-3" claim to
 // the accurate "SLSA L2" across README/package.json/llms.txt/COMPARISON/
-// STABILITY (release.yml only runs `npm publish --provenance` = SLSA Build L2;
+// STABILITY (release.yml only ran `npm publish --provenance` = SLSA Build L2;
 // L3 needs the isolated slsa-framework/slsa-github-generator). OIA Check 4d
 // then structurally guards every in-repo claim file + the social-preview SVG.
 // But the GitHub repo About string lives ONLY on GitHub — no file, no OIA
 // scope — so the stale "SLSA-3" survived there for ~23 RCs until a state-driven
-// repo-page check (rc.31) caught it. This analyzer closes that gap: the About
-// description must NOT assert a SLSA level above L2.
+// repo-page check (rc.31) caught it.
 //
-// Returns the offending substring (e.g. "SLSA-3") or null if the claim is
-// absent / correctly stated as L2. Matches "SLSA-3", "SLSA 3", "SLSA-4",
-// "SLSA Build L3", "SLSA Level 3", "SLSA L3"; tolerant of separators/case.
-// "SLSA L2" / "SLSA-2" / "SLSA Build L2" pass.
-const SLSA_OVERCLAIM_RE = /SLSA[\s-]*(?:Build[\s-]*)?(?:Level[\s-]*|L)?\s*([34])\b/i;
-function findSlsaOverclaim(description: string): string | null {
-  const m = SLSA_OVERCLAIM_RE.exec(description ?? "");
+// PR A (GitHub-only stable) removes npm publication AND MCP Registry publication
+// from the release workflow, so the project now earns NO SLSA level at all: the
+// GitHub Release assets are uploaded by a job that carries no provenance
+// attestation and no isolated, non-falsifiable builder. The guard therefore
+// tightens from "no level above L2" to "no SLSA level claim at all" — every
+// shape of an L1/L2/L3/L4 claim is flagged, because none of them is earned.
+//
+// Returns the offending substring (e.g. "SLSA-3") or null if the description
+// carries no SLSA level claim. Matches "SLSA-3", "SLSA 3", "SLSA-4",
+// "SLSA Build L3", "SLSA Level 3", "SLSA L3" AND the formerly-allowed
+// "SLSA L2", "SLSA-2", "SLSA Build L2", "SLSA-1"; tolerant of separators/case.
+// A description that merely contains unrelated digits ("Supports 3 transports
+// and L3 caching") is NOT flagged.
+const SLSA_CLAIM_RE = /SLSA[\s-]*(?:Build[\s-]*)?(?:Level[\s-]*|L)?\s*([1-4])\b/i;
+function findSlsaClaim(description: string): string | null {
+  const m = SLSA_CLAIM_RE.exec(description ?? "");
   return m ? m[0] : null;
 }
 
@@ -435,12 +448,13 @@ describe("GitHub repo metadata invariant (v3.7.0 + v3.7.4 negative-control)", ()
       "repo About must expose the freshness, evidence, local-first, read-only, and Obsidian-native acquisition wedge"
     ).toEqual([]);
     expect(meta.homepage).toBe(EXPECTED_HOMEPAGE);
-    // v3.9.0-rc.31 — the About string must not carry a SLSA-level overclaim
-    // (release.yml earns SLSA Build L2; "SLSA-3"/L3 would be unenforced).
-    const slsa = findSlsaOverclaim(meta.description ?? "");
+    // PR A (GitHub-only stable): no SLSA level is earned at all — the release
+    // workflow publishes to the GitHub Release without any provenance
+    // attestation — so the About string must carry no SLSA claim of any level.
+    const slsa = findSlsaClaim(meta.description ?? "");
     expect(
       slsa,
-      `repo About claims an unenforced SLSA level (${slsa}); release.yml earns SLSA Build L2 — fix via \`gh repo edit ${REPO} --description ...\` to say "SLSA L2"`
+      `repo About claims a SLSA level (${slsa}); no SLSA level is earned after the GitHub-only release line — remove it via \`gh repo edit ${REPO} --description ...\``
     ).toBeNull();
   });
 
@@ -516,21 +530,28 @@ describe("GitHub repo metadata invariant (v3.7.0 + v3.7.4 negative-control)", ()
       expect(findTopicDrift([...EXPECTED_TOPICS, "extra-topic"]).unexpected).toEqual(["extra-topic"]);
     });
 
-    it("findSlsaOverclaim flags SLSA-3/L3/L4 and passes SLSA L2 (v3.9.0-rc.31)", () => {
-      // NEGATIVE — every shape of the overclaim must be caught.
-      expect(findSlsaOverclaim("MCP-native, MIT, SLSA-3.")).toBe("SLSA-3");
-      expect(findSlsaOverclaim("... SLSA 3 ...")).toBeTruthy();
-      expect(findSlsaOverclaim("built with SLSA Build L3")).toBeTruthy();
-      expect(findSlsaOverclaim("SLSA Level 3 provenance")).toBeTruthy();
-      expect(findSlsaOverclaim("SLSA L3")).toBeTruthy();
-      expect(findSlsaOverclaim("SLSA-4")).toBe("SLSA-4");
-      // POSITIVE — the accurate claim (and no-claim) must NOT be flagged.
-      expect(findSlsaOverclaim("MCP-native, MIT, SLSA L2.")).toBeNull();
-      expect(findSlsaOverclaim("... SLSA-2 ...")).toBeNull();
-      expect(findSlsaOverclaim("SLSA Build L2")).toBeNull();
-      expect(findSlsaOverclaim("The #1 Obsidian MCP for AI memory — no provenance mention")).toBeNull();
+    it("findSlsaClaim flags every SLSA level shape and passes a claim-free description (v3.9.0-rc.31 + PR A)", () => {
+      // NEGATIVE — every shape of a SLSA level claim must be caught. After the
+      // GitHub-only release line the project earns NO SLSA level, so the
+      // formerly-acceptable "SLSA L2" shapes are claims too.
+      expect(findSlsaClaim("MCP-native, MIT, SLSA-3.")).toBe("SLSA-3");
+      expect(findSlsaClaim("... SLSA 3 ...")).toBeTruthy();
+      expect(findSlsaClaim("built with SLSA Build L3")).toBeTruthy();
+      expect(findSlsaClaim("SLSA Level 3 provenance")).toBeTruthy();
+      expect(findSlsaClaim("SLSA L3")).toBeTruthy();
+      expect(findSlsaClaim("SLSA-4")).toBe("SLSA-4");
+      expect(findSlsaClaim("MCP-native, MIT, SLSA L2.")).toBe("SLSA L2");
+      expect(findSlsaClaim("... SLSA-2 ...")).toBe("SLSA-2");
+      expect(findSlsaClaim("SLSA Build L2")).toBe("SLSA Build L2");
+      expect(findSlsaClaim("SLSA-1")).toBe("SLSA-1");
+      // POSITIVE — a description WITHOUT a SLSA claim must NOT be flagged.
+      expect(findSlsaClaim("The #1 Obsidian MCP for AI memory — no provenance mention")).toBeNull();
       // Guard against false-positive on unrelated digits near "SLSA"-free text.
-      expect(findSlsaOverclaim("Supports 3 transports and L3 caching")).toBeNull();
+      expect(findSlsaClaim("Supports 3 transports and L3 caching")).toBeNull();
+      // The live About description (verified 2026-12-12 with `gh api
+      // repos/oomkapwn/enquire-mcp`) carries no SLSA claim, so the tightened
+      // analyzer is safe against the real repository state.
+      expect(findSlsaClaim(LIVE_ABOUT_DESCRIPTION)).toBeNull();
     });
 
     it("classifies exact-probe failures, retries only recoverable causes, and redacts diagnostics", () => {

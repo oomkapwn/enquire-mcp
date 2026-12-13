@@ -73,7 +73,7 @@ const OIA_BOOTSTRAP_PROLOGUE = [
   'const { load } = await import("js-yaml");',
   'const { expectedCoverageSourceFiles, normalizeCoverageReportedPath } = await import("./lib/coverage-policy.mjs");',
   'const { inspectEmbeddingsOfflineGuards } = await import("./lib/oia-offline-guard.mjs");',
-  'const { inspectReleaseProvenanceWorkflow } = await import("./lib/oia-release-claims.mjs");',
+  'const { inspectReleaseDistributionWorkflow } = await import("./lib/oia-release-claims.mjs");',
   'const { inspectRepositoryVitestFocusControls } = await import("./lib/oia-vitest-focus.mjs");',
   'const { inspectRepositoryVitestSelectionControls } = await import("./lib/oia-vitest-selection.mjs");'
 ].join("\n");

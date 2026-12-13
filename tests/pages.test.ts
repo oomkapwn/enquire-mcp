@@ -151,6 +151,13 @@ describe("GitHub Pages artifact", () => {
     expect(landing).toContain("cloud clients may process that context under their own privacy policy");
     expect(proofProblems(landing)).toEqual([]);
 
+    // NEGATIVE control: npm is a retired channel — the landing must not advertise it.
+    expect(landing).not.toContain("npmjs.com");
+    expect(landing).not.toContain("npm install -g @oomkapwn/enquire-mcp");
+    expect(landing).not.toContain("Sigstore");
+    // POSITIVE control: the GitHub Release is the acquisition surface.
+    expect(landing).toContain("https://github.com/oomkapwn/enquire-mcp/releases");
+
     // NEGATIVE controls for previously misleading or stale landing-page claims.
     expect(landing).not.toContain("Install in 30 seconds");
     expect(landing).not.toContain("in 30 seconds.");

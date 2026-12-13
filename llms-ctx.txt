@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
 
 # enquire-mcp — context for AI agents
 
@@ -6,7 +6,9 @@
 
 ## Product
 
-enquire-mcp is the #1 Obsidian MCP for freshness-aware, cited AI memory: one vault becomes persistent, searchable context shared by Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw, and every MCP-compatible agent. npm `@latest` remains the semver-bound stable v3 line; published `v4.0.0-rc.1` moved transports to official MCP SDK v2 and kept on-disk persistence formats compatible, while `v4.0.0-rc.2` introduced MCPB Basic. The current `v4.0.0-rc.9` preview preserves the tool/prompt/resource, CLI, privacy and write-gate contracts while enforcing exact family suffixes for custom persistence paths and HNSW's immutable-generation/meta-last compact metadata format 4 disk layout. The rc.1 source-level break was the nominal SDK server type; current formerly accepted arbitrary persistence paths require stopped-process manual inspection/removal, while legacy HNSW v1/v2/v3 sidecars rebuild fail-soft.
+> **Distribution:** GitHub Releases only. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions). Every release from the next tag onward publishes 8 assets: the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record.
+
+enquire-mcp is the #1 Obsidian MCP for freshness-aware, cited AI memory: one vault becomes persistent, searchable context shared by Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw, and every MCP-compatible agent. The semver-bound stable line is v3.11.x; published `v4.0.0-rc.1` moved transports to official MCP SDK v2 and kept on-disk persistence formats compatible, while `v4.0.0-rc.2` introduced MCPB Basic. The current `v4.0.0-rc.9` preview preserves the tool/prompt/resource, CLI, privacy and write-gate contracts while enforcing exact family suffixes for custom persistence paths and HNSW's immutable-generation/meta-last compact metadata format 4 disk layout. The rc.1 source-level break was the nominal SDK server type; current formerly accepted arbitrary persistence paths require stopped-process manual inspection/removal, while legacy HNSW v1/v2/v3 sidecars rebuild fail-soft.
 
 It combines hybrid Markdown/PDF retrieval (BM25, TF-IDF, multilingual ML embeddings, Reciprocal Rank Fusion, optional BGE reranking, HNSW with int8 vectors), PDF page citations and OCR, Canvas parsing, Dataview-style LIST/TABLE queries, supported Obsidian Base-filter execution, freshness metadata, bounded agentic RAG, and GraphRAG-light. The original files remain the source of truth: verbatim, editable, auditable, local-first, vendor-neutral, and MIT-licensed.
 
@@ -14,10 +16,15 @@ Use enquire for semantic or cross-language recall, “what did I decide about X?
 
 ## Install and activate
 
-Stable:
+From a GitHub Release:
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open enquire-mcp-basic-<version>.mcpb in a compatible MCPB host (Node.js 22.13+)
+# Full — install the full distribution archive into a separate consumer project
+mkdir enquire-mcp-full && cd enquire-mcp-full
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp serve --vault <path>
 ```
 
@@ -73,7 +80,7 @@ The measured 60-query ablation attributes +15.5 NDCG@10 and +24.7 MRR to the BGE
 - Privacy filters apply at public/MCP search, read, index, watcher, graph, and ordinary-write boundaries. Narrow internal exception: once the original source/destination path passes both filters, incomplete rename compensation may write its raw snapshot to hidden `.enquire-rollback/` even though that derived path misses `--read-paths` or matches `--exclude-glob`; MCP tools still cannot read it and the operator purges it manually (see `SECURITY.md`).
 - HTTP requires bearer authentication; never paste a token into an issue or log.
 - v4 modern and legacy-stateless HTTP are per-request; supported legacy stateful clients retain sticky GET/SSE/DELETE lifecycle. Exact-Origin admission, authentication, rate/body limits, protocol-era classification and aggregate persistent-write drain fail closed before shared storage closes.
-- npm releases carry Sigstore provenance at SLSA Build L2.
+- Every GitHub Release from the next tag onward publishes 8 assets (MCPB Basic bundle + full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record). Signed build provenance at SLSA Build L2 was a historical property of the retired npm channel and is not claimed any more.
 - The project declares 2373 unit tests and 13 release-required CI checks directly enumerated by `release.yml`; all 13 are branch-protected (live snapshot verified 2026-08-21). `protocol-conformance` drives the official client v2 through both protocol eras and public transports; `package-consumer` aggregates Linux, Windows, and macOS packed-install lanes; `mcpb-basic` consumes one exact Linux-built Basic bundle on all three systems; `docker` builds the image and completes bounded CLI plus MCP introspection probes. The release workflow refuses publication until all 13 are green on the exact tagged main commit. A pinned `test-windows` hostile-filesystem and startup-interlock job is an additional named check-run that blocks transitively through `smoke`.
 - Ordinary watched Markdown/PDF changes stage lexical and semantic work from one captured path generation, revalidate after awaited preparation, retry one drift once, and commit without yielding. An uncertain per-path sink mutation records a source-scoped quarantine when the marker persists rather than exposing a mixed live index. A live backlog overflow still quarantines the semantic route until restart. Deliberate same-account A → B → A path swaps remain outside the path-based proof.
 - An admitted hardlink event inventories and independently refreshes every discovered exact in-vault alias across FTS5, EmbedDb and HNSW. Missing origins always inventory; distinct case/NFC/NFD paths never fold. Writes visible only through unadmitted aliases and alias completeness above the configured 50,000-path cap remain explicit boundaries.

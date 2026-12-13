@@ -111,22 +111,9 @@ function releasePlatformGateProblems(ciText: string, releaseText: string, requir
   const releaseGateRun = typeof releaseGate?.run === "string" ? releaseGate.run : "";
   const privilegedJobs = [
     {
-      id: "npm_publish",
-      needs: ["verify"],
-      condition: ["$", "{{ needs.verify.outputs.npm_publication == 'publish' }}"].join("")
-    },
-    {
       id: "github_release",
-      needs: ["verify", "npm_publish"],
-      condition: [
-        "$",
-        "{{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}"
-      ].join("")
-    },
-    {
-      id: "mcp_registry",
-      needs: ["verify", "npm_publish", "github_release"],
-      condition: ["$", "{{ needs.verify.outputs.channel == 'latest' }}"].join("")
+      needs: ["verify"],
+      condition: ["$", "{{ !cancelled() && needs.verify.result == 'success' }}"].join("")
     }
   ] as const;
   const privilegedChainIsExact = privilegedJobs.every(({ id, needs, condition }) => {
@@ -141,6 +128,11 @@ function releasePlatformGateProblems(ciText: string, releaseText: string, requir
       !steps.some((step) => "if" in step || "continue-on-error" in step)
     );
   });
+  // PR A (GitHub-only stable): the release chain is exactly two jobs — one reader
+  // (verify) and the GitHub Release writer. A re-introduced publication job (npm,
+  // MCP Registry) must fail this gate, not merely be absent today.
+  const releaseJobIds = releaseJobs === null ? [] : Object.keys(releaseJobs).sort();
+  const releaseChainIsExact = JSON.stringify(releaseJobIds) === JSON.stringify(["github_release", "verify"]);
   const mirror = /REQUIRED="([^"]+)"/u.exec(releaseGateRun)?.[1];
   const mirroredChecks = (mirror ?? "")
     .split("|")
@@ -169,7 +161,8 @@ function releasePlatformGateProblems(ciText: string, releaseText: string, requir
     "if" in (releaseGate ?? {}) ||
     "continue-on-error" in (releaseGate ?? {}) ||
     releaseGateRun.split('node scripts/check-release-integrity.mjs checks "$SHA"').length !== 2 ||
-    !privilegedChainIsExact
+    !privilegedChainIsExact ||
+    !releaseChainIsExact
   ) {
     problems.push(DOCKER_RELEASE_GATE_PROBLEM);
   }
@@ -457,12 +450,15 @@ describe("Docker / Glama discoverability invariant (v3.10.0-rc.27)", () => {
     expect(releasePlatformGateProblems(advisoryDocker, release, REQUIRED_RELEASE_CHECKS)).toContain(
       DOCKER_RELEASE_GATE_PROBLEM
     );
-    const detachedNpmPublish = mutateYaml(release, (document) => {
-      const npmPublish = yamlMapping(yamlMapping(document.jobs)?.npm_publish);
-      if (npmPublish === null) throw new Error("npm publish mutation fixture is missing");
-      npmPublish.needs = [];
+    const readdedNpmPublish = mutateYaml(release, (document) => {
+      const jobs = yamlMapping(document.jobs);
+      if (jobs === null) throw new Error("release job mutation fixture is missing");
+      jobs.npm_publish = {
+        "runs-on": "ubuntu-latest",
+        steps: [{ name: "Publish exact npm tarball", run: "npm publish --access public" }]
+      };
     });
-    expect(releasePlatformGateProblems(ci, detachedNpmPublish, REQUIRED_RELEASE_CHECKS)).toContain(
+    expect(releasePlatformGateProblems(ci, readdedNpmPublish, REQUIRED_RELEASE_CHECKS)).toContain(
       DOCKER_RELEASE_GATE_PROBLEM
     );
     const advisoryGithubRelease = mutateYaml(release, (document) => {

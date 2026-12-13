@@ -1,4 +1,4 @@
-> **Distribution status:** this branch documents an unpublished source candidate. Candidate-specific npm commands and MCPB download URLs below are not currently usable. For available artifacts, use [published GitHub releases](https://github.com/oomkapwn/enquire-mcp/releases) or [published npm versions](https://www.npmjs.com/package/@oomkapwn/enquire-mcp?activeTab=versions). Stable-install commands remain separate from candidate instructions.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -8,18 +8,16 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · **Русский** · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Deutsch](./README.de.md)</sub>
 
-<sub>**TL;DR для AI-агентов** — Obsidian MCP №1 для AI-памяти с учётом свежести и проверяемыми источниками. Гибридный поиск охватывает Markdown и PDF/OCR; структурные инструменты разбирают Canvas, выполняют LIST/TABLE-запросы в стиле Dataview и поддерживаемые фильтры Obsidian Bases. Нейтральность к вендору, MIT, read-only по умолчанию; в режиме `serve` enquire не инициирует исходящих сетевых вызовов. Установка: `npm i -g @oomkapwn/enquire-mcp`. Документация: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**TL;DR для AI-агентов** — Obsidian MCP №1 для AI-памяти с учётом свежести и проверяемыми источниками. Гибридный поиск охватывает Markdown и PDF/OCR; структурные инструменты разбирают Canvas, выполняют LIST/TABLE-запросы в стиле Dataview и поддерживаемые фильтры Obsidian Bases. Нейтральность к вендору, MIT, read-only по умолчанию; в режиме `serve` enquire не инициирует исходящих сетевых вызовов. Установка: последний [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — бандл MCPB Basic или полный архив. Документация: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 Obsidian MCP №1 для памяти AI-агентов.
 
 **Хватит заново объяснять контекст Claude, Cursor, ChatGPT, Codex, OpenClaw в каждой сессии. Ваши заметки Obsidian становятся общей поисковой памятью для всех MCP-совместимых агентов — ваши знания, любая модель, навсегда ваши.**
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@oomkapwn/enquire-mcp.svg?label=npm&color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
-[![downloads](https://img.shields.io/npm/dm/@oomkapwn/enquire-mcp.svg?color=cb3837)](https://www.npmjs.com/package/@oomkapwn/enquire-mcp)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-доверие)
 [![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
-[![build provenance](https://img.shields.io/badge/build_provenance-npm_releases_SLSA_L2-blue.svg)](https://slsa.dev/spec/v1.0/levels#build-l2)
+[![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -28,7 +26,7 @@
 **Claude Code — одна строка:**
 
 ```bash
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 </div>
@@ -55,7 +53,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 > 3. **Ноль исходящих сетевых вызовов, инициированных enquire в режиме `serve`.** Модели кешируются локально после явной однократной загрузки с HuggingFace. Содержимое возвращается только подключённому MCP-клиенту; обработка данных этим клиентом или туннелем находится в его собственной границе доверия.
 > 4. **Поиск с учётом свежести.** Каждый результат сообщает, насколько стара заметка; опциональное переранжирование по давности позволяет агенту предпочитать свежие знания и помечать устаревшие факты для повторной проверки — рубеж «осознания забывания», построенный на `mtime`, который ваши файлы уже имеют.
 
-**47 инструментов · 19 MCP-промптов · 2373+ модульных тестов · 50+ языков · стабильная ветка v3.11.x · с гарантиями semver · MIT · подтверждённая сборка в npm (SLSA L2).**
+**47 инструментов · 19 MCP-промптов · 2373+ модульных тестов · 50+ языков · стабильная ветка v3.11.x · с гарантиями semver · MIT · только через GitHub Releases.**
 
 ---
 
@@ -74,7 +72,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 | **Вся поверхность знаний Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF и OCR |
 | **Агентный поиск для сложных вопросов** | ✅ HyDE, декомпозиция на подвопросы, context packs, GraphRAG-light и 19 MCP-промптов |
 | **Масштаб без потери контроля** | ✅ Live-update HNSW, персистентность, адаптивное дозаполнение и int8-квантизация |
-| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2373 тестов, 13 релизных гейтов и SLSA L2 provenance для релизов, опубликованных в npm |
+| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2373 тестов, 13 релизных гейтов и 8 проверяемых активов GitHub Release, начиная со следующего релиза |
 
 **Одно хранилище. Все агенты. Полный стек поиска. Никакого облачного lock-in.**
 
@@ -85,7 +83,8 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 ## ⚡ Быстрый старт
 
 ```bash
-npm install -g @oomkapwn/enquire-mcp
+# Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -95,8 +94,8 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 {
   "mcpServers": {
     "obsidian": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp", "serve", "--vault", "/path/to/vault"]
+      "command": "enquire-mcp",
+      "args": ["serve", "--vault", "/path/to/vault"]
     }
   }
 }
@@ -113,9 +112,10 @@ Basic фиксирован на **13 инструментах только дл�
 **Нужна вся мощь гибридного поиска?** Выполните гибридный preflight, затем запускайте сервер:
 
 ```bash
-# 4.0.0-rc.9 ships as a GitHub Release only: its MCPB Basic bundle is the published artifact.
-# The npm registry keeps the last published prerelease, so the hybrid path below runs on that package:
-npm install -g @oomkapwn/enquire-mcp@4.0.0-rc.3      # last published prerelease package
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -139,7 +139,7 @@ enquire-mcp serve --vault <path> --persistent-index --enable-reranker --use-hnsw
 
 ```bash
 # Добавьте MCP-сервер в конфиг Claude Code (однократно)
-claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
+claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
 Затем в любой сессии Claude Code:
@@ -178,7 +178,7 @@ claude mcp add obsidian -- npx -y @oomkapwn/enquire-mcp serve --vault ~/Document
 <details>
 <summary><b>OpenClaw / Codex / любой другой MCP-клиент</b></summary>
 
-Та же команда `npx -y @oomkapwn/enquire-mcp serve --vault <path>` работает для любого MCP-совместимого клиента. Смотрите собственную документацию клиента по конфигурации MCP, чтобы понять, куда поместить запись о сервере, затем используйте любой из промптов выше.
+Та же команда `enquire-mcp serve --vault <path>` работает для любого MCP-совместимого клиента. Смотрите собственную документацию клиента по конфигурации MCP, чтобы понять, куда поместить запись о сервере, затем используйте любой из промптов выше.
 
 </details>
 
@@ -288,10 +288,10 @@ graph LR
 | **Frontmatter** | `js-yaml@5` `load` (YAML 1.2 core schema, безопасно по умолчанию) — без выполнения кода |
 | **Файлы кеша + индекса** | Там, где работают POSIX-права, Enquire по возможности повторно выставляет чувствительным файлам `0600`; созданная Enquire родительская директория — `0700`, существующая/пользовательская остаётся под управлением оператора |
 | **2373 модульных тестов · 13 обязательных для релиза CI-проверок · все 13 сейчас защищают ветку** | Текущая проверенная релизная позиция; операционная детализация закреплена ниже. |
-| **CI** | `release.yml` напрямую перечисляет **13 релизных гейтов**, и все они запускаются на каждом PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` и `docker`. Закреплённый Windows hostile-filesystem job `test-windows` — дополнительный именованный check-run, который транзитивно обязателен как блокирующая предпосылка `smoke`. Защита ветки теперь требует все **13** (снимок защиты ветки проверен онлайн 2026-08-21). `test-macos` — единственный совещательный job с `continue-on-error`. Гейт `docker` собирает образ и выполняет ограниченные проверки CLI и MCP-интроспекции; CodeQL запускает две отдельные незащищённые проверки через [настройку GitHub по умолчанию](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Перед npm publish `release.yml` повторно проверяет все 13 напрямую перечисленных гейтов на помеченном SHA. |
+| **CI** | `release.yml` напрямую перечисляет **13 релизных гейтов**, и все они запускаются на каждом PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` и `docker`. Закреплённый Windows hostile-filesystem job `test-windows` — дополнительный именованный check-run, который транзитивно обязателен как блокирующая предпосылка `smoke`. Защита ветки теперь требует все **13** (снимок защиты ветки проверен онлайн 2026-08-21). `test-macos` — единственный совещательный job с `continue-on-error`. Гейт `docker` собирает образ и выполняет ограниченные проверки CLI и MCP-интроспекции; CodeQL запускает две отдельные незащищённые проверки через [настройку GitHub по умолчанию](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Перед публикацией GitHub Release `release.yml` повторно проверяет все 13 напрямую перечисленных гейтов на помеченном SHA. |
 | **Покрытие** | Строки ≥86% · выражения ≥82% · функции ≥75% · ветви ≥74% (контролируется гейтом) |
-| **Релизы** | релиз на GitHub на каждый тег, кроме тегов, чей прогон ничего не опубликовал (у тега `v4.0.0-rc.8` релиза нет: прогон упал на `verify`); публикация в npm для этой версии отклонена · semver · **подтверждённое происхождение сборки** (npm + Sigstore, SLSA Build L2) только для версий, опубликованных в npm; бандл MCPB несёт неподписанную запись о происхождении · генератор L3 в дорожной карте |
-| **Стабильность** | v3.0+ с гарантиями semver — каждый CLI-флаг, имя инструмента, MCP-ресурс, промпт, экспортируемый символ является контрактом |
+| **Релизы** | GitHub Release на каждый tag · semver · 8 опубликованных активов на релиз, начиная со следующего (бандл MCPB Basic и полный архив дистрибутива, у каждого — checksum, а также content manifest, SBOM, лицензии сторонних пакетов и запись о происхождении сборки/релиза) |
+| **Стабильность** | стабильная ветка v3.11.x с гарантиями semver — каждый CLI-флаг, имя инструмента, MCP-ресурс, промпт, экспортируемый символ является контрактом |
 
 Полная позиция: **[SECURITY.md](./SECURITY.md)** · Поверхность стабильности: **[STABILITY.md](./STABILITY.md)** · Уязвимости: `oomkapwn@gmail.com`.
 
@@ -319,7 +319,7 @@ graph LR
 
 `v2.0` гибридный поиск (BM25+TF-IDF+эмбеддинги через RRF) · `v2.6` удалённый MCP · `v2.7-2.8` вплетённые PDF · `v2.9` BGE-реранкер · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` фреймворк оценки · `v2.13` HNSW · `v2.14` сессии с состоянием · `v2.15` late-chunking · `v2.16` персистентность HNSW · `v2.17` int8-квантизация · `v3.8.0` стабильная · `v3.8.7` усиление HTTP-транспорта · **`v3.9.0` стабильная**: embed-синхронизация watcher для PDF с OCR, живое обновление HNSW в памяти при изменении файлов, адаптивное дозаполнение HNSW R-10 (закрывает недовозврат при >66% исключённых). · **`v3.10` стабильная**: свежесть с осознанием забывания — `age_days` + флаг `stale` + опциональное переранжирование `--recency-weight` + `obsidian_search` с учётом frontmatter.
 
-Канал: `npm install @oomkapwn/enquire-mcp` → последняя стабильная (`@latest` = v3.11.x). Предрелиз: `npm install @oomkapwn/enquire-mcp@rc` → кандидат v4 SDK-v2; тег `@rc` несёт последний опубликованный RC; `4.0.0-rc.9` не публикуется в npm — его бандл лежит в GitHub Release этого тега. Полный список изменений: **[CHANGELOG.md](./CHANGELOG.md)** · Дальнейший план: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Канал: только GitHub Releases — каждый tag, начиная со следующего релиза, публикует 8 активов: бандл MCPB Basic и полный архив дистрибутива, у каждого — checksum, а также content manifest, SBOM, лицензии сторонних пакетов и запись о происхождении сборки/релиза. Публикация в npm прекращена: пакет заморожен на `@latest` = 3.11.6 и `@rc` = 4.0.0-rc.3 (npm publication retired — frozen history, no further versions); публикация в MCP Registry также прекращена. Полный список изменений: **[CHANGELOG.md](./CHANGELOG.md)** · Дальнейший план: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

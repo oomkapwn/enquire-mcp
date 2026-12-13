@@ -63,8 +63,12 @@ const sample = {
 // both live source/consumer policies).
 const TEST_ALLOW = { "GHSA-h67p-54hq-rp68": "test-only documented entry" };
 
+// The GitHub-only release line renamed the channel step (it no longer resolves an
+// npm dist-tag — npm stays an internal build tool and the GitHub Release is the
+// only publication channel). The resolver itself is still the shared one, so the
+// step must keep importing it instead of re-deriving the channel inline.
 function releaseWorkflowUsesSharedChannelResolver(source: string): boolean {
-  const step = /- name: Resolve npm dist-tag from version[\s\S]*?(?=\n {6}- name:)/.exec(source)?.[0] ?? "";
+  const step = /- name: Resolve release channel from version[\s\S]*?(?=\n {6}- name:)/.exec(source)?.[0] ?? "";
   return (
     step.includes("import { releaseChannelForVersion } from './scripts/check-audit.mjs';") &&
     step.includes("console.log(releaseChannelForVersion(v));") &&
@@ -452,8 +456,18 @@ describe("check-audit scoped gate (rc.50)", () => {
     expect(consumerAllowlistForVersion("3.11.7", CONSUMER_ALLOWLIST)).toEqual({});
     expect(consumerAllowlistForVersion("3.11.7+build.1", CONSUMER_ALLOWLIST)).toEqual({});
     expect(consumerAllowlistForVersion("3.11.7-beta.1", CONSUMER_ALLOWLIST)).toEqual({});
+    // The shipped CONSUMER_ALLOWLIST is empty, so the assertions above cannot
+    // distinguish "granted on rc" from "never granted". The RC-only boundary must
+    // survive the GitHub-only release line (npm is now an internal build tool and
+    // publishes nothing), so it is exercised against a NON-EMPTY exception list:
+    // granted on the rc channel, withheld on every other channel.
+    const nonEmptyConsumerAllowlist = { "GHSA-test-only": "Remove at https://github.com/o/r/issues/1" };
+    expect(consumerAllowlistForVersion("3.11.7-rc.8", nonEmptyConsumerAllowlist)).toBe(nonEmptyConsumerAllowlist);
+    expect(consumerAllowlistForVersion("3.11.7", nonEmptyConsumerAllowlist)).toEqual({});
+    expect(consumerAllowlistForVersion("3.11.7-beta.1", nonEmptyConsumerAllowlist)).toEqual({});
+    expect(consumerAllowlistForVersion("3.11.7+build.1", nonEmptyConsumerAllowlist)).toEqual({});
     expect(() => consumerAllowlistForVersion("3.11.7-latest.1", CONSUMER_ALLOWLIST)).toThrow(
-      /cannot target the stable npm channel/
+      /cannot target the stable release channel/
     );
     expect(() => consumerAllowlistForVersion("not-semver", CONSUMER_ALLOWLIST)).toThrow(/invalid package version/);
 
@@ -471,6 +485,14 @@ describe("check-audit scoped gate (rc.50)", () => {
       "console.log(v.match(/-([a-z]+)/)?.[1] ?? 'latest');"
     );
     expect(releaseWorkflowUsesSharedChannelResolver(preFixInlineResolver)).toBe(false);
+    // NEGATIVE: the helper must also fail when the channel step itself is renamed
+    // away, so a workflow that stops using the shared resolver cannot pass by
+    // dropping the step the helper looks for.
+    expect(
+      releaseWorkflowUsesSharedChannelResolver(
+        releaseWorkflow.replace("Resolve release channel from version", "Resolve npm dist-tag from version")
+      )
+    ).toBe(false);
   });
 });
 

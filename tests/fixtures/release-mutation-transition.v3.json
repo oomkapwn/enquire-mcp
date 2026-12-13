@@ -10,12 +10,6 @@
       "id": "fragment.mcpb-actions-artifact-download"
     },
     {
-      "id": "fragment.npm-provenance-audit-command"
-    },
-    {
-      "id": "fragment.npm-provenance-evaluator-command"
-    },
-    {
       "id": "fragment.release-visibility-duplicate-guard"
     },
     {
@@ -40,7 +34,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:5b0eff418ec0c12fb950512904762ca5afc9c71c8c09968325c2c08fddbf94de",
-        "to": "sha256:60e8c0fe20006eaf605e1e7968a82c9152abe1a9dc79b338c981f4bbcbcf8073"
+        "to": "sha256:1aa59af856e68aa4bb2b3ee742d3028bdefbcd0953853b729cf2dc493314401a"
       }
     },
     {
@@ -51,7 +45,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:e882e1a1df7376efff6464b63fa3cb561af6d03a635bf709ddb310b71d73faab",
-        "to": "sha256:6d8799d97879c0e9a5461e4ba7f7ea0e3202f978fdf24f7160677d80a0f61987"
+        "to": "sha256:fd99f17c9d43205b703c5b5e8409c64289236f6420dbb79218dd195ff338ce64"
       }
     },
     {
@@ -84,7 +78,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:21a5263ce68c6bb3055324205f1c514309f93e52d16bf6f971730ad4b170a591",
-        "to": "sha256:e5e0a664f4bbafb8085e3a70f634d02ab7e7b9770f7009ac48f6cceebb067dcb"
+        "to": "sha256:bc5ef1e344a4dcbc4753506cadb3446bd3ac4eeb0c92a1201db10c92387347f8"
       }
     },
     {
@@ -128,7 +122,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:341a29c390302b009be6a97411c42d7b357c482c73c48f0f094198c87c3b746d",
-        "to": "sha256:20752e44a179378dc2ac8799537734975977dcaaded2d4d005148d6edf97e809"
+        "to": "sha256:8b24d0ed13bb125755de19127c15312d7f747d35f67b0b226adeeb68c38f03e2"
       }
     },
     {
@@ -139,7 +133,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:d40e66028c0407d45b05759f698cee4c55bd99311d4c1af92ee3ad90b3c843f3",
-        "to": "sha256:f683225814fd16e06175e99460cccbeb2a38d413365e6312cb3960c6d9b29a38"
+        "to": "sha256:acf733099a25cbf609686d350d5fc2b0c3f46963a34d29fd1aa57b496a75089e"
       }
     },
     {
@@ -205,7 +199,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:6e3a6e50d00b4b27130a6b81d7dc3dd31ddb3e61e270667af46b8d015ebf52a0"
+        "to": "sha256:92c58ad579bf59669d1830e373af512c587b6b06905823957d27412c111bfc59"
       }
     },
     {
@@ -216,18 +210,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:001f653fdea304f167faeeb80fc9c512053a964a236b831bbadf0afc1fa2f4e0",
-        "to": "sha256:3613530ca028c9bfcbe499922c855d99b8eb565ad0cfea00fadbdac9aaf087b7"
-      }
-    },
-    {
-      "id": "workflow.registry-publish-step",
-      "allowedChanges": [
-        "/contentSha256"
-      ],
-      "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
-      "witness": {
-        "from": "sha256:21ff58a09ad3c1fe00d621f3b85bb524e2c10e5b358736941280408ef49dfd01",
-        "to": "sha256:3d65e8a677a82675f7d688196dcdb99245c559b5b12e98d932945575bb666607"
+        "to": "sha256:c16026bef07b16b9745c372303d56cb718f1e069ad18a6ca60db22c3a65175d8"
       }
     }
   ],
@@ -246,6 +229,21 @@
       "oldId": "fragment.npm-publish-command",
       "reason": "npm publication gained an explicit provenance environment and CLI-precedence contract",
       "witness": "sha256:4e1a3d9b4169d18fb7d3a54d5baa6091f45459d4e69bb5bae110593a0522379c"
+    },
+    {
+      "oldId": "workflow.registry-publish-step",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:21ff58a09ad3c1fe00d621f3b85bb524e2c10e5b358736941280408ef49dfd01"
+    },
+    {
+      "oldId": "fragment.npm-provenance-audit-command",
+      "reason": "the npm provenance audit command no longer exists",
+      "witness": "sha256:b983b3259097539f371387ad7114c1ec24347aeea53d06b07405fc446c9a0533"
+    },
+    {
+      "oldId": "fragment.npm-provenance-evaluator-command",
+      "reason": "the npm provenance evaluator command no longer exists",
+      "witness": "sha256:9fb0d12ef485d3f8523707b9bc4f690903a34ab332994df53b0303bcb6582494"
     }
   ],
   "sourceSuccessors": [],
@@ -254,21 +252,6 @@
       "id": "fragment.github-create-channel-v4",
       "reason": "current GitHub create-channel bytes have a new semantic source identity",
       "witness": "sha256:1fb32b589a079400f317f114bdbbd79053ede7371abf140cf76755911b39d50b"
-    },
-    {
-      "id": "fragment.npm-publish-command-v4",
-      "reason": "current npm publish bytes enforce provenance through both environment and explicit CLI precedence",
-      "witness": "sha256:32db7f8171ab4115d7a41260c1eb151f8b35cb28c10196b6eb49f32097e8afe0"
-    },
-    {
-      "id": "fragment.npm-tarball-assignment",
-      "reason": "canonical tarball assignment is a new direct dependency source",
-      "witness": "sha256:ec7c6c0c08e61bd03385f1886cb7d3cc78cf04989109f9098c7dd45e3f91d996"
-    },
-    {
-      "id": "fragment.npm-manifest-assignment",
-      "reason": "canonical manifest assignment is a new direct dependency source",
-      "witness": "sha256:138eb8711eb45351a1d0598c0b35fa4be4691f750c883500a6997bab9aa2e0f5"
     },
     {
       "id": "script.entrypoint",
@@ -282,543 +265,6 @@
     }
   ],
   "unchangedIdentities": [
-    {
-      "id": "release.m002"
-    },
-    {
-      "id": "release.m003"
-    },
-    {
-      "id": "release.m004"
-    },
-    {
-      "id": "release.m005"
-    },
-    {
-      "id": "release.m006"
-    },
-    {
-      "id": "release.m007"
-    },
-    {
-      "id": "release.m008"
-    },
-    {
-      "id": "release.m009"
-    },
-    {
-      "id": "release.m010"
-    },
-    {
-      "id": "release.m011"
-    },
-    {
-      "id": "release.m012"
-    },
-    {
-      "id": "release.m013"
-    },
-    {
-      "id": "release.m014"
-    },
-    {
-      "id": "release.m015"
-    },
-    {
-      "id": "release.m016"
-    },
-    {
-      "id": "release.m017"
-    },
-    {
-      "id": "release.m018"
-    },
-    {
-      "id": "release.m019"
-    },
-    {
-      "id": "release.m020"
-    },
-    {
-      "id": "release.m021"
-    },
-    {
-      "id": "release.m022"
-    },
-    {
-      "id": "release.m023"
-    },
-    {
-      "id": "release.m024"
-    },
-    {
-      "id": "release.m025"
-    },
-    {
-      "id": "release.m026"
-    },
-    {
-      "id": "release.m027"
-    },
-    {
-      "id": "release.m028"
-    },
-    {
-      "id": "release.m029"
-    },
-    {
-      "id": "release.m030"
-    },
-    {
-      "id": "release.m031"
-    },
-    {
-      "id": "release.m032"
-    },
-    {
-      "id": "release.m033"
-    },
-    {
-      "id": "release.m034"
-    },
-    {
-      "id": "release.m035"
-    },
-    {
-      "id": "release.m036"
-    },
-    {
-      "id": "release.m037"
-    },
-    {
-      "id": "release.m038"
-    },
-    {
-      "id": "release.m039"
-    },
-    {
-      "id": "release.m040"
-    },
-    {
-      "id": "release.m041"
-    },
-    {
-      "id": "release.m042"
-    },
-    {
-      "id": "release.m043"
-    },
-    {
-      "id": "release.m044"
-    },
-    {
-      "id": "release.m045"
-    },
-    {
-      "id": "release.m047"
-    },
-    {
-      "id": "release.m048"
-    },
-    {
-      "id": "release.m049"
-    },
-    {
-      "id": "release.m050"
-    },
-    {
-      "id": "release.m051"
-    },
-    {
-      "id": "release.m052"
-    },
-    {
-      "id": "release.m053"
-    },
-    {
-      "id": "release.m054"
-    },
-    {
-      "id": "release.m055"
-    },
-    {
-      "id": "release.m056"
-    },
-    {
-      "id": "release.m057"
-    },
-    {
-      "id": "release.m058"
-    },
-    {
-      "id": "release.m059"
-    },
-    {
-      "id": "release.m060"
-    },
-    {
-      "id": "release.m061"
-    },
-    {
-      "id": "release.m062"
-    },
-    {
-      "id": "release.m063"
-    },
-    {
-      "id": "release.m064"
-    },
-    {
-      "id": "release.m065"
-    },
-    {
-      "id": "release.m066"
-    },
-    {
-      "id": "release.m067"
-    },
-    {
-      "id": "release.m068"
-    },
-    {
-      "id": "release.m069"
-    },
-    {
-      "id": "release.m070"
-    },
-    {
-      "id": "release.m071"
-    },
-    {
-      "id": "release.m072"
-    },
-    {
-      "id": "release.m073"
-    },
-    {
-      "id": "release.m074"
-    },
-    {
-      "id": "release.m075"
-    },
-    {
-      "id": "release.m076"
-    },
-    {
-      "id": "release.m077"
-    },
-    {
-      "id": "release.m078"
-    },
-    {
-      "id": "release.m079"
-    },
-    {
-      "id": "release.m080"
-    },
-    {
-      "id": "release.m081"
-    },
-    {
-      "id": "release.m082"
-    },
-    {
-      "id": "release.m083"
-    },
-    {
-      "id": "release.m084"
-    },
-    {
-      "id": "release.m085"
-    },
-    {
-      "id": "release.m086"
-    },
-    {
-      "id": "release.m087"
-    },
-    {
-      "id": "release.m088"
-    },
-    {
-      "id": "release.m089"
-    },
-    {
-      "id": "release.m090"
-    },
-    {
-      "id": "release.m091"
-    },
-    {
-      "id": "release.m092"
-    },
-    {
-      "id": "release.m093"
-    },
-    {
-      "id": "release.m094"
-    },
-    {
-      "id": "release.m095"
-    },
-    {
-      "id": "release.m096"
-    },
-    {
-      "id": "release.m097"
-    },
-    {
-      "id": "release.m098"
-    },
-    {
-      "id": "release.m099"
-    },
-    {
-      "id": "release.m100"
-    },
-    {
-      "id": "release.m101"
-    },
-    {
-      "id": "release.m102"
-    },
-    {
-      "id": "release.m103"
-    },
-    {
-      "id": "release.m104"
-    },
-    {
-      "id": "release.m105"
-    },
-    {
-      "id": "release.m106"
-    },
-    {
-      "id": "release.m107"
-    },
-    {
-      "id": "release.m108"
-    },
-    {
-      "id": "release.m109"
-    },
-    {
-      "id": "release.m110"
-    },
-    {
-      "id": "release.m111"
-    },
-    {
-      "id": "release.m112"
-    },
-    {
-      "id": "release.m113"
-    },
-    {
-      "id": "release.m114"
-    },
-    {
-      "id": "release.m115"
-    },
-    {
-      "id": "release.m116"
-    },
-    {
-      "id": "release.m117"
-    },
-    {
-      "id": "release.m118"
-    },
-    {
-      "id": "release.m125"
-    },
-    {
-      "id": "release.m126"
-    },
-    {
-      "id": "release.m127"
-    },
-    {
-      "id": "release.m128"
-    },
-    {
-      "id": "release.m129"
-    },
-    {
-      "id": "release.m130"
-    },
-    {
-      "id": "release.m131"
-    },
-    {
-      "id": "release.m132"
-    },
-    {
-      "id": "release.m133"
-    },
-    {
-      "id": "release.m134"
-    },
-    {
-      "id": "release.m135"
-    },
-    {
-      "id": "release.m136"
-    },
-    {
-      "id": "release.m137"
-    },
-    {
-      "id": "release.m138"
-    },
-    {
-      "id": "release.m139"
-    },
-    {
-      "id": "release.m140"
-    },
-    {
-      "id": "release.m141"
-    },
-    {
-      "id": "release.m142"
-    },
-    {
-      "id": "release.m143"
-    },
-    {
-      "id": "release.m144"
-    },
-    {
-      "id": "release.m145"
-    },
-    {
-      "id": "release.m146"
-    },
-    {
-      "id": "release.m147"
-    },
-    {
-      "id": "release.m148"
-    },
-    {
-      "id": "release.m149"
-    },
-    {
-      "id": "release.m150"
-    },
-    {
-      "id": "release.m152"
-    },
-    {
-      "id": "release.m153"
-    },
-    {
-      "id": "release.m154"
-    },
-    {
-      "id": "release.m155"
-    },
-    {
-      "id": "release.m156"
-    },
-    {
-      "id": "release.m157"
-    },
-    {
-      "id": "release.m158"
-    },
-    {
-      "id": "release.m159"
-    },
-    {
-      "id": "release.m160"
-    },
-    {
-      "id": "release.m161"
-    },
-    {
-      "id": "release.m162"
-    },
-    {
-      "id": "release.m163"
-    },
-    {
-      "id": "release.m164"
-    },
-    {
-      "id": "release.m165"
-    },
-    {
-      "id": "release.m166"
-    },
-    {
-      "id": "release.m167"
-    },
-    {
-      "id": "release.m168"
-    },
-    {
-      "id": "release.m169"
-    },
-    {
-      "id": "release.m170"
-    },
-    {
-      "id": "release.m171"
-    },
-    {
-      "id": "release.m172"
-    },
-    {
-      "id": "release.m173"
-    },
-    {
-      "id": "release.m174"
-    },
-    {
-      "id": "release.m175"
-    },
-    {
-      "id": "release.m176"
-    },
-    {
-      "id": "release.m177"
-    },
-    {
-      "id": "release.m178"
-    },
-    {
-      "id": "release.m179"
-    },
-    {
-      "id": "release.m180"
-    },
-    {
-      "id": "release.m181"
-    },
-    {
-      "id": "release.m182"
-    },
-    {
-      "id": "release.m183"
-    },
-    {
-      "id": "release.m184"
-    },
-    {
-      "id": "release.m185"
-    },
-    {
-      "id": "release.m186"
-    },
-    {
-      "id": "release.m187"
-    },
-    {
-      "id": "release.m188"
-    },
     {
       "id": "release.m189"
     },
@@ -836,12 +282,6 @@
     },
     {
       "id": "release.m194"
-    },
-    {
-      "id": "release.m196"
-    },
-    {
-      "id": "release.m197"
     },
     {
       "id": "release.m198"
@@ -925,9 +365,6 @@
       "id": "release.m226"
     },
     {
-      "id": "release.m227"
-    },
-    {
       "id": "release.m231"
     },
     {
@@ -971,99 +408,6 @@
     },
     {
       "id": "release.m246"
-    },
-    {
-      "id": "release.m255"
-    },
-    {
-      "id": "release.m266"
-    },
-    {
-      "id": "release.m267"
-    },
-    {
-      "id": "release.m268"
-    },
-    {
-      "id": "release.m269"
-    },
-    {
-      "id": "release.m272"
-    },
-    {
-      "id": "release.m273"
-    },
-    {
-      "id": "release.m274"
-    },
-    {
-      "id": "release.m275"
-    },
-    {
-      "id": "release.m276"
-    },
-    {
-      "id": "release.m277"
-    },
-    {
-      "id": "release.m278"
-    },
-    {
-      "id": "release.m279"
-    },
-    {
-      "id": "release.m280"
-    },
-    {
-      "id": "release.m281"
-    },
-    {
-      "id": "release.m282"
-    },
-    {
-      "id": "release.m283"
-    },
-    {
-      "id": "release.m284"
-    },
-    {
-      "id": "release.m285"
-    },
-    {
-      "id": "release.m286"
-    },
-    {
-      "id": "release.m287"
-    },
-    {
-      "id": "release.m288"
-    },
-    {
-      "id": "release.m292"
-    },
-    {
-      "id": "release.m293"
-    },
-    {
-      "id": "release.m299"
-    },
-    {
-      "id": "release.m300"
-    },
-    {
-      "id": "release.m301"
-    },
-    {
-      "id": "release.m302"
-    },
-    {
-      "id": "release.m303"
-    },
-    {
-      "id": "release.m304"
-    },
-    {
-      "id": "release.m305"
     },
     {
       "id": "release.m306"
@@ -1202,12 +546,6 @@
     },
     {
       "id": "release.m351"
-    },
-    {
-      "id": "release.m353"
-    },
-    {
-      "id": "release.m360"
     },
     {
       "id": "release.m366"
@@ -1438,33 +776,6 @@
       "id": "release.m450"
     },
     {
-      "id": "release.m451"
-    },
-    {
-      "id": "release.m452"
-    },
-    {
-      "id": "release.m453"
-    },
-    {
-      "id": "release.m454"
-    },
-    {
-      "id": "release.m455"
-    },
-    {
-      "id": "release.m456"
-    },
-    {
-      "id": "release.m457"
-    },
-    {
-      "id": "release.m458"
-    },
-    {
-      "id": "release.m459"
-    },
-    {
       "id": "release.m460"
     },
     {
@@ -1475,9 +786,6 @@
     },
     {
       "id": "release.m463"
-    },
-    {
-      "id": "release.m464"
     },
     {
       "id": "release.m465"
@@ -1734,6 +1042,24 @@
   ],
   "identityTransitions": [
     {
+      "oldId": "release.m195",
+      "newId": "release.m637",
+      "reason": "consumer metadata mutation now uses the current two-occurrence cardinality",
+      "witness": {
+        "from": "sha256:2334417a5f45059aa856f4cc161e77732f7c6d2c4043f64bbba7f13ff043ef54",
+        "to": "sha256:93c64ce1adbda21b0154997c15374c5022b2103dc63d966e5de68121087fd74b"
+      }
+    },
+    {
+      "oldId": "release.m200",
+      "newId": "release.m638",
+      "reason": "consumer permission mutation now uses the current four-occurrence cardinality",
+      "witness": {
+        "from": "sha256:f25d025073c21bf783487e79af3aa2cea6b845193e222e48309d37703445b76f",
+        "to": "sha256:30b48d51f3b1c39988fd3499fb04f39a0422203936f8f53ae18dddc9576c95f5"
+      }
+    },
+    {
       "oldId": "release.m219",
       "newId": "release.m563",
       "reason": "version synchronization now mutates the structural JSON pointer",
@@ -1752,75 +1078,156 @@
       }
     },
     {
-      "oldId": "release.m247",
-      "newId": "release.m565",
-      "reason": "npm pack root became the canonical tarball assignment root",
+      "oldId": "release.m352",
+      "newId": "release.m661",
+      "reason": "release visibility mutation now uses the current eleven-occurrence cardinality",
       "witness": {
-        "from": "sha256:0ee3ddff3f2d5951f84c969ecc11f1ed2f8a7fa24457ed653bbc658877c42ba0",
-        "to": "sha256:7715b23ce49a73f73d98a1433d55ef0cf10dbd62f2bbd7c31b5c48c5062aef8d"
+        "from": "sha256:cd5a5da2489486d32fbafa953482a9e59a3967b17b9588192069011073fb6ecb",
+        "to": "sha256:46c803b2814765d5ebf6531258e13a7d4be0b97ef06d459c7c1153a8a950363f"
       }
     },
     {
-      "oldId": "release.m248",
-      "newId": "release.m566",
-      "reason": "npm pack timeout dependency became the tarball basename dependency",
+      "oldId": "release.m354",
+      "newId": "release.m662",
+      "reason": "release visibility polling mutation now uses the current exact command fragments",
       "witness": {
-        "from": "sha256:e1997ed9c34df5a399fd6477ffb47ca476032234ff42cf91141203db817b2cb7",
-        "to": "sha256:35d909625ebb583f2d546d7c4bcfcd0cd74bd10e377a6094390d101683d25e5b"
+        "from": "sha256:a58305a4a1294df735ca210e6ee667469d4349b8d4cf6ea9dab0a45fa3180c09",
+        "to": "sha256:5230923e14449d32fc0b61ccc3f6fa9747c1a861aac3a2c3b0ff9c83d787cffa"
       }
     },
     {
-      "oldId": "release.m249",
-      "newId": "release.m567",
-      "reason": "npm pack lifecycle root became the canonical manifest assignment root",
+      "oldId": "release.m355",
+      "newId": "release.m663",
+      "reason": "release visibility polling guard now uses the current exact command fragments",
       "witness": {
-        "from": "sha256:2baacf3054dd2c9bc5e0987f2b0fd2214119acbc30d5fcb07b011eb9f6b56042",
-        "to": "sha256:4859db83af9d7f04b8c5f6cfe8db73d2d3661500f2b9f0611309a156cb7d5bf9"
+        "from": "sha256:21bfb4e5b87a088da230e7e700683dc8906aabf82a18c61d8cc7991162f54e97",
+        "to": "sha256:17afa50968eaa99530e08cee49f5db0931179492baaa13d03160404df4b8322e"
       }
     },
     {
-      "oldId": "release.m250",
-      "newId": "release.m568",
-      "reason": "npm pack lifecycle dependency became the manifest basename dependency",
+      "oldId": "release.m356",
+      "newId": "release.m664",
+      "reason": "release visibility polling timeout now uses the current exact command fragments",
       "witness": {
-        "from": "sha256:fb10e088af5e4e30f8d078068a57dccdd5962534e96bff7443499599086d6227",
-        "to": "sha256:e036f3c047a04c807f3be79698e1a87558bf4ad3ce6e8709cf9b2e25292a5e2d"
+        "from": "sha256:71f341d6cfd26e529e8f151a402433719604985206c76515978f45a8a75d6562",
+        "to": "sha256:8019cc0758258541509e84ef4f44fa4d34c7967d492f896e4db05dd149053166"
       }
     },
     {
-      "oldId": "release.m251",
-      "newId": "release.m569",
-      "reason": "duplicate packing control became artifact receipt command substitution",
+      "oldId": "release.m357",
+      "newId": "release.m665",
+      "reason": "release visibility success mutation now uses the current exact command fragments",
       "witness": {
-        "from": "sha256:d470d10333c6b3c2b956766e7b1fed853af0abc7c3e9aee8e52d5f18a74079d3",
-        "to": "sha256:4407c5fa53fa5dfcbc25e156db8dbd7a0c910f6934e54092cc085151cd8081c7"
+        "from": "sha256:919fb6729980655b6f99d79d24c83457ff9bbc1924d9a7263616d2dc098a3915",
+        "to": "sha256:1162a2a1f5486d4c10b5dcc76b93d9011c014a0f13aefed73c0bb047ce607c73"
       }
     },
     {
-      "oldId": "release.m252",
-      "newId": "release.m570",
-      "reason": "pack manifest control became artifact receipt source SHA binding",
+      "oldId": "release.m358",
+      "newId": "release.m666",
+      "reason": "release visibility failure mutation now uses the current exact command fragments",
       "witness": {
-        "from": "sha256:1974738883620a16045057bde89bdfdf18fc16c1e58a7444dda5355d13fdb32e",
-        "to": "sha256:237527247c2784898b6ec73a04050ea457bcabf5241a28c9a12172b463b7cb38"
+        "from": "sha256:6b5227affb4a0770bd338dd3fc6720b0b12e1c9c4f4274ef0d1de7676f163e0a",
+        "to": "sha256:f057b40ca9deb1d8c22c7cb7ff44fdf87cbad3a5aa8f82da393417c2a35c8b1f"
       }
     },
     {
-      "oldId": "release.m253",
-      "newId": "release.m571",
-      "reason": "pack member control became artifact receipt run identity binding",
+      "oldId": "release.m359",
+      "newId": "release.m667",
+      "reason": "release visibility wait mutation now uses the current fifteen-occurrence cardinality",
       "witness": {
-        "from": "sha256:d4c9d2d0b3def2ede9c88736b45e68314a5506346472411265698af6844e8770",
-        "to": "sha256:e5d8dc899702c19669934ceb0ef96d64fd429b49cfc815e694e48b910afd16e0"
+        "from": "sha256:77710d37ccd8445db2c9be86e9747aee336beea2d0f5ec91e491393bda7a0272",
+        "to": "sha256:61f1950d1921ac15af258c7d5a04224ed6d222514c630bf7e4118e12283fd920"
       }
     },
     {
-      "oldId": "release.m254",
-      "newId": "release.m572",
-      "reason": "reported integrity control became strict receipt integrity parsing",
+      "oldId": "release.m367",
+      "newId": "release.m673",
+      "reason": "release visibility channel mutation now targets the current exact fragment",
       "witness": {
-        "from": "sha256:709ab06412ed37472381dc5f0813531babf9efe3cf154e0379af344d705e0a22",
-        "to": "sha256:b875a110dea2860a5b9f989ec6f012c00845135fd8188713c8d6a37992c7daac"
+        "from": "sha256:1038f697b45b12869d338ead2ffdf30c74693228e0abbd0667184ad0cb223408",
+        "to": "sha256:5e9e77bfd04ef8ad33ac4a335e710d584eeaf9d68a0389537c115bd163593e1d"
+      }
+    },
+    {
+      "oldId": "release.m369",
+      "newId": "release.m674",
+      "reason": "release visibility timeout mutation now uses the current exact command fragments",
+      "witness": {
+        "from": "sha256:4b3fecfdea50a9a0427b3700de4fdef7bf1ac4178c82c6e2978da45c889a00cd",
+        "to": "sha256:263fc028c2520f14c9d9bbc46fa97479fd6cd40d2da1aa87f4b5ed3211be2628"
+      }
+    },
+    {
+      "oldId": "release.m370",
+      "newId": "release.m675",
+      "reason": "release visibility terminal guard now uses the current all-mode three-occurrence contract",
+      "witness": {
+        "from": "sha256:bdeb48916ad1b435b182abf6dd3720d89f7178b3a618467bb7565c4905b7a51f",
+        "to": "sha256:c545172aea0b03165a39b50eb91915430942e122afd9bc2506939e4d35239c08"
+      }
+    },
+    {
+      "oldId": "release.m383",
+      "newId": "release.m676",
+      "reason": "GitHub channel mutation now targets the current exact environment handoff",
+      "witness": {
+        "from": "sha256:e7203ee4bbc96d1e3d867f88b7ed1f75fbac3fff60716fbbc986a5c6a37e7127",
+        "to": "sha256:3c9c523a285c779a05d2d776278bbfd60be53564a627e5098ab4918bc613472c"
+      }
+    },
+    {
+      "oldId": "release.m384",
+      "newId": "release.m677",
+      "reason": "GitHub channel invocation now references the successor create-channel source identity",
+      "witness": {
+        "from": "sha256:acb27adb1f62c4f178bda94207786bf5e8e3fb30828e9e90a8949f7ca0b6a76f",
+        "to": "sha256:390b8827b6269a9594d20ccede64ee62bbaf35bec260385f27580e62466f417a"
+      }
+    },
+    {
+      "oldId": "release.m386",
+      "newId": "release.m678",
+      "reason": "GitHub release visibility mutation now uses the current exact command fragments",
+      "witness": {
+        "from": "sha256:fe9946a8163273aba4612c4625aaa307b7b930a214e4fe1a86d8d914c18f86ad",
+        "to": "sha256:6494f0060d7800b75825ea7e4a6ec012fb6a31e88d45f068d2afe1a0a26a4c36"
+      }
+    },
+    {
+      "oldId": "release.m436",
+      "newId": "release.m679",
+      "reason": "GitHub release transaction mutation now uses the current fifteen-occurrence cardinality",
+      "witness": {
+        "from": "sha256:be83ea167030d89c8a5603985d50e1694916a4f5ad2d39c62ba1dec9a8ded9d7",
+        "to": "sha256:4b2b3c8719712ae9519b27e37036ed92c31f8aa4c9eb0e1e3b4aab2c0b22db37"
+      }
+    },
+    {
+      "oldId": "release.m437",
+      "newId": "release.m680",
+      "reason": "GitHub channel transaction mutation now targets the current exact environment handoff",
+      "witness": {
+        "from": "sha256:5bfdfea280b2696f10fd54b5d1d2f7476cad030739ca5f232738c4c12f1dd695",
+        "to": "sha256:3f6010076e1ef4fe718dc9233226fc098c4c9c1222bfd0b9a6a50b8e4b42f1ba"
+      }
+    },
+    {
+      "oldId": "release.m438",
+      "newId": "release.m681",
+      "reason": "GitHub channel transaction now references the successor create-channel source identity",
+      "witness": {
+        "from": "sha256:3e6b30f3a1109948553f077b56fb3761fc56003395f861b583b35447d3904323",
+        "to": "sha256:00f543a3efe34de6c821dabf415e2d1c892fed8725cc16165c17e746e4f0c5df"
+      }
+    },
+    {
+      "oldId": "release.m468",
+      "newId": "release.m696",
+      "reason": "Basic Node-server negative control now mutates the patched 2.1.3 identity",
+      "witness": {
+        "from": "sha256:5b45ce1125d67bfe85b1720b2d56edcc674ff095a18e31052051d6e673fe9cd1",
+        "to": "sha256:11794dc0dbb484b6ef55f1551f07cb7d01d967b0ad050113245b102cff8d3092"
       }
     },
     {
@@ -1839,6 +1246,24 @@
       "witness": {
         "from": "sha256:4f9895b1a96ee41776e550c0d161198cf46e7299785ab8eef0fe954b63fb8ede",
         "to": "sha256:56c5ac0b96ef2044ae1a5875dd6128be2de72cf6702cbfa8b810bd9d22d583db"
+      }
+    },
+    {
+      "oldId": "release.m477",
+      "newId": "release.m695",
+      "reason": "test fail-open mutation now binds the reviewed 20-minute full-suite boundary",
+      "witness": {
+        "from": "sha256:46d6c8c3c0863c7c28c343d14a461ac59bf350e5554e949f9412b50294fd1594",
+        "to": "sha256:5db77e350c1b028535f7e35d9d7b313ebfcf9ef6886ebf2c57c27c4affc87807"
+      }
+    },
+    {
+      "oldId": "release.m504",
+      "newId": "release.m684",
+      "reason": "package consumer command mutation now uses the current exact command fragments",
+      "witness": {
+        "from": "sha256:8ea563d1644852b0a0f8a7fe5ec50551d68dcd54fb2dcbfce12bcd892dbe6762",
+        "to": "sha256:72d2d235b3dd4796020f9aa967c3a5754898fafbdf420f6940c2987124847cd3"
       }
     },
     {
@@ -1898,533 +1323,1389 @@
     {
       "oldId": "release.m545",
       "newId": "release.m581",
-      "reason": "artifact path mutation now scopes the path and digest pair",
+      "reason": "duplicate packing control became artifact receipt command substitution",
       "witness": {
         "from": "sha256:b9299b625910f551b0f5087ac878bf21088ecae392ee72ca316b4a5c1174aade",
         "to": "sha256:0a5da3083cce0de5cb421374757eb728cc680c6c56577e3483a0e9cbc44ad82b"
       }
     },
     {
-      "oldId": "release.m001",
-      "newId": "release.m628",
-      "reason": "version placeholder mutation now uses the current exact JSON fragments",
+      "oldId": "release.m455",
+      "newId": "release.m697",
+      "reason": "npm publish tag-ref identity now uses the current six-occurrence cardinality",
       "witness": {
-        "from": "sha256:c3bfa14f74677382ca4a17a5d212847311f400f17751add8d468a75c96edc277",
-        "to": "sha256:6df669da5cd1e47b7cc6fedc12579be7199067f3d04808178109012278f9f623"
+        "from": "sha256:f47009598ec82921b42a6316336e5c681cf7cba2295c41668117aaf08343d4af",
+        "to": "sha256:cbb4aafeecd77ec32a8b3a87233e0c9a1c832cb9514b96a038e0ebcfc6aabb7b"
       }
+    },
+    {
+      "oldId": "release.m196",
+      "newId": "release.m707",
+      "reason": "the release deadline guard now occurs four times in the npm-free release workflow",
+      "witness": {
+        "from": "sha256:ee27df9de44d6cf80d829e7a83882d88d43482c4430596e8dc59c043239a1775",
+        "to": "sha256:be8f7400bbb2c796ea7c3e6351f235d6ef54573a209684b947952c4a922e556e"
+      }
+    },
+    {
+      "oldId": "release.m197",
+      "newId": "release.m708",
+      "reason": "the post-gate read helper now occurs five times in the npm-free release workflow",
+      "witness": {
+        "from": "sha256:43d949878392c3edadf0b9ca40494f49845ad54e824896cef8bf408f5326a4f7",
+        "to": "sha256:03b3b53d514cee4d28e877f75c00f4d2e8a807fa3a11fd14a7f836c57c932fbd"
+      }
+    },
+    {
+      "oldId": "release.m456",
+      "newId": "release.m698",
+      "reason": "npm publish tag-object identity now uses the current three-occurrence cardinality",
+      "witness": {
+        "from": "sha256:af4018a5c2fd865a11801a5597c9f92109f41d63404898d401c511558ccec16b",
+        "to": "sha256:3ca720cfd5b495f5b7383fbe547a2f7b7f706542cca5acfd906c59702b39edbe"
+      }
+    },
+    {
+      "oldId": "release.m457",
+      "newId": "release.m699",
+      "reason": "npm publish tag-object binding now uses the current three-occurrence cardinality",
+      "witness": {
+        "from": "sha256:cbc1d5ca713bd13f77b15f0a682fe918a7c530b7283c3aa04261a0418365daec",
+        "to": "sha256:74b7c5becdf68a225762b9d10bba2ea6de4df364338a82331caaafb496fc366c"
+      }
+    },
+    {
+      "oldId": "release.m458",
+      "newId": "release.m700",
+      "reason": "npm publish commit binding now uses the current three-occurrence cardinality",
+      "witness": {
+        "from": "sha256:0d1204f85a7bd8424513a878c002d3da4ace461250df05ada2c0e18e052d849f",
+        "to": "sha256:8da8e629fb2ee980c11ffa7c21554a874cff184a591da1e7d3c38f56159123af"
+      }
+    },
+    {
+      "oldId": "release.m459",
+      "newId": "release.m701",
+      "reason": "npm publish tag binding now uses the current three-occurrence cardinality",
+      "witness": {
+        "from": "sha256:b4ad4ea202aca9e4e256cc9b9650f6dadb30ab00c66895f45b0500324f3a7775",
+        "to": "sha256:1d8540f3355a92c401aaf522cf7bc47fa112c30e3c3b53f2bd4167da7c4f0db3"
+      }
+    },
+    {
+      "oldId": "release.m001",
+      "reason": "the identity text source no longer exists in the release workflow",
+      "witness": "sha256:c3bfa14f74677382ca4a17a5d212847311f400f17751add8d468a75c96edc277"
+    },
+    {
+      "oldId": "release.m002",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:829aff25ad1472e2218f5b4180aca072807c39ccd34273ab7de4d85ec11c95dc"
+    },
+    {
+      "oldId": "release.m003",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:fd8721c98f41ae8ab1013ec2d336ac3c0c4349ecace091c195923b826611ac18"
+    },
+    {
+      "oldId": "release.m004",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:8b6dba144c2e39db344142e28beb9d3dde1c9f57dd374d939df796115caa54b0"
+    },
+    {
+      "oldId": "release.m005",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:c68508f851b6f00fe8532c05a46c5e54ea75d146f79df02c05d80411d366f120"
+    },
+    {
+      "oldId": "release.m006",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:72e7dfa7bd1b1103080ac3574b0084df79635098d053695ce8aa2f8880843108"
+    },
+    {
+      "oldId": "release.m007",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:73b242a249c9073b8343cecf438b88e1884e45767ab4ef69afb4e128e1d76f73"
+    },
+    {
+      "oldId": "release.m008",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:6cb673c9620fda9d2005efbaa5550bb66e755b86f5c9a9d13c8da67c061169e7"
+    },
+    {
+      "oldId": "release.m009",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f58e9f23e6ca4813732508ddfbe6e377d71db1d9206e8dc4020466cedd4eea2e"
+    },
+    {
+      "oldId": "release.m010",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:b1f77d20ef0284b4684ab502f53ae7ef7a2df3ea3bb101a7f5285d73864f4c7c"
+    },
+    {
+      "oldId": "release.m011",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:22eb0a85dbe9f76e65e6005283f32295b83133d7ce3e7118959bfdb38a11af55"
+    },
+    {
+      "oldId": "release.m012",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:cf1bc4914aeecf733961f7c8e88a4c374b261dd0881774627eaa5626991bdd59"
+    },
+    {
+      "oldId": "release.m013",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:0388dc3cfbbc90942ff55d9327bf8eaab44e88bc0a64f3e8da24ad06ec4133c9"
+    },
+    {
+      "oldId": "release.m014",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:25a0335d4d99c97b0be73c01a4de1106c4ad57285a5b2da45d3f3304eb20e496"
+    },
+    {
+      "oldId": "release.m015",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1e07f208b952e2654a45ffdbcc1eec91f279014f52ac31134f813ce8b1e32369"
+    },
+    {
+      "oldId": "release.m016",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:7b9a7f443999a6132483babb0fc4cf3d4c2cd15b9f0f09c462c7fe4f14a2a4be"
+    },
+    {
+      "oldId": "release.m017",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:114508c8c5727cda1679299639080172f7c6a102011f10cf592266be0f7c1ce0"
+    },
+    {
+      "oldId": "release.m018",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:683859d5bc55b368c25580d4032f241518c574f8fe3e9bfa8d5f098c0fef4e7b"
+    },
+    {
+      "oldId": "release.m019",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:86974e185bc3be31bf6c344dfe0fa897b75b4df0130891519c67268c612b1266"
+    },
+    {
+      "oldId": "release.m020",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:ea412cef49d825fadb5cdf5b33f29f50f1d9e90c62c832c1eb4510af812d282c"
+    },
+    {
+      "oldId": "release.m021",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:94eb65fa97f2a94ed022518abe1c8d1500e18b5dcbcefcb8c8d7968ec1890229"
+    },
+    {
+      "oldId": "release.m022",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f7c9b924f11c81cb3bcbd8d258c5e71612f3e02720cbcd59808cee27f9b5db28"
+    },
+    {
+      "oldId": "release.m023",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:0955fcf8c6a562c4a306d1b18ed4d4e5079d57155d827f9030cfa46a0bf46958"
+    },
+    {
+      "oldId": "release.m024",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:3252b67f4c3595a08955c0bc6ca9bc9351963053c9076669161897c2010021ee"
+    },
+    {
+      "oldId": "release.m025",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:564fbc4a9f922524e7e887762f5379b97482943f2cbe3a1b627c7a0c642eba67"
+    },
+    {
+      "oldId": "release.m026",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:61c5f22bc74f6a098197459c8b272a45e2ae698579b9a190c84cd3a399eb3110"
+    },
+    {
+      "oldId": "release.m027",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:6289a59cd75e8e5db8923e598a1a34fcf855b43fe2f172cbc42e4fcb991ae980"
+    },
+    {
+      "oldId": "release.m028",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:61bd430d47bde6b2e179412206ffd4daea2512b083565617e7564e6dc44c15ff"
+    },
+    {
+      "oldId": "release.m029",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:dc3c922664bf4437f4789bca564c5fb7e0c7203af38e12e8d4479a5cb7f31c75"
+    },
+    {
+      "oldId": "release.m030",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:596de5ed6a8d1e1d180f0070a422da92837a701d81b9104c9e5ee42331ba9832"
+    },
+    {
+      "oldId": "release.m031",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:a379cfeb0a21effd29313156e4ff82f820a91372079677796a584381b16e9c3a"
+    },
+    {
+      "oldId": "release.m032",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:786a5e6c80d832e4381f51b810ffdffd5145e614aebc767e9731f6c2b8ae0f99"
+    },
+    {
+      "oldId": "release.m033",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:0a3a044005e77c0e4224a0c0c7388d46e2d1ff16ac8fe7888237f47d45998e38"
+    },
+    {
+      "oldId": "release.m034",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:559f07b629f5328f093a9e7635138be21d45be6fa9cb02a6464dcbd8646349f4"
+    },
+    {
+      "oldId": "release.m035",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:2a434778b8825e2c284832b2501207e0feeb8ccce6f4676a3829e9fcfc932d39"
+    },
+    {
+      "oldId": "release.m036",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:a3df99544acaeb74c63da293bf3a4b52526ee51ee6cf9e5080db1b15cf713d63"
+    },
+    {
+      "oldId": "release.m037",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:3c132350d841e437df797c3d8772654214c7dfc047e80e099763ef576986884c"
+    },
+    {
+      "oldId": "release.m038",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:0d4f452dca82361533c16718ed7f2240c828d56e2307b0f07b8cd1076e8f5eba"
+    },
+    {
+      "oldId": "release.m039",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:69c7935d3e4b032a3dc37bf663302db9605ebd497cdf13d6039c5cdc541d0b0f"
+    },
+    {
+      "oldId": "release.m040",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:676a7cbd486ac876619fbd71efac18a13e3f22bb1d03eccbc282dabb103bb45f"
+    },
+    {
+      "oldId": "release.m041",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:57ce6ab6a1ca1365c7c1dbbe80f7f4174eae5a2be0a681f8b0469cab4350d18f"
+    },
+    {
+      "oldId": "release.m042",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:2545c182e4f998f22f0324b89fe6c9c7f88f51b40f462e69a930f139e2d98337"
+    },
+    {
+      "oldId": "release.m043",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:aa78f10d5256bc39609476543dbf055e4f43f7db2bd49a9090feb94ed78339c0"
+    },
+    {
+      "oldId": "release.m044",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f8b03d5dc3ef90453f8f7bc41a072f37a694f6fc788075265af88e2aab69910e"
+    },
+    {
+      "oldId": "release.m045",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:ed14157d8a9539c08c1f876637ea7dd110c0252d93ca290db57fc9d4eeae9480"
     },
     {
       "oldId": "release.m046",
-      "newId": "release.m629",
-      "reason": "package-lock placeholder mutation now uses the current exact JSON fragments",
-      "witness": {
-        "from": "sha256:26c2e86049d2f319a11801f6e326890157f95b5257ce928c0b24cf469692adc7",
-        "to": "sha256:42c1a7d87b12b7afd7524dc848bff58d644a4d83f286bbdcf7b2f11a9133285c"
-      }
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:26c2e86049d2f319a11801f6e326890157f95b5257ce928c0b24cf469692adc7"
+    },
+    {
+      "oldId": "release.m047",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:529ea82382d87a21328fe6d202c1bcb1b1ec612f462cdb23d4c0a73d93d5b253"
+    },
+    {
+      "oldId": "release.m048",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:e2caba7dcda07b82b3f812e10def2ac4d83b32aaaa78905080b06f58ff03affa"
+    },
+    {
+      "oldId": "release.m049",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f4eb723b80fab6cad701ef3e1257bd268d380988d727d2c3c48c2c00909f3225"
+    },
+    {
+      "oldId": "release.m050",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:025e7aa8de10f8d2ce1e073ed937a151cb13eb37a67758a26d4a73c650cc035f"
+    },
+    {
+      "oldId": "release.m051",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:900805b8cd0f0d5a810fc58f0fe561bae8fe22af4e677b04a7a71ff15816fddf"
+    },
+    {
+      "oldId": "release.m052",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:8b3fd39e4f16aa2b2064d651030a731be0e2fc446c5118080c0fd6cfa7338aad"
+    },
+    {
+      "oldId": "release.m053",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:659ed0e4f303fca1cf4bb799dc4fb0da4d5fe39b30e5bcae6005e5e51f5905cd"
+    },
+    {
+      "oldId": "release.m054",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:b56a037b567fcd9f048a7c81958fddccb7ecc77efdca3542ff7c31da9299286c"
+    },
+    {
+      "oldId": "release.m055",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f653d005f3ee38375aed36a0099a7fd9a3373522cd84c8c5909410fbee713419"
+    },
+    {
+      "oldId": "release.m056",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:63446a3698c49fefae41bdd890f69a68fa23f271861c83a9c336c2a6c455f4cb"
+    },
+    {
+      "oldId": "release.m057",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:1dc1ed17b0b659d13897aa9e8fa783c79064a252b1f723fa3168c1bf4eecc58c"
+    },
+    {
+      "oldId": "release.m058",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:1b4f0a464fbdf806495a959a15473e879dcc048a33b837b2d17f0339a766a151"
+    },
+    {
+      "oldId": "release.m059",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:90eb90b83ccd15bd8cb743bf1f6470fe6ac6e2aa898bd21777515577c756173f"
+    },
+    {
+      "oldId": "release.m060",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:2b63ab3eb3459129e347bf0b5cbbcea8b5627aefa916b7e96ce5087e149d9c8b"
+    },
+    {
+      "oldId": "release.m061",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:223e45db09b1b979a86a4713b507f64d23d20ca078672b4e0d5560465605ad3f"
+    },
+    {
+      "oldId": "release.m062",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:cf83af85faf0b8efa929dfed13d95465fdde5038df6116d854e7e8a0fc83797b"
+    },
+    {
+      "oldId": "release.m063",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:efda0cce881b2832e3c8cf17b873d82cdcd7ecd1d6b185187f84a70953ce278c"
+    },
+    {
+      "oldId": "release.m064",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:9a75ed61496ab37beb9124a1fc65f619a7a232b4048cb3dfce2f357f2370def6"
+    },
+    {
+      "oldId": "release.m065",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:74759fa9590fc985d0b6e638afa62beae1eb97fee13148ceddfacdd34ff1f27a"
+    },
+    {
+      "oldId": "release.m066",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:7c08bbcf3233172d0fc53219e4718dfaef4fc862d5e7b7eea778247e09465117"
+    },
+    {
+      "oldId": "release.m067",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:cc780c8e1ecf978cc2c9fafb5184609f998893910bc174adcef8addf51ed33cd"
+    },
+    {
+      "oldId": "release.m068",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:a7625453d327d62573b178dcf1a521cfa1abf635191224e59f027e0e41551624"
+    },
+    {
+      "oldId": "release.m069",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:e891b6d585627528e786e02cbd01a6f0da8bd6c3d0466bef916fc360857fe55f"
+    },
+    {
+      "oldId": "release.m070",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:83921a4ef4b56c105045ff10fc2963e7ac46ae9c0650eb6248291db84055ac1e"
+    },
+    {
+      "oldId": "release.m071",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:dae568683c2247365d4e31b873f5e84888af3b4360ebd9304e63e591e9e56ccd"
+    },
+    {
+      "oldId": "release.m072",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:55cccb56e17f321712f7d45a08045c7b8b3bf0050f8b6bec2ab827604cc68a06"
+    },
+    {
+      "oldId": "release.m073",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:a54f2bd58c7b7a094edf9778382852a76d9e557fd227bb9d83c0c77c9211b61c"
+    },
+    {
+      "oldId": "release.m074",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:b20fb32bfc7f36425959140722b1f70993645e99adce3fd47f4db1004955d62f"
+    },
+    {
+      "oldId": "release.m075",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:5286109105c99d54d842006633bd2c88f1a45f9901880182bbb9305dae24130c"
+    },
+    {
+      "oldId": "release.m076",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:91452bf8d89be327b51b3280b05dceb215590b12cbb15f02138d7e67c1f4f0d7"
+    },
+    {
+      "oldId": "release.m077",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:96a8beeaa4e9ecad7888677b678e2020847cab7b6ccc7ce1e37d6c5b6d6e6fd0"
+    },
+    {
+      "oldId": "release.m078",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:7b6aaedd05c77f4002e153e1525c83d845de4d7cc6221f0e35915ee2346f4f69"
+    },
+    {
+      "oldId": "release.m079",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:816ef6854f808d4f712f03ba79bf5daf5a51a108be99e7ebde7661c843c4ca42"
+    },
+    {
+      "oldId": "release.m080",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:92954924100d6dc0b6c04e40e44a69f1799019bd3998d4df300765132b34905b"
+    },
+    {
+      "oldId": "release.m081",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:2f03b4f21185fdb8e0295dc972cba2027b1a4066c4c400f07b787995dedb9b9a"
+    },
+    {
+      "oldId": "release.m082",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:814464980774aff41154b35f82a4524bc91d367e6ee4f68dcf19500a0ae4b7be"
+    },
+    {
+      "oldId": "release.m083",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:eb2356651db8c4e5186c3bc2919d8864c11f740d2565af2db5067970adecca6c"
+    },
+    {
+      "oldId": "release.m084",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:d35d061a906376033f2887b93a252786c42c39d4335af46ae7a13e4541553898"
+    },
+    {
+      "oldId": "release.m085",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:bde2115f5e4a68907f2f77facfc516e5478f2371a426605bdd8d2829e62035a0"
+    },
+    {
+      "oldId": "release.m086",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:012b7e0913af478e6a47992d71bf4f0ab270ae1ca8a5e163921d80fb3d8e0702"
+    },
+    {
+      "oldId": "release.m087",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:5f832b944235586346e37d478e14654ffbb2498a8d8c59571e99813e1f2a6f48"
+    },
+    {
+      "oldId": "release.m088",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:10fb40d70322ea8bf7552797e99e0a2b3ffc4e8e7c764c405913c17398fdde5e"
+    },
+    {
+      "oldId": "release.m089",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:b0aa73c4afeacc2f90ce2626b61c4c066127b51806f4a86680888930e26455e2"
+    },
+    {
+      "oldId": "release.m090",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:26eb91407be0e7c27afa2800d9776ad2a3bf2c8a3b9575371213f787f9dd397d"
+    },
+    {
+      "oldId": "release.m091",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:2317a70c74873c6a088a2ab34bcde54d9fd1154027b8661672df7e25be3d5aac"
+    },
+    {
+      "oldId": "release.m092",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:43d6bfc301fb61e0d0c1f4851608b91ffc5b2c618532b8426243d7ea78eeeb1f"
+    },
+    {
+      "oldId": "release.m093",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:ae6e2a46b493d66b9ec766daee111788b0c7db080f528a50519506689d8212b9"
+    },
+    {
+      "oldId": "release.m094",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f7765cb30c82e35dcf2045c3e415df105d97c8e2874347d2659b4cc81685a56b"
+    },
+    {
+      "oldId": "release.m095",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:dd67b95aedb82da0673ff09c6967802a2d5ec0384f6549d96e1bbfd708126631"
+    },
+    {
+      "oldId": "release.m096",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f93f92a64926cf82cb8cc7af5b88103721439bba4c73ed58185c99a6cd367d16"
+    },
+    {
+      "oldId": "release.m097",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:3e3c04909f9f0cf6f27674eedf28730dd88e4a9cd0abe7171d8f67263ef0830b"
+    },
+    {
+      "oldId": "release.m098",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:4ae99273ae1a44ab079bf242551c35bf3234f364f44c5d8d97f21177daa5836a"
+    },
+    {
+      "oldId": "release.m099",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:bb9dab6153a8ea107879b34a07b6869f2b9f14911bd902ace0d6111443e755c9"
+    },
+    {
+      "oldId": "release.m100",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:0a6cc83d42fde2f69562d0e7448383f321cf886b22adcd7e622b7c553e09964d"
+    },
+    {
+      "oldId": "release.m101",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:e12a14d65823a506a339f64a8401019053ae34a0530d810689cb0d1252fdf965"
+    },
+    {
+      "oldId": "release.m102",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:76d05e325446062a031d1ca229daaccfa39138eab91acb018e14a11e5b83d63a"
+    },
+    {
+      "oldId": "release.m103",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:b612afdcbcc102ac80c1e597551bc070bfbad6369ac3d013bd514d13fd8c2905"
+    },
+    {
+      "oldId": "release.m104",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:48bba6b57c935394ee7326de19b856a6a9c176e14bf9c590b06436df4390e125"
+    },
+    {
+      "oldId": "release.m105",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:f938477b2eedccfa7a9c0f720299f411a715737e6e39cfe23a450ed40aef9e88"
+    },
+    {
+      "oldId": "release.m106",
+      "reason": "the MCP Registry publication step no longer exists in the release workflow",
+      "witness": "sha256:ae46d023dc9b39c7ddb338330ac18246e4ddaee0b0e7cb5b6b4b7cfa68be3f86"
+    },
+    {
+      "oldId": "release.m107",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:7298febee41acf7d9142533597e0724f53cea1116847f90701e2266f59248dff"
+    },
+    {
+      "oldId": "release.m108",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:48c61dcd25ee15fefeea21fe77e5d2d098e471f027f49d0ef8ea1c963ca9ba4f"
+    },
+    {
+      "oldId": "release.m109",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:570d0ded90d6aea91985fe0c279c5cae10ef6fa3e771ecf066fd8b75fee41e98"
+    },
+    {
+      "oldId": "release.m110",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:a9d49422ee3c1faaefcb5d1aa3558955e319620fe22d5991a12c66f4675aa1a3"
+    },
+    {
+      "oldId": "release.m111",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:693cc149c7d60b6f05cd2db5550413077f00070ead229bb1dc23c4ccf568d5aa"
+    },
+    {
+      "oldId": "release.m112",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:efe206292f947b8249090329706f76b8f67f3a1e399677aeafb63b6f0f07a0dc"
+    },
+    {
+      "oldId": "release.m113",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:a601054806bfc03aa84ffa0d584024c1eadce84602be43dd1224d10d519c91c9"
+    },
+    {
+      "oldId": "release.m114",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:c40a282f5c8624a97b01a7ce7a23a640dd20a74607f16e671e6e4d68798632a0"
+    },
+    {
+      "oldId": "release.m115",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:8a9b4c8b10972cb212973ad7ac1fda408144baf2d6e8516fefe735cb4f623e16"
+    },
+    {
+      "oldId": "release.m116",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:65469cd83f7e1ea1f149b1182225631438969308197df3d279d970d2fd8814d9"
+    },
+    {
+      "oldId": "release.m117",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f0c8438ce92947754bc76a055148e42c57ba4b0de448fdd29725818d3469d48f"
+    },
+    {
+      "oldId": "release.m118",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:2025ab5a2b7eb46e0170bb10307c37774fe32852c49cdd2a54713c1769349789"
     },
     {
       "oldId": "release.m119",
-      "newId": "release.m630",
-      "reason": "declarative publish dependency mutation now targets the current needs.verify edge",
-      "witness": {
-        "from": "sha256:c441a0347fb0d38176a85cdc0b781124ccb45b8c14b0a94cfe135d77d11bc695",
-        "to": "sha256:bcb6197f65d7af0df5dc57f2c8c4327ce5ffedb06b3aab1118cfeec64b32ca99"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:c441a0347fb0d38176a85cdc0b781124ccb45b8c14b0a94cfe135d77d11bc695"
     },
     {
       "oldId": "release.m120",
-      "newId": "release.m631",
-      "reason": "declarative YAML empty-scalar mutation now preserves the current exact quoting bytes",
-      "witness": {
-        "from": "sha256:7cb7bb3c74f679e35553889e80e8a18c51e3eb132931ad30711a04e9c605f4c9",
-        "to": "sha256:b858914f20f745a1cbbc21e70411490e1aa38880d44868acab69db712fea0e32"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:7cb7bb3c74f679e35553889e80e8a18c51e3eb132931ad30711a04e9c605f4c9"
     },
     {
       "oldId": "release.m121",
-      "newId": "release.m632",
-      "reason": "declarative workflow-call scalar mutation now targets the current exact YAML bytes",
-      "witness": {
-        "from": "sha256:c73c164cea2d2c23529c2757bb12bf14611fb22718324c929da068efdc9cffdd",
-        "to": "sha256:06a80079489488d5ff62f6e2f401e33996a08b64d000b326d6c53d697ca13120"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:c73c164cea2d2c23529c2757bb12bf14611fb22718324c929da068efdc9cffdd"
     },
     {
       "oldId": "release.m122",
-      "newId": "release.m633",
-      "reason": "declarative workflow-call ref mutation now targets the current exact YAML bytes",
-      "witness": {
-        "from": "sha256:af561b1aa8c074e7ae1bd7f2316905d1ed8233593f6a0848f3b188374c07f7ea",
-        "to": "sha256:974ce5435a76173d4bedcc9557fd69433d7d92f5347e36aa211063f016b2050a"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:af561b1aa8c074e7ae1bd7f2316905d1ed8233593f6a0848f3b188374c07f7ea"
     },
     {
       "oldId": "release.m123",
-      "newId": "release.m634",
-      "reason": "declarative workflow-call permission mutation now targets the current exact YAML bytes",
-      "witness": {
-        "from": "sha256:1453f942d5905f63051fe12c35132fb07c34fca6534787586a4e38dc88bde0fa",
-        "to": "sha256:17cfa827731bca0f892bff4aa649b95d1fe45073de336408c0eeace2af03d25a"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1453f942d5905f63051fe12c35132fb07c34fca6534787586a4e38dc88bde0fa"
     },
     {
       "oldId": "release.m124",
-      "newId": "release.m635",
-      "reason": "declarative workflow-call secret mutation now targets the current exact YAML bytes",
-      "witness": {
-        "from": "sha256:12de47be022d09e2f9640157dcd4b17f69a6c3a7653f904e4a6a1cdbebba3cc9",
-        "to": "sha256:52fbe5f576651a6236390b38ab9bd9631472ff915eaa7419233ae17a98201543"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:12de47be022d09e2f9640157dcd4b17f69a6c3a7653f904e4a6a1cdbebba3cc9"
+    },
+    {
+      "oldId": "release.m125",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:4a3a172b6919a3fe66f50e393d3097eb8660543e43dd17ef429d26f81c15f719"
+    },
+    {
+      "oldId": "release.m126",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:66f4e5bbf110b12ddcd9f54c1cf745fe9f11531cc06cfa07ff93a9bffccd64cf"
+    },
+    {
+      "oldId": "release.m127",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:04942c36be5dce6299c32f77167ce7821da14376e102409e3396a820b33f8e59"
+    },
+    {
+      "oldId": "release.m128",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:168b1040b3d627357c4288a8bac9a13fc1ee5f75d9269f45c1870faf1da47d16"
+    },
+    {
+      "oldId": "release.m129",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:ac729db3271d83c253f00b1576c6d7d0d1766410f79ed2bbe09da791cc3c563a"
+    },
+    {
+      "oldId": "release.m130",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f7c4dc441df5e5c4ab8315eaa96caf4e46c4d81b7ee26fb783f8ab5369d95c06"
+    },
+    {
+      "oldId": "release.m131",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:27f431975820e437761c697e9f07480a535bc92c59385865c0f1c9a2681afbd2"
+    },
+    {
+      "oldId": "release.m132",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:b31bd5eae243fad6364aaf6ccca9200a09b42400a616b66c4f13b81fdc3fa1f6"
+    },
+    {
+      "oldId": "release.m133",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:280a90be4187899f5d4e5573cab1570cf2e61c4c4ecec791844a21041ac1fa02"
+    },
+    {
+      "oldId": "release.m134",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:5aacd566991eb03bcf9e73724819fbb4c8ff9304bfa82b623b205ceb26db920c"
+    },
+    {
+      "oldId": "release.m135",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:839d6389bf37270e9ec7b06d8eff5e875a49bd92916ca656f877c1bc50c4214c"
+    },
+    {
+      "oldId": "release.m136",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:e18af1e812021863c591221bcc7d63a4cf53d851219121f93588dae947638999"
+    },
+    {
+      "oldId": "release.m137",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:943d168a0924fab0734cd37ee718990abceece17a003208891e757e5816c7686"
+    },
+    {
+      "oldId": "release.m138",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:710cc410c7e52c9194d5b999e96a861d38a21a740ef8cf324dc39f284fd4430f"
+    },
+    {
+      "oldId": "release.m139",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1ec0c52b7b0e503d4eaf6e22c54c3bfba7a01425abe135b1ed78741028ae2292"
+    },
+    {
+      "oldId": "release.m140",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1655c604b7488ae030cefea01bc2f4957647d5cbbc0582f524f431a7d07b3959"
+    },
+    {
+      "oldId": "release.m141",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:e123fe1370f5d744c03d4daa7ca7e44464676ce05ee6e5952de98a764280ec24"
+    },
+    {
+      "oldId": "release.m142",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f70dc48b2ee0deb2559fba4ee7efc991693557a3c311b006b406bb16666db059"
+    },
+    {
+      "oldId": "release.m143",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:73f4598c43174e3a960b11c58fe230d8fecbfc721785d26fad7374f244b317c0"
+    },
+    {
+      "oldId": "release.m144",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:8501ea99bc03e5fe38a2cdd84be3b95fd359fdc9403d39836977b6ae13d266b0"
+    },
+    {
+      "oldId": "release.m145",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:e023a97d8cffb94f69902d9985f0f81a9d70d85835d8afd5be50ec2f3ced88dc"
+    },
+    {
+      "oldId": "release.m146",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1833e70757030aec77028a37b5e1ffd094fd9aec743cfc43f4763faf2a93aa48"
+    },
+    {
+      "oldId": "release.m147",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:ea8a21fbd4b6e053e85a98b86e4f0ee0f3e5b6263dc616d95a88795fd251ce32"
+    },
+    {
+      "oldId": "release.m148",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:a0882edd7bf93e01b9fc2a78e335566b931a609c806fb9fb668d7ca91fe3e0d0"
+    },
+    {
+      "oldId": "release.m149",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:f0b77de707757815e1a8bec3500e0980b71387a1934c4baca52ed367373897ba"
+    },
+    {
+      "oldId": "release.m150",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:359b2863391f1b46fb573215e20ab1dbd49bc2b2cef7bf766c24ca3c628c3a1f"
     },
     {
       "oldId": "release.m151",
-      "newId": "release.m636",
-      "reason": "declarative npm publish mutation now targets the current defense-in-depth provenance command",
-      "witness": {
-        "from": "sha256:ae46f75a19f1d9233df998aedfcd30cb262836812f6defe2b8c8c79b29b64d0e",
-        "to": "sha256:ef3dec803b960e2edc4205d2db87ea694983ccb24cbf43efc23a2a7a111d6b4a"
-      }
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:ae46f75a19f1d9233df998aedfcd30cb262836812f6defe2b8c8c79b29b64d0e"
     },
     {
-      "oldId": "release.m195",
-      "newId": "release.m637",
-      "reason": "consumer metadata mutation now uses the current two-occurrence cardinality",
-      "witness": {
-        "from": "sha256:2334417a5f45059aa856f4cc161e77732f7c6d2c4043f64bbba7f13ff043ef54",
-        "to": "sha256:93c64ce1adbda21b0154997c15374c5022b2103dc63d966e5de68121087fd74b"
-      }
+      "oldId": "release.m152",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:96e9d7d03d2120c7d252095a8f6b2e90e92f06efa4f3447f9c89fcf49f5a244f"
     },
     {
-      "oldId": "release.m200",
-      "newId": "release.m638",
-      "reason": "consumer permission mutation now uses the current four-occurrence cardinality",
-      "witness": {
-        "from": "sha256:f25d025073c21bf783487e79af3aa2cea6b845193e222e48309d37703445b76f",
-        "to": "sha256:42a70261774ba87c27ca22b604f5fab62a60e10b25b694ec3b30b166908ad9fe"
-      }
+      "oldId": "release.m153",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:23cb3adf712e8f22cd40fb2c1139d51558f7c01d0cfe11c97e7e8e65991fb7cc"
+    },
+    {
+      "oldId": "release.m154",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:19f837e065e027f284736cb502a186da94ee67f9e5d4559b7c017418d8eef881"
+    },
+    {
+      "oldId": "release.m155",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:2b507bc81d478fbc09e331061226c331d45e695677b85c9c11739bc569e09727"
+    },
+    {
+      "oldId": "release.m156",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:7cc125078d7f3db49a8c01db604f1480787a1c42b37ac92898d9f556f6281b1d"
+    },
+    {
+      "oldId": "release.m157",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1dc7eacc2807525db13cae369361a7f7b99b59b04040d9cf320521f7ad4963f1"
+    },
+    {
+      "oldId": "release.m158",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:fb87025c8f7740eac809074bccfe46205817e9d26badd989bd98cfaa63f9c8fb"
+    },
+    {
+      "oldId": "release.m159",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:1709da39e5eb5b804c5069af5527a208321fbf3fe0c46d918aaefd76696f19df"
+    },
+    {
+      "oldId": "release.m160",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:741623c9426d10902dc215c13506a079254e9adcafab54b82a1289171b7331a2"
+    },
+    {
+      "oldId": "release.m161",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:dbe774c4f747f3b4d5922e1d174f5fcfc7a6392f641a13972a266c57947aebb7"
+    },
+    {
+      "oldId": "release.m162",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:77a7b619ba7c8194e6bb2bbd51134b010ddc8f010a2a6621d2f2d659eaf66d1e"
+    },
+    {
+      "oldId": "release.m163",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:0bc55b3d66bd48dd480d581f2755db157fcf14d54a799f1f737b7701daf79dee"
+    },
+    {
+      "oldId": "release.m164",
+      "reason": "the declarative npm publication and MCP Registry identity was retired with its removed source",
+      "witness": "sha256:2465c4f48c021f4befbac37a3c666ba8cb1815183eeca78bbb79a6713d41f1b7"
+    },
+    {
+      "oldId": "release.m165",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:eaba6aeeea74d16e79566721f9f7f55b3990d79f2308fc5f39b391e809daabfb"
+    },
+    {
+      "oldId": "release.m166",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:0c6116d95a9e96b5aec8c734366b31762e6af01c6041af5706ae79be75302b9a"
+    },
+    {
+      "oldId": "release.m167",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:2617c322f1dedcd1bf979132e7bfca378465eefed2174373ead948f531fdeb22"
+    },
+    {
+      "oldId": "release.m168",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:a49e5b98949f3e3a256f4fbb3eb4e4eadb60479b3583e9075777d86705917a47"
+    },
+    {
+      "oldId": "release.m169",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:f951012788f9dae0378653aec1e4ade6aeae73be06b139329d34d338f7847f6e"
+    },
+    {
+      "oldId": "release.m170",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:526391e4d774a05f4646a458374851163cdc8a79daa133d2f679d02aea68c8f8"
+    },
+    {
+      "oldId": "release.m171",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:f455536abcbb8f3a1cf039ada780908fef60bdc8cac46e0fdb60511a8ae19be8"
+    },
+    {
+      "oldId": "release.m172",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:4af13125bb6890133d818deb5b813afb71c61341b4a54240a25c7580cfd5fad3"
+    },
+    {
+      "oldId": "release.m173",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:1d2acb80500376c7801d62f29fde089447ee68e3f866ff141ec9e618eff75cc0"
+    },
+    {
+      "oldId": "release.m174",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:4d366ebfd4f63821961860dc3c31907c0cd35a581eb5e0d06b831abd116101dc"
+    },
+    {
+      "oldId": "release.m175",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:b44d1bbfbe54551149db6706bd3cf103303ad14402c8204006ce9fb224d40ec4"
+    },
+    {
+      "oldId": "release.m176",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:0ed12ddf86b5ee05724a363cbe25604b31fb09abb0af4f528edfe9adc96195cb"
+    },
+    {
+      "oldId": "release.m177",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:002704e797960fa2fce36fa7f76abcf50a4fc1b6983b607f930b5bd4e5f45f0d"
+    },
+    {
+      "oldId": "release.m178",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:b119b85f6942b7cbcb1e97c0f84ce6c9ce1659f810cf0e9b7803db2d33156e98"
+    },
+    {
+      "oldId": "release.m179",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:89c2f1731a4a3634c7eb29848b8ece0909fd0b6d70defe628223f86e27a6f3e1"
+    },
+    {
+      "oldId": "release.m180",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:8ecb57ce201f4377d6152400b72a73e2c941ce880dc9d096e377b8d8860a0676"
+    },
+    {
+      "oldId": "release.m181",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:a93e33b2167ed7fabe5add46865f8c2321006165a8e0bad3453cd3fb90d15325"
+    },
+    {
+      "oldId": "release.m182",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:a82383d979bdf51bca22a659f1ee51197e1084a111ef8804e024dbae74f714cc"
+    },
+    {
+      "oldId": "release.m183",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:906063bad229fc25c7beec6bea8467f318799e6ae29081116a4e77e651dcd2d6"
+    },
+    {
+      "oldId": "release.m184",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:5ceaf60de2a1812e22032f499df08b3a735682770c981fff192a758ed7f258b1"
+    },
+    {
+      "oldId": "release.m185",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:51983f2282ce59744e9007a80cfdc577ff8c58d65774e7bc64b64aaae4ab823d"
+    },
+    {
+      "oldId": "release.m186",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:8be4869fb7b772cc5fb0d1b271b875b033cf876bf655bb60eb05d103e417be26"
+    },
+    {
+      "oldId": "release.m187",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:feb35c6544bf228e547e104147b691d3661da9b234a894c21c123ed054038994"
+    },
+    {
+      "oldId": "release.m188",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:d195bb3d0db9d289f9ab6a8c4f39b7e3fe7647bdf9267f69731e11453563a095"
+    },
+    {
+      "oldId": "release.m227",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d851c40b7fd1c780897670d03713d65415d81f56f87f0c9aa86ebc42db4af8b8"
     },
     {
       "oldId": "release.m228",
-      "newId": "release.m639",
-      "reason": "release-check command mutation is now an independently asserted root",
-      "witness": {
-        "from": "sha256:f6d5c3f34789d2ae426d9477668d2847cd51793271f9e32e8f4b25be04c8b151",
-        "to": "sha256:dc82bb39518f0d236f12b24b1b5786f13b98d5dea46cebc6024fbfa0894682ab"
-      }
+      "reason": "the npm publish step-order sentinel was retired with the removed npm publication step",
+      "witness": "sha256:f6d5c3f34789d2ae426d9477668d2847cd51793271f9e32e8f4b25be04c8b151"
+    },
+    {
+      "oldId": "release.m247",
+      "reason": "the canonical npm tarball assignment root was retired with the removed npm publication step",
+      "witness": "sha256:0ee3ddff3f2d5951f84c969ecc11f1ed2f8a7fa24457ed653bbc658877c42ba0"
+    },
+    {
+      "oldId": "release.m248",
+      "reason": "the npm pack timeout dependency was retired with the removed npm publication step",
+      "witness": "sha256:e1997ed9c34df5a399fd6477ffb47ca476032234ff42cf91141203db817b2cb7"
+    },
+    {
+      "oldId": "release.m249",
+      "reason": "the canonical npm manifest assignment root was retired with the removed npm publication step",
+      "witness": "sha256:2baacf3054dd2c9bc5e0987f2b0fd2214119acbc30d5fcb07b011eb9f6b56042"
+    },
+    {
+      "oldId": "release.m250",
+      "reason": "the npm manifest basename dependency was retired with the removed npm publication step",
+      "witness": "sha256:fb10e088af5e4e30f8d078068a57dccdd5962534e96bff7443499599086d6227"
+    },
+    {
+      "oldId": "release.m251",
+      "reason": "the npm artifact receipt command substitution was retired with the removed npm publication step",
+      "witness": "sha256:d470d10333c6b3c2b956766e7b1fed853af0abc7c3e9aee8e52d5f18a74079d3"
+    },
+    {
+      "oldId": "release.m451",
+      "reason": "the npm channel-advance ordering identity was retired with the removed npm publication step",
+      "witness": "sha256:c6ab4a3b7e16437ec98ec3c5336a0c9b1a951074b692c44e5f878df2878e3172"
+    },
+    {
+      "oldId": "release.m452",
+      "reason": "the npm channel-advance latest-only identity was retired with the removed npm publication step",
+      "witness": "sha256:040110eba722053b41b132048ca0040a38d7699955b82b2199ca7d4a00a85170"
     },
     {
       "oldId": "release.m229",
-      "newId": "release.m640",
-      "reason": "release-check execution mutation is now an independently asserted root",
-      "witness": {
-        "from": "sha256:523dd790d3db5116864b89c979df36266241cd26ece22c4d5c729cd3a5a85924",
-        "to": "sha256:7c2396d7062b1f64708894145ce29b24509e616ddc618442da58e06edb10fe38"
-      }
+      "reason": "the identity text source no longer exists in the release workflow",
+      "witness": "sha256:523dd790d3db5116864b89c979df36266241cd26ece22c4d5c729cd3a5a85924"
     },
     {
       "oldId": "release.m230",
-      "newId": "release.m641",
-      "reason": "release-check failure mutation now depends on the current execution root",
-      "witness": {
-        "from": "sha256:ef64fbf9de662fe78bf2a03eef8ff900946cfc8247885098f046cc72ea9277bd",
-        "to": "sha256:b3e62e7faf284d623ff92ae6b3b037be262727c3b4f62c0e30538f352f4b0642"
-      }
+      "reason": "the identity text source no longer exists in the release workflow",
+      "witness": "sha256:ef64fbf9de662fe78bf2a03eef8ff900946cfc8247885098f046cc72ea9277bd"
+    },
+    {
+      "oldId": "release.m252",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:1974738883620a16045057bde89bdfdf18fc16c1e58a7444dda5355d13fdb32e"
+    },
+    {
+      "oldId": "release.m253",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d4c9d2d0b3def2ede9c88736b45e68314a5506346472411265698af6844e8770"
+    },
+    {
+      "oldId": "release.m254",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:709ab06412ed37472381dc5f0813531babf9efe3cf154e0379af344d705e0a22"
+    },
+    {
+      "oldId": "release.m255",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:7bb2b36dcdc0d59e4520dce373e3f57f3b719b741f2e6195bc878ee2b7515502"
     },
     {
       "oldId": "release.m256",
-      "newId": "release.m642",
-      "reason": "npm artifact download mutation now targets the current exact action step",
-      "witness": {
-        "from": "sha256:aa8d3e657cfd3d93bc016027803f597a2a892ae594350975f575a26660eaec71",
-        "to": "sha256:306291b3fdfd2c010e9c1d70ce7badd8d480d89235077a69c24254c4e236b040"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:aa8d3e657cfd3d93bc016027803f597a2a892ae594350975f575a26660eaec71"
     },
     {
       "oldId": "release.m257",
-      "newId": "release.m643",
-      "reason": "npm publish mutation now references the successor publish-command source identity",
-      "witness": {
-        "from": "sha256:3190e8ee3e9405b0db4611b60f8ad03c6bd0408fe6644d97a0653c9bd9739523",
-        "to": "sha256:8c9ec114339c3589e8d314b00e7954d3cfd2c5a77be211c508acb47f6f13ee89"
-      }
+      "reason": "the npm publication command no longer exists in the release workflow",
+      "witness": "sha256:3190e8ee3e9405b0db4611b60f8ad03c6bd0408fe6644d97a0653c9bd9739523"
     },
     {
       "oldId": "release.m258",
-      "newId": "release.m644",
-      "reason": "npm channel mutation now uses the current exact shell fragment",
-      "witness": {
-        "from": "sha256:25aa30c63c960d20582e051e07a16b9e3ac84e1eed696ab6fd21efa026c5f364",
-        "to": "sha256:e504f1663edb8acf537a2eb79a78fb14273ebb8faac18707ff2094f27f0c171f"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:25aa30c63c960d20582e051e07a16b9e3ac84e1eed696ab6fd21efa026c5f364"
     },
     {
       "oldId": "release.m259",
-      "newId": "release.m645",
-      "reason": "npm artifact path mutation now uses the current exact shell fragment",
-      "witness": {
-        "from": "sha256:93cc4264dd3c52934037df558b06ba5a0426bfc6952b95efc4b3e8f060cc9d71",
-        "to": "sha256:c2ee2da53c46888d985a310a1de86e12a3f15e6cb8b9d47619a60305206095bc"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:93cc4264dd3c52934037df558b06ba5a0426bfc6952b95efc4b3e8f060cc9d71"
     },
     {
       "oldId": "release.m260",
-      "newId": "release.m646",
-      "reason": "npm package-integrity mutation now uses the current exact shell fragment",
-      "witness": {
-        "from": "sha256:49f98a01ab68d90b6a64282b9a70928549412d752191f0303ed110e0bf8289b5",
-        "to": "sha256:7696b24ba5cdc3dad744de30c38da3127514ebce10fb6a7e6c167e7e8debc3a8"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:49f98a01ab68d90b6a64282b9a70928549412d752191f0303ed110e0bf8289b5"
     },
     {
       "oldId": "release.m261",
-      "newId": "release.m647",
-      "reason": "npm provenance-integrity mutation now uses the current exact shell fragment",
-      "witness": {
-        "from": "sha256:1517befad0a54dcc822313d95a17f7ce4eb3617abeacc70ff1f9d4445e2b031e",
-        "to": "sha256:048b269cd5c5a685ba0d89b24c069eada269baf909484aac24637a3eb62cbc17"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:1517befad0a54dcc822313d95a17f7ce4eb3617abeacc70ff1f9d4445e2b031e"
     },
     {
       "oldId": "release.m262",
-      "newId": "release.m648",
-      "reason": "npm publish dry-run mutation now targets the current exact command",
-      "witness": {
-        "from": "sha256:a86523d56ef7969c04a54e4614507a9b03e63fa7c986536e1476f474684fd264",
-        "to": "sha256:7b44294c5a7e9f7aba2dbe63b85a6f8d3ee978651ab9d10ad478bd1530aa4ed4"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:a86523d56ef7969c04a54e4614507a9b03e63fa7c986536e1476f474684fd264"
     },
     {
       "oldId": "release.m263",
-      "newId": "release.m649",
-      "reason": "npm publish provenance mutation now references the successor publish-command source identity",
-      "witness": {
-        "from": "sha256:59fc0c93e0c284e08edf9214a80000e9c934a97079c7d76541d84902475fe90d",
-        "to": "sha256:9a5c4b64f996b72b7d90379733f7859be0b8bb8867faac37d70583d5770370c3"
-      }
+      "reason": "the npm publication command no longer exists in the release workflow",
+      "witness": "sha256:59fc0c93e0c284e08edf9214a80000e9c934a97079c7d76541d84902475fe90d"
     },
     {
       "oldId": "release.m264",
-      "newId": "release.m650",
-      "reason": "npm publish access mutation now targets the current exact command",
-      "witness": {
-        "from": "sha256:62cd2b4a6a30799d971121b5c48363d993a37c7f52d5c078a1e6073bfd234d23",
-        "to": "sha256:793cbf4436efd1a7c092f403114888a0ce6d46db869a0e1c1665a2604677917c"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:62cd2b4a6a30799d971121b5c48363d993a37c7f52d5c078a1e6073bfd234d23"
     },
     {
       "oldId": "release.m265",
-      "newId": "release.m651",
-      "reason": "npm publish tag mutation now references the successor publish-command source identity",
-      "witness": {
-        "from": "sha256:26927e679d7897f5672df535b6f38566e5edd30c5f0dab934552589ee17c4978",
-        "to": "sha256:79c5d851a0ad7cea1f851c6f4d08d1cc063f218eeac2dece0d363de63b202687"
-      }
+      "reason": "the npm publication command no longer exists in the release workflow",
+      "witness": "sha256:26927e679d7897f5672df535b6f38566e5edd30c5f0dab934552589ee17c4978"
+    },
+    {
+      "oldId": "release.m266",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:ba552225d29409a3b0438472bdb8e4fcc7f374b7073f5683515418ecfa995cd6"
+    },
+    {
+      "oldId": "release.m267",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:c9a3489aaf61644168110fee6a499f7ff9edb5f750f773c578add2b83fa2ad55"
+    },
+    {
+      "oldId": "release.m268",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:b2a8367ad377ab69d80a3e5d9c0ea1de24baf2222c2be0b65f97c204bcf583c1"
+    },
+    {
+      "oldId": "release.m269",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:727238cba2ecbfea265708cc2faba9868756464bfdc99a95c52d226edb20eb45"
     },
     {
       "oldId": "release.m270",
-      "newId": "release.m652",
-      "reason": "npm publication receipt mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:ab6efe3b0bc52a65ce0af0b01c74e28e17ad04856277cad099b43b96a7aa48e2",
-        "to": "sha256:8fdd62b0580cff681394b5ac413355604a362438f8144970409b9d0dbee257b7"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:ab6efe3b0bc52a65ce0af0b01c74e28e17ad04856277cad099b43b96a7aa48e2"
     },
     {
       "oldId": "release.m271",
-      "newId": "release.m653",
-      "reason": "npm publication receipt guard now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:09d82d45bac1a64a27033ed14bd9e224ea9428385e1eb6b4a4ff59b128e820cf",
-        "to": "sha256:b62ddc882089071144ee0af05ca88a1c6afa94fd3bc393df783c9542b83431ad"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:09d82d45bac1a64a27033ed14bd9e224ea9428385e1eb6b4a4ff59b128e820cf"
+    },
+    {
+      "oldId": "release.m272",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:3af4af93aee76f7aeddd28be65359ec45da2f6c882f91083bd091d1ad095b874"
+    },
+    {
+      "oldId": "release.m273",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:c62868000bc2886447a9e81c6e7af6738d28ba69c7d3699ea2ae26bfbdca2e45"
+    },
+    {
+      "oldId": "release.m274",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:5cc26cb99664e9e73899b20a8197fe999e32f05700a7f407cd5eb4511779e51b"
+    },
+    {
+      "oldId": "release.m275",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:e12a019399d9dc5237ef2538415a9a7ceb7511a3caf3a27475e3c2e9caafbf71"
+    },
+    {
+      "oldId": "release.m276",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:f6897d7cfecf6747041785e60b1d62afc48780d6475a710b9e27ddcfe48840b7"
+    },
+    {
+      "oldId": "release.m277",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:6d3101ccec30ca1d28847614a8711418ada37725338da88f8bfca3443dc57a65"
+    },
+    {
+      "oldId": "release.m278",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:2fc357d06ed861fe774252b0052b7b966740460ccb6f7d0b0fc4bb7097e3122f"
+    },
+    {
+      "oldId": "release.m279",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:bb1afaff41840cd1ea2acd7bf476fa69c117976fd2ea2662ff6e7759a987da6c"
+    },
+    {
+      "oldId": "release.m280",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:cb1a0d70d2382875d6ff5dcf6d0e656015bed9294381eb94e8dfd10e7b02d867"
+    },
+    {
+      "oldId": "release.m281",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:814ffb0cab626ba6f94d47b75bde1d44070097a68c3c46efab581712a115b8bd"
+    },
+    {
+      "oldId": "release.m282",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:199032cb5c85f3337ec2c0e8722ba70e8413df1e8c3d670e6bba980bbcc5baa4"
+    },
+    {
+      "oldId": "release.m283",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:66078967703b7d9c3a23815131e5c9b2068ff7d558c093f8f1a46a40e1d5578a"
+    },
+    {
+      "oldId": "release.m284",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d9b7bc5fbd5822f47f33e354a28704cd863b1ea8e09a8760ad22b5a7178155a0"
+    },
+    {
+      "oldId": "release.m285",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:a19ef099aa55f7d26d78b7dfabc7de4865690b0290897e4e5117099779bf7e72"
+    },
+    {
+      "oldId": "release.m286",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:0a222c85213435ac50af66252e3ea17984a643c874cccd2a8567af109344fec2"
+    },
+    {
+      "oldId": "release.m287",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:202645a11e7cccee560e7bec31f40f0d3141daef30e5e63470bdab5a45742173"
+    },
+    {
+      "oldId": "release.m288",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:67e62cc61007525546929c316e8e9f8c537dffb38ea736858c82655d02147911"
     },
     {
       "oldId": "release.m289",
-      "newId": "release.m654",
-      "reason": "registry publication mutation now targets the current exact command",
-      "witness": {
-        "from": "sha256:5967c8cec52d639a394e6d597be2bc89b817f1b9999f6ccb82c313d734fb13fa",
-        "to": "sha256:0b851566ad526c8efea8e41dc5e9c6ae429d69baf44fc759b032715d76640a0b"
-      }
-    },
-    {
-      "oldId": "release.m291",
-      "newId": "release.m655",
-      "reason": "registry publication guard now targets the current exact command",
-      "witness": {
-        "from": "sha256:fbd0b1e9fb4c4861e4767d872b08753405b08d539643877e1e627ec9fb007397",
-        "to": "sha256:a86a605fd9ee22723402c586495531dce6561aed2660affbe08ef424a76d6f63"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:5967c8cec52d639a394e6d597be2bc89b817f1b9999f6ccb82c313d734fb13fa"
     },
     {
       "oldId": "release.m290",
-      "newId": "release.m694",
-      "reason": "registry publication retry root now references the successor guard identity",
-      "witness": {
-        "from": "sha256:a76ffd5f6df7d588ddce46b086daa0c8bb43faed7e7aa1ce4fe79ab388555c70",
-        "to": "sha256:6aa8de71b621c9c64b54ee356bc5ca20b083137a679ef77c33b87ba142f1981b"
-      }
+      "reason": "the identity text source no longer exists in the release workflow",
+      "witness": "sha256:a76ffd5f6df7d588ddce46b086daa0c8bb43faed7e7aa1ce4fe79ab388555c70"
+    },
+    {
+      "oldId": "release.m291",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:fbd0b1e9fb4c4861e4767d872b08753405b08d539643877e1e627ec9fb007397"
+    },
+    {
+      "oldId": "release.m292",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:e87257a92383b27dd7b4bec5ec58da27d63421b99bafdcc4522d1ccc7db5bd18"
+    },
+    {
+      "oldId": "release.m293",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:db14beb759376cb714a049432014e184db8ec6771e18ae0a897ba5322fc2dff5"
     },
     {
       "oldId": "release.m294",
-      "newId": "release.m656",
-      "reason": "registry receipt mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:c19c7848e2aa8636430155dd40cb68f0782ba379e8615586b333710b8e68f641",
-        "to": "sha256:a35f43c41a19bcf77c33870e5ce27e570bab5fc2e9fb643d990646a24ddd30b9"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:c19c7848e2aa8636430155dd40cb68f0782ba379e8615586b333710b8e68f641"
     },
     {
       "oldId": "release.m295",
-      "newId": "release.m657",
-      "reason": "registry receipt channel mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:767445caf03211325a18b0c957270ace877e9f7d734bfad4213622121df6541e",
-        "to": "sha256:dd90b0329b5105410e37189cafc1898c6d5e74cabe9dec94609eabdf97108a02"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:767445caf03211325a18b0c957270ace877e9f7d734bfad4213622121df6541e"
     },
     {
       "oldId": "release.m296",
-      "newId": "release.m658",
-      "reason": "registry receipt version mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:3f095a517deeea3880bfb593adb74568d9fa5b3a2630634d39b696b37c661bd9",
-        "to": "sha256:1f81bfd254366bd7999773f1e07cff9b2197c196c8f465ce511cb7b1a7b4e257"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:3f095a517deeea3880bfb593adb74568d9fa5b3a2630634d39b696b37c661bd9"
     },
     {
       "oldId": "release.m297",
-      "newId": "release.m659",
-      "reason": "registry receipt digest mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:d1bebd0d1f1d698e7226bf327515ff5c0408cb1c1870ab5beaecf88e7072d84f",
-        "to": "sha256:70521961a8ebb0847af9ad082179c7183c93bc36a1334acd692766906f6a00ba"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d1bebd0d1f1d698e7226bf327515ff5c0408cb1c1870ab5beaecf88e7072d84f"
     },
     {
       "oldId": "release.m298",
-      "newId": "release.m660",
-      "reason": "registry receipt integrity mutation now uses the current exact shell fragments",
-      "witness": {
-        "from": "sha256:a10208f6c8c16b3da4b127a4d3b3d8784b67193c9033075bd81b180658f08d1b",
-        "to": "sha256:e81701ad04fa33288f274573d0979202af53f02b651aa86ce3017233ee83f59a"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:a10208f6c8c16b3da4b127a4d3b3d8784b67193c9033075bd81b180658f08d1b"
     },
     {
-      "oldId": "release.m352",
-      "newId": "release.m661",
-      "reason": "release visibility mutation now uses the current eleven-occurrence cardinality",
-      "witness": {
-        "from": "sha256:cd5a5da2489486d32fbafa953482a9e59a3967b17b9588192069011073fb6ecb",
-        "to": "sha256:1039ba6ff0cc39d6fc14c892b0ffdeef39c025c6667500c120c86322fbc677d2"
-      }
+      "oldId": "release.m299",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:73060839c1bdef1436d4f61d57d3138a6c4601e7a1c87d319f8d827209a83c1b"
     },
     {
-      "oldId": "release.m354",
-      "newId": "release.m662",
-      "reason": "release visibility polling mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:a58305a4a1294df735ca210e6ee667469d4349b8d4cf6ea9dab0a45fa3180c09",
-        "to": "sha256:96f322e76acd5a687235ec1df631ad9a0b656e5328c3d3e8ed6c50925b26cc87"
-      }
+      "oldId": "release.m300",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:65e585b09b77f6a77aada55124a9b97bdb4691c405aafffaa75818603b3fbb51"
     },
     {
-      "oldId": "release.m355",
-      "newId": "release.m663",
-      "reason": "release visibility polling guard now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:21bfb4e5b87a088da230e7e700683dc8906aabf82a18c61d8cc7991162f54e97",
-        "to": "sha256:17afa50968eaa99530e08cee49f5db0931179492baaa13d03160404df4b8322e"
-      }
+      "oldId": "release.m301",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:477d7cd53ca8e8646c3e13d8a93ba0f2b03396047eeb6ce8667aff3bf1525c6c"
     },
     {
-      "oldId": "release.m356",
-      "newId": "release.m664",
-      "reason": "release visibility polling timeout now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:71f341d6cfd26e529e8f151a402433719604985206c76515978f45a8a75d6562",
-        "to": "sha256:3a3bbb837c4b10647f287fa18f4100306dce735aed89d35d94e4dd6b2b27fe80"
-      }
+      "oldId": "release.m302",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:f212942eedfed77a1219ed61b356b17b5b0b0d8f01b110877d192d72c4c2dda8"
     },
     {
-      "oldId": "release.m357",
-      "newId": "release.m665",
-      "reason": "release visibility success mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:919fb6729980655b6f99d79d24c83457ff9bbc1924d9a7263616d2dc098a3915",
-        "to": "sha256:1162a2a1f5486d4c10b5dcc76b93d9011c014a0f13aefed73c0bb047ce607c73"
-      }
+      "oldId": "release.m303",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:4a14aae30a9b3c43bd2e94ee1dbf18ef3eefe7cdda6dd01e83c14a51232276f1"
     },
     {
-      "oldId": "release.m358",
-      "newId": "release.m666",
-      "reason": "release visibility failure mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:6b5227affb4a0770bd338dd3fc6720b0b12e1c9c4f4274ef0d1de7676f163e0a",
-        "to": "sha256:d2f875f502f6ae8977a5ee47b1ae24c775a9d7163ce2236d4a987f1b31e938dd"
-      }
+      "oldId": "release.m304",
+      "reason": "the npm provenance and MCP Registry evaluators were removed from the release-integrity script",
+      "witness": "sha256:2ecd485797619d1f0f69c8522ee3b291bd2e118ad22cdc2ea884de673d789768"
     },
     {
-      "oldId": "release.m359",
-      "newId": "release.m667",
-      "reason": "release visibility wait mutation now uses the current fifteen-occurrence cardinality",
-      "witness": {
-        "from": "sha256:77710d37ccd8445db2c9be86e9747aee336beea2d0f5ec91e491393bda7a0272",
-        "to": "sha256:98f4c51caec7530baaaa2a5403f442e9255440991212d415213d4f1eccee83bb"
-      }
+      "oldId": "release.m305",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:65360bf82d9aa8f4104ad7179dea315dc91f5fbd50ef4159717a4088caa2ef95"
+    },
+    {
+      "oldId": "release.m353",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:8643d640b5b17d8fb74078ce415f15c53c4250dad7ef9da824ad9a56204fce05"
+    },
+    {
+      "oldId": "release.m360",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:3728f29fe2a2e811634d9c80decdf1db33753ce8005edefed8a85e656077f16b"
     },
     {
       "oldId": "release.m361",
-      "newId": "release.m668",
-      "reason": "release visibility attempt mutation now uses the current exact expression bytes",
-      "witness": {
-        "from": "sha256:d658b769372391cd0316530b1fdde0d1f4cde710bcbc31a6fd8072d65b59d213",
-        "to": "sha256:7f99c676edc674584160be188a1df58de71e363bfb9dec4e0f19c4634f043682"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d658b769372391cd0316530b1fdde0d1f4cde710bcbc31a6fd8072d65b59d213"
     },
     {
       "oldId": "release.m362",
-      "newId": "release.m669",
-      "reason": "release visibility condition mutation now uses the current three-occurrence cardinality",
-      "witness": {
-        "from": "sha256:d0bb11209643985189f789e84d6785a0cc5aebdf69b2c6601905bacd414e2a3f",
-        "to": "sha256:a7ff424ed9cf2ab5df39edd69e3030baea73b8e32c77e17f08fb566134b64bdb"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:d0bb11209643985189f789e84d6785a0cc5aebdf69b2c6601905bacd414e2a3f"
     },
     {
       "oldId": "release.m363",
-      "newId": "release.m670",
-      "reason": "release visibility sleep mutation now uses the current three-occurrence cardinality",
-      "witness": {
-        "from": "sha256:f32ee1ffdd577a02b7d232223cbaa64de9a6977467b863196638b64cfe997b32",
-        "to": "sha256:3f05afa3d08dda89809082c4886ac497a66e646684d0fbb426c4ba7a9fe0489f"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:f32ee1ffdd577a02b7d232223cbaa64de9a6977467b863196638b64cfe997b32"
     },
     {
       "oldId": "release.m364",
-      "newId": "release.m671",
-      "reason": "release visibility counter mutation now uses the current three-occurrence cardinality",
-      "witness": {
-        "from": "sha256:75c2cc71278ce00e76955b7c8ab84d93d1badb1ac8c4a6818db54c1db4f37caa",
-        "to": "sha256:8ddce04bdc96c6dad5ba3d4e19866d0b9807768fd3a406f7c7eeb379f0eb09d6"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:75c2cc71278ce00e76955b7c8ab84d93d1badb1ac8c4a6818db54c1db4f37caa"
     },
     {
       "oldId": "release.m365",
-      "newId": "release.m672",
-      "reason": "release visibility status mutation now uses the current four-occurrence cardinality",
-      "witness": {
-        "from": "sha256:a32f2619629686113c790b15de2a033dc5256a399c959051778602b40d5c74b3",
-        "to": "sha256:4e93dc8886dd1a5c602ce26ca28847c39dbc51b63b3684a94a136dce0535ac46"
-      }
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:a32f2619629686113c790b15de2a033dc5256a399c959051778602b40d5c74b3"
     },
     {
-      "oldId": "release.m367",
-      "newId": "release.m673",
-      "reason": "release visibility channel mutation now targets the current exact fragment",
-      "witness": {
-        "from": "sha256:1038f697b45b12869d338ead2ffdf30c74693228e0abbd0667184ad0cb223408",
-        "to": "sha256:5e9e77bfd04ef8ad33ac4a335e710d584eeaf9d68a0389537c115bd163593e1d"
-      }
+      "oldId": "release.m453",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:5d123e12e7b7fcbf1e3b8702f56eab0598e48839b6af7c949dafcf2671be0ac8"
     },
     {
-      "oldId": "release.m369",
-      "newId": "release.m674",
-      "reason": "release visibility timeout mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:4b3fecfdea50a9a0427b3700de4fdef7bf1ac4178c82c6e2978da45c889a00cd",
-        "to": "sha256:263fc028c2520f14c9d9bbc46fa97479fd6cd40d2da1aa87f4b5ed3211be2628"
-      }
+      "oldId": "release.m454",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:ea4d3b713a58350c14e5abe56432a871ef00a88d190c3240c2286bbc14ccc234"
     },
     {
-      "oldId": "release.m370",
-      "newId": "release.m675",
-      "reason": "release visibility terminal guard now uses the current all-mode three-occurrence contract",
-      "witness": {
-        "from": "sha256:bdeb48916ad1b435b182abf6dd3720d89f7178b3a618467bb7565c4905b7a51f",
-        "to": "sha256:c51b48203d3bd69b5593ba201af76f5e42d6d7d60ffe051bb710291367b6fdfd"
-      }
-    },
-    {
-      "oldId": "release.m383",
-      "newId": "release.m676",
-      "reason": "GitHub channel mutation now targets the current exact environment handoff",
-      "witness": {
-        "from": "sha256:e7203ee4bbc96d1e3d867f88b7ed1f75fbac3fff60716fbbc986a5c6a37e7127",
-        "to": "sha256:3c9c523a285c779a05d2d776278bbfd60be53564a627e5098ab4918bc613472c"
-      }
-    },
-    {
-      "oldId": "release.m384",
-      "newId": "release.m677",
-      "reason": "GitHub channel invocation now references the successor create-channel source identity",
-      "witness": {
-        "from": "sha256:acb27adb1f62c4f178bda94207786bf5e8e3fb30828e9e90a8949f7ca0b6a76f",
-        "to": "sha256:390b8827b6269a9594d20ccede64ee62bbaf35bec260385f27580e62466f417a"
-      }
-    },
-    {
-      "oldId": "release.m386",
-      "newId": "release.m678",
-      "reason": "GitHub release visibility mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:fe9946a8163273aba4612c4625aaa307b7b930a214e4fe1a86d8d914c18f86ad",
-        "to": "sha256:6494f0060d7800b75825ea7e4a6ec012fb6a31e88d45f068d2afe1a0a26a4c36"
-      }
-    },
-    {
-      "oldId": "release.m436",
-      "newId": "release.m679",
-      "reason": "GitHub release transaction mutation now uses the current fifteen-occurrence cardinality",
-      "witness": {
-        "from": "sha256:be83ea167030d89c8a5603985d50e1694916a4f5ad2d39c62ba1dec9a8ded9d7",
-        "to": "sha256:c229e46b57e457461b4ef3f4c92acd1c172431845ac683c0f29f0b8a914ef8cc"
-      }
-    },
-    {
-      "oldId": "release.m437",
-      "newId": "release.m680",
-      "reason": "GitHub channel transaction mutation now targets the current exact environment handoff",
-      "witness": {
-        "from": "sha256:5bfdfea280b2696f10fd54b5d1d2f7476cad030739ca5f232738c4c12f1dd695",
-        "to": "sha256:3f6010076e1ef4fe718dc9233226fc098c4c9c1222bfd0b9a6a50b8e4b42f1ba"
-      }
-    },
-    {
-      "oldId": "release.m438",
-      "newId": "release.m681",
-      "reason": "GitHub channel transaction now references the successor create-channel source identity",
-      "witness": {
-        "from": "sha256:3e6b30f3a1109948553f077b56fb3761fc56003395f861b583b35447d3904323",
-        "to": "sha256:00f543a3efe34de6c821dabf415e2d1c892fed8725cc16165c17e746e4f0c5df"
-      }
-    },
-    {
-      "oldId": "release.m477",
-      "newId": "release.m695",
-      "reason": "test fail-open mutation now binds the reviewed 20-minute full-suite boundary",
-      "witness": {
-        "from": "sha256:46d6c8c3c0863c7c28c343d14a461ac59bf350e5554e949f9412b50294fd1594",
-        "to": "sha256:5db77e350c1b028535f7e35d9d7b313ebfcf9ef6886ebf2c57c27c4affc87807"
-      }
-    },
-    {
-      "oldId": "release.m504",
-      "newId": "release.m684",
-      "reason": "package consumer command mutation now uses the current exact command fragments",
-      "witness": {
-        "from": "sha256:8ea563d1644852b0a0f8a7fe5ec50551d68dcd54fb2dcbfce12bcd892dbe6762",
-        "to": "sha256:72d2d235b3dd4796020f9aa967c3a5754898fafbdf420f6940c2987124847cd3"
-      }
-    },
-    {
-      "oldId": "release.m468",
-      "newId": "release.m696",
-      "reason": "Basic Node-server negative control now mutates the patched 2.1.3 identity",
-      "witness": {
-        "from": "sha256:5b45ce1125d67bfe85b1720b2d56edcc674ff095a18e31052051d6e673fe9cd1",
-        "to": "sha256:11794dc0dbb484b6ef55f1551f07cb7d01d967b0ad050113245b102cff8d3092"
-      }
+      "oldId": "release.m464",
+      "reason": "the npm publication and MCP Registry steps no longer exist in the release workflow",
+      "witness": "sha256:2a73d08c05ee98101ccfc813d40381e261ff56404659e4d013da8d807037b3cc"
     }
   ],
   "newIdentities": [
@@ -2444,41 +2725,6 @@
       "witness": "sha256:d28ba2fae602253cfee39b6a8ac5eadb27b3801914283e8b888d717a86c6b848"
     },
     {
-      "id": "release.m583",
-      "reason": "split workflow gained an npm job-identity negative root",
-      "witness": "sha256:b2ba6dfcd87c7b7cdd04a10ccf5febb6700c1d718f974f2068513973935ade18"
-    },
-    {
-      "id": "release.m584",
-      "reason": "split workflow gained an npm publication-step identity negative root",
-      "witness": "sha256:30218f3ed06e6f97c19e736bf3c92544f27151ae61a4a18b796e4f455b93ae62"
-    },
-    {
-      "id": "release.m585",
-      "reason": "split workflow gained an npm verify-dependency negative root",
-      "witness": "sha256:02571da9e0a52dcc477f634668c5d87b0b3a582af44c295832c52e0fb06c215f"
-    },
-    {
-      "id": "release.m586",
-      "reason": "split workflow gained a GitHub-after-npm dependency negative root",
-      "witness": "sha256:a04b66e114cc46a8aecc4efd9fc41715bf5e841768e33d402af0f4fe503273a6"
-    },
-    {
-      "id": "release.m587",
-      "reason": "split workflow gained a registry-after-GitHub dependency negative root",
-      "witness": "sha256:119a24f7c03270c2c6735655432dbd808cd1faf8eb9e234029cd04fee0d869f8"
-    },
-    {
-      "id": "release.m588",
-      "reason": "split workflow gained a stable-only registry condition negative root",
-      "witness": "sha256:1f79546233106f1a57476f8aaf034fbfa591345a585f33cf72844173d27351f6"
-    },
-    {
-      "id": "release.m589",
-      "reason": "split workflow gained a protected npm environment identity negative root",
-      "witness": "sha256:ef1853494c38483e5575c933eafa977ed5f29e7acfcffaa0225fe9664fddf2e4"
-    },
-    {
       "id": "release.m590",
       "reason": "split workflow gained a root-permissions closure negative root",
       "witness": "sha256:643d4fdd48ee7869f2d018f871db316cb048a93212b834724e72c7f45d37255b"
@@ -2486,127 +2732,42 @@
     {
       "id": "release.m591",
       "reason": "split handoff gained a digest-comparison direction negative root",
-      "witness": "sha256:f337edc8e05e86df237d9b6f06d7721f59de58d73094e0dbb8687583be66aefb"
+      "witness": "sha256:89ca248c5506f210e1ac53485320711663eeb224da8c29b0d0b8a2c444a9fd59"
     },
     {
       "id": "release.m592",
       "reason": "split handoff gained an inner-checksum bypass negative root",
-      "witness": "sha256:c96114077e175c266e81de85d6d0a98eefa93253b6b54e2e07abd774a2cd450c"
+      "witness": "sha256:2d7d2e0a8e63920b87ee3ffbc200eb72c4d47fbbe5e9ac691e382b733ef38b2f"
     },
     {
       "id": "release.m593",
       "reason": "split handoff gained a closed-inventory negative root",
-      "witness": "sha256:d44f71148ca1296594b7484d0bc7bd498681ae3a35e9b55f5debaf68e40995d7"
+      "witness": "sha256:f544655b03f5a79d727266feef2607e805df829323997ae2f34e81ef3cbdb84f"
     },
     {
       "id": "release.m594",
       "reason": "privileged split jobs gained a checkout-prohibition negative root",
-      "witness": "sha256:86fa85f62159209a0426d0001905bb36d0d8c4f2b061f066c663783c24d7f957"
+      "witness": "sha256:6217baa4101133bc29d678a73b15832dd25d57a4745b6682632b140e29b3167b"
     },
     {
       "id": "release.m595",
       "reason": "privileged split jobs gained an unreviewed-command negative root",
-      "witness": "sha256:b25e94b682d8d1c5411d2ac369a298dcf44b85041001d869a3b4365d113f993d"
+      "witness": "sha256:63788f59fd091fe038bd2e22bdc23f15be3723a5f5998d943268cf619ebc12c4"
     },
     {
       "id": "release.m596",
       "reason": "privileged split jobs gained a reviewed-source digest negative root",
-      "witness": "sha256:340a6d74b62b8da34b0084cd8aecaf8b7ad7e6bf74680b438d6ee5578127481e"
+      "witness": "sha256:66cc3d1901b6df48ad4acabf9ef621dcba6868dd1210cebfd8d2989b4b297e7c"
     },
     {
       "id": "release.m597",
       "reason": "privileged split jobs gained an exact-shell negative root",
-      "witness": "sha256:c611efd143e46f4d55a7513929e01a6320b5cc21b5d152891e7e852dde650aa1"
+      "witness": "sha256:e090a7eace303097554f9ceba920fd7120a77e74dc3c1bbff598e2a44bd01d0d"
     },
     {
       "id": "release.m598",
       "reason": "privileged split jobs gained a conditional-skip negative root",
-      "witness": "sha256:dd90ffe49fcca997bba7efac1c1ff0d5a7e708e784399051c966ac7628418337"
-    },
-    {
-      "id": "release.m599",
-      "reason": "Trusted Publishing gained a static npm-token negative root",
-      "witness": "sha256:cb0a22cf90484219c59ce45d9f8e70166da81bd2f21a4c901b525b7e0dd7569f"
-    },
-    {
-      "id": "release.m685",
-      "reason": "Trusted Publishing gained an explicit provenance-flag negative root",
-      "witness": "sha256:a06fedb6addd8dd0db2b301ca333012a35e049f64820ce6b476d257615faea0a"
-    },
-    {
-      "id": "release.m686",
-      "reason": "Trusted Publishing gained a provenance-environment downgrade negative root",
-      "witness": "sha256:eb40fa6a7c2dd76af09f12dd45338428f91b82b4b578ba85262645577a211340"
-    },
-    {
-      "id": "release.m687",
-      "reason": "Trusted Publishing gained an NPM identity-token unset negative root",
-      "witness": "sha256:e1e354dbe591a13820557c4961bd9ec558f7d45fa5588784dd9fc3108ee397cb"
-    },
-    {
-      "id": "release.m688",
-      "reason": "Trusted Publishing gained an NPM identity-token step-environment negative root",
-      "witness": "sha256:b7f83780aa8380b9207821884558eb1b4464ae9c0542924893d57f0658ee7a3c"
-    },
-    {
-      "id": "release.m689",
-      "reason": "Trusted Publishing gained a Sigstore identity-token unset negative root",
-      "witness": "sha256:67785189b2d63e2e220f4bbeafcf69917cfaa3a213e4e62cea37d1f0fbb1a0c6"
-    },
-    {
-      "id": "release.m690",
-      "reason": "Trusted Publishing gained a Sigstore identity-token step-environment negative root",
-      "witness": "sha256:df03bf9a96cc92dfff47c3d5e3490c0fb02f03530af5b95d769772f66476a7b5"
-    },
-    {
-      "id": "release.m691",
-      "reason": "Trusted Publishing gained a GitLab CI provider-carrier unset negative root",
-      "witness": "sha256:37920656fdc60ccbd26b408b1307f0ba8f136f57a101cafb4aa81d0454cd103c"
-    },
-    {
-      "id": "release.m692",
-      "reason": "Trusted Publishing gained a GitLab CI provider-carrier step-environment negative root",
-      "witness": "sha256:79c9595f39c7c058d81b690ba4719238363ed76c249bd596881aa2cf07c53770"
-    },
-    {
-      "id": "release.m693",
-      "reason": "Trusted Publishing gained a provenance-config scrub negative root",
-      "witness": "sha256:a30a36f0147a00f188bb1d4d57e96f33e5a7abb402b4fe8e45af9bbb6f302852"
-    },
-    {
-      "id": "release.m600",
-      "reason": "Trusted Publishing gained a provenance-file config scrub negative root",
-      "witness": "sha256:81bfb70486c0c7ac66c566df46522042d436e2708991f18d3743b1d3cf0e5a3e"
-    },
-    {
-      "id": "release.m601",
-      "reason": "Trusted Publishing gained an ignore-scripts negative root",
-      "witness": "sha256:3bdd875b2a0b82354188c58db3a6bfb943c1570ac0092bc35c516648438790d6"
-    },
-    {
-      "id": "release.m602",
-      "reason": "Trusted Publishing gained an absolute tarball-path negative root",
-      "witness": "sha256:e8477daab0293908ee9d75ff3a670ebfac15ba64df2a1862ab76c66d862d11d3"
-    },
-    {
-      "id": "release.m603",
-      "reason": "Trusted Publishing gained a single-publish negative root",
-      "witness": "sha256:0a3e4b4c378413aabb13793c5a6c85fd7dbc74ff9a70349ac25c50a88dec88ec"
-    },
-    {
-      "id": "release.m604",
-      "reason": "MCP Registry publication gained a publisher-digest negative root",
-      "witness": "sha256:fa957edf8f96ea552f08ad607f3086a91d31b1d4794a0795eb891ec4d6549985"
-    },
-    {
-      "id": "release.m605",
-      "reason": "MCP Registry publication gained an OIDC-registry identity negative root",
-      "witness": "sha256:2386420844e963efa2abd62a001dc608ae459454635abcca0a0bc5d36a8975df"
-    },
-    {
-      "id": "release.m606",
-      "reason": "MCP Registry publication gained a convergence-phase negative root",
-      "witness": "sha256:b26bd96b1d4511e0950b13bca64f20cac756e1610aacc1ad5517273b83a3cea5"
+      "witness": "sha256:e535c8fce7216bcd32b19fa0fde60af2ca5a42d17c1933c4ea52c0099d5d46c8"
     },
     {
       "id": "release.m607",
@@ -2619,49 +2780,29 @@
       "witness": "sha256:4a655845c83aa685fb9ca617aa26f1b74f818aa377c23714b3ecfae9b0f6ab5d"
     },
     {
-      "id": "release.m609",
-      "reason": "MCP Registry publication gained a continue-on-error negative root",
-      "witness": "sha256:97a838e0f37fcfc624f7fd1ce64fd50401e884bf2892c8b4977e7aeac79f2e5c"
-    },
-    {
-      "id": "release.m610",
-      "reason": "npm publication gained a hosted-runner negative root",
-      "witness": "sha256:eb32204902eeda1138bd3bfc089bb69728c1cdc1fec3a0ef7f590b2edce29222"
-    },
-    {
       "id": "release.m611",
       "reason": "all split handoffs gained a digest-comparison negative root",
-      "witness": "sha256:543254da2cdac33cc5b8d6725bc8cbb464a75f0354d123dcf70ecd87d62a5dcc"
+      "witness": "sha256:b7a069247f83919254067248622691f611bff185de90d1b40138d42af4261c07"
     },
     {
       "id": "release.m612",
       "reason": "all split handoffs gained an inner-checksum negative root",
-      "witness": "sha256:40f3bc80e6057a1431f7a98cba141e814aa7700f84929e0a3ec3ed43adb8a7f7"
+      "witness": "sha256:ebdb6fd0ab1e745797eb2e0213a8328708556d64fc7fb70220aeeab39958aaa0"
     },
     {
       "id": "release.m613",
       "reason": "all split handoffs gained a zip-inventory negative root",
-      "witness": "sha256:50f41a447dfbc7d9914b9fe33b77897fefcc8a4a95fbdbe6162fc4428b80178a"
+      "witness": "sha256:7bd124b159d32c62d5e91b129debd5d617c5607f98e09f873b29755696dc8c5c"
     },
     {
       "id": "release.m614",
       "reason": "split handoff inventory gained a source-dependent extra-file negative root",
-      "witness": "sha256:e2100a3403167123e3a5023d04ea25a36f28462a4846da598dcff7c04db32e89"
+      "witness": "sha256:29fecdf92a914c4aec95c4cc81967378c4b784e15cfe574ca79f2cbc1948d6ac"
     },
     {
       "id": "release.m615",
       "reason": "split handoff inventory gained an injected-file source dependency",
       "witness": "sha256:88c7d50538871f4e7bce5c3cdc42f5dfcb53f5b0197ad0030e19096f3270e425"
-    },
-    {
-      "id": "release.m616",
-      "reason": "npm publication gained an immutable npm-binary negative root",
-      "witness": "sha256:45aa3e61f86223ae033fbd9d52ab6ac9fe269b452df4a9c0755e39fb4da7ea83"
-    },
-    {
-      "id": "release.m617",
-      "reason": "npm publication gained an immutable tarball-binding negative root",
-      "witness": "sha256:c9332bcc69b7b29fa77ac35dce0cb88e8c7184ce4c9783d91948f2bd283f22a1"
     },
     {
       "id": "release.m618",
@@ -2704,22 +2845,42 @@
       "witness": "sha256:8ab27b690525077943998f84adaef7d98f5402065eac1ed4dd0693917b1fd294"
     },
     {
-      "id": "release.m626",
-      "reason": "npm setup-node gained an environment injection negative root",
-      "witness": "sha256:63172714c51049c48cd0c9d1b663bce22bc07b0011bd3b6034fb90c04629c6d2"
-    },
-    {
       "id": "release.m627",
       "reason": "split handoff gained a transaction-source digest negative root",
-      "witness": "sha256:96d3b991106a3d26f0140ea4eaa115d505768ef268f99e25c07ae5fe2f813788"
+      "witness": "sha256:a3abb5d73dab50d1b4ba773e8ff18cc07fc67c42575f2e3c01585f004901572d"
+    },
+    {
+      "id": "release.m702",
+      "reason": "GitHub Release asset inventory gained a dropped-asset negative root",
+      "witness": "sha256:751756d171b66bb311f40807a45e4dd312e5e6b55b07b4a695ab37ed39f3ff93"
+    },
+    {
+      "id": "release.m703",
+      "reason": "Full release archive gained an unbound canonical manifest negative root",
+      "witness": "sha256:31a04359d2124b75a33f88487d3be9aa02cde3d3ddd0eb45e814ae2fce134b7d"
+    },
+    {
+      "id": "release.m704",
+      "reason": "GitHub Release job gained an extra dependency negative root",
+      "witness": "sha256:784461429d6f608edca4d5e093095d5983daaba0f574ce8ebd850f0146481119"
+    },
+    {
+      "id": "release.m705",
+      "reason": "release transaction gained an external npm publication negative root",
+      "witness": "sha256:9f275ef598e5f4517524c2139e37e3c5f3358ad015d952ccea7250d10610ddfd"
+    },
+    {
+      "id": "release.m706",
+      "reason": "release transaction gained a release directive read negative root",
+      "witness": "sha256:80a9d4259b21ff0d943ff1c58dd3ee27b8e0244a14867cc083f5707a80b10823"
     }
   ],
   "current": {
-    "matrixSourceSha256": "e59f184873bf1db8581da11206a600ebf1946385531f87b25e409142f650aea5",
-    "matrixSliceSha256": "7a06551e6d854136d56c881a7b18944e16ac1866277a5999c5fada74b42a72de",
-    "legacyCount": 523,
-    "declarativeCount": 94,
-    "sourceCount": 33,
-    "identityCount": 617
+    "matrixSourceSha256": "d27aeff39f3ff0c55b9c47eb0950b95bd73234f67ca0bcbf23aaea4e99ac4977",
+    "matrixSliceSha256": "34f97756030b35689e2ba72b5cde1150b9bfb0f330dcbb2975ced30c0cc502b4",
+    "legacyCount": 330,
+    "declarativeCount": 0,
+    "sourceCount": 27,
+    "identityCount": 330
   }
 }

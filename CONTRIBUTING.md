@@ -86,10 +86,13 @@ git push origin vX.Y.Z
 ```
 
 The push of a `v*` tag triggers `.github/workflows/release.yml`, which runs
-lint + build + test then `npm publish --provenance`. Manual `npm publish`
-is no longer needed; `prepublishOnly` is still a local backstop.
+lint + build + test and then publishes the GitHub Release. npm publication and
+MCP Registry publication are retired: the release ships 8 GitHub Release assets (from the next tag onward; the published `v4.0.0-rc.9` release predates this and carries the 6 Basic assets only)
+(the MCPB Basic bundle and the full distribution archive, each with a checksum,
+plus content manifest, SBOM, third-party licenses and a build/release
+provenance record). No manual publish step is needed.
 
-Since v3.7.14, the GitHub Release is auto-created by the same workflow —
-notes are extracted from the matching `## [X.Y.Z]` section in CHANGELOG.md,
-prereleases (rc / alpha / beta) get the `--prerelease` flag, stable
-versions land as Latest. No manual `gh release create` needed.
+The GitHub Release is auto-created by the same workflow — notes are extracted
+from the matching `## [X.Y.Z]` section in CHANGELOG.md, prereleases
+(rc / alpha / beta) are marked as prereleases, stable versions land as Latest.
+No manual `gh release create` needed.

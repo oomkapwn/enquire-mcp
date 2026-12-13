@@ -1,4 +1,4 @@
-name: Release to npm
+name: Release to GitHub
 
 on:
   push:
@@ -24,7 +24,6 @@ jobs:
       tag: ${{ steps.handoff.outputs.tag }}
       source_sha: ${{ steps.handoff.outputs.source_sha }}
       channel: ${{ steps.handoff.outputs.channel }}
-      npm_publication: ${{ steps.dist_tag.outputs.npm_publication }}
       build_run_id: ${{ steps.mcpb_candidate.outputs.build_run_id }}
       npm_build_run_attempt: ${{ steps.mcpb_candidate.outputs.npm_build_run_attempt }}
       release_body_sha256: ${{ steps.release_body.outputs.sha256 }}
@@ -581,7 +580,7 @@ jobs:
           echo "npm_artifact_digest=$PINNED_NPM_ARTIFACT_DIGEST" >> "$GITHUB_OUTPUT"
       - name: Re-verify exact CI-gated Basic MCPB release asset
         run: npm run mcpb:verify
-      - name: Resolve npm dist-tag from version
+      - name: Resolve release channel from version
         id: dist_tag
         # v2.0.0-beta.2 P0 fix: resolve the complete prerelease shape instead
         # of the old suffix regex `-([a-z]+)\.[0-9]+$`, which misrouted
@@ -601,46 +600,7 @@ jobs:
             console.log(releaseChannelForVersion(v));
           ")
           echo "tag=$CHANNEL" >> "$GITHUB_OUTPUT"
-          # D-98 (2026-12-11): one reviewed, version-bound directive may decline the
-          # registry publication for exactly this release. No file = publish, exactly as
-          # before. A directive naming another version fails closed, so a stale decline
-          # can never silently apply to a later release; a stable channel can never
-          # decline because the MCP Registry record is validated against the published
-          # package.
-          DIRECTIVE_PATH=".github/release-directive.json"
-          NPM_PUBLICATION="publish"
-          if [ -f "$DIRECTIVE_PATH" ]; then
-            if ! /usr/bin/jq -e '
-              type == "object" and
-              (keys | sort) == ["npmPublication", "reason", "schemaVersion", "version"] and
-              .schemaVersion == 1 and
-              (.version | type == "string") and
-              (.npmPublication == "publish" or .npmPublication == "declined") and
-              (.reason | type == "string" and length > 0)
-            ' "$DIRECTIVE_PATH" >/dev/null; then
-              echo "::error::Release publication directive $DIRECTIVE_PATH is malformed; refusing to guess"
-              exit 1
-            fi
-            DIRECTIVE_VERSION=$(/usr/bin/jq -er '.version' "$DIRECTIVE_PATH")
-            DIRECTIVE_DECISION=$(/usr/bin/jq -er '.npmPublication' "$DIRECTIVE_PATH")
-            if [ "$DIRECTIVE_VERSION" != "$VERSION" ]; then
-              echo "::error::Release publication directive names $DIRECTIVE_VERSION but this release is $VERSION; remove or update $DIRECTIVE_PATH"
-              exit 1
-            fi
-            if [ "$DIRECTIVE_DECISION" = "declined" ]; then
-              if [ "$CHANNEL" = "latest" ]; then
-                echo "::error::A stable release cannot decline the registry publication: the MCP Registry record requires the published package"
-                exit 1
-              fi
-              NPM_PUBLICATION="declined"
-            fi
-          fi
-          echo "npm_publication=$NPM_PUBLICATION" >> "$GITHUB_OUTPUT"
-          if [ "$NPM_PUBLICATION" = "publish" ]; then
-            echo "Publishing $VERSION under dist-tag '$CHANNEL'"
-          else
-            echo "Publication of $VERSION to the registry is declined by $DIRECTIVE_PATH; the GitHub Release proceeds without a published package"
-          fi
+          echo "Publishing $VERSION on the GitHub $CHANNEL channel"
       - name: Prepare deterministic Basic release records
         env:
           BUILD_CI_RUN_ID: ${{ steps.mcpb_candidate.outputs.build_run_id }}
@@ -695,6 +655,29 @@ jobs:
             };
             writeFileSync(output, `${JSON.stringify(provenance, null, 2)}\n`);
           '
+      - name: Prepare deterministic Full release archive
+        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
+        env:
+          BUILD_CI_RUN_ID: ${{ steps.mcpb_candidate.outputs.build_run_id }}
+          NPM_BUILD_RUN_ATTEMPT: ${{ steps.mcpb_candidate.outputs.npm_build_run_attempt }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          SOURCE_SHA=$(git rev-parse HEAD)
+          FULL_ASSET="artifacts/enquire-mcp-full-$VERSION.tgz"
+          if [ -e "$FULL_ASSET" ] || [ -e "$FULL_ASSET.sha256" ]; then
+            echo "::error::Full release archive target already exists"
+            exit 1
+          fi
+          # The Full archive is the exact canonical Linux archive bytes; the
+          # manifest receipt proves source SHA, run id, run attempt, digests and
+          # the packed inventory for the published copy, not only for the CI copy.
+          cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"
+          node scripts/npm-package-artifact.mjs verify \
+            npm-package/npm-package-manifest.json "$FULL_ASSET" \
+            "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"
+          FULL_SHA256=$(sha256sum "$FULL_ASSET" | awk '{print $1}')
+          printf '%s  %s\n' "$FULL_SHA256" "$(basename "$FULL_ASSET")" > "$FULL_ASSET.sha256"
       - name: Materialize bounded GitHub Release body
         id: release_body
         shell: "/bin/bash --noprofile --norc -p -e -o pipefail {0}"
@@ -732,7 +715,7 @@ jobs:
             printf 'bytes=%s\n' "$RECEIPT_BYTES"
             printf 'chars=%s\n' "$RECEIPT_CHARS"
           } >> "$GITHUB_OUTPUT"
-      - name: Preflight existing GitHub release and every Basic asset before npm
+      - name: Preflight existing GitHub release and every release asset
         shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
         env:
           BASH_ENV: ""
@@ -887,16 +870,25 @@ jobs:
           CONTENT="artifacts/enquire-mcp-basic-$VERSION.content-manifest.json"
           SBOM="artifacts/enquire-mcp-basic-$VERSION.sbom.cdx.json"
           LICENSES="artifacts/enquire-mcp-basic-$VERSION.third-party-licenses.json"
+          FULL="artifacts/enquire-mcp-full-$VERSION.tgz"
+          # The one reviewed asset inventory of this step: every GitHub Release
+          # asset is enumerated exactly once, in publication order.
+          RELEASE_ASSETS=("$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" \
+            "$ASSET.provenance.json" "$FULL" "$FULL.sha256")
           # Frozen release.m389 identity anchor only: awk -v heading="## [$VERSION] — "
           NOTES="$MCPB_RELEASE_BODY_PATH"
           release_state() {
+            local RELEASE_ASSET_NAMES=()
+            local LOCAL_ASSET
+            for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+              RELEASE_ASSET_NAMES+=("$(basename "$LOCAL_ASSET")")
+            done
             EXPECTED_RELEASE_NAME="$TAG" EXPECTED_RELEASE_BODY="$NOTES" \
               EXPECTED_RELEASE_BODY_SHA256="$MCPB_RELEASE_BODY_SHA256" \
               EXPECTED_RELEASE_BODY_BYTES="$MCPB_RELEASE_BODY_BYTES" \
               EXPECTED_RELEASE_BODY_CHARS="$MCPB_RELEASE_BODY_CHARS" \
               node scripts/check-release-integrity.mjs release-state "$TAG" "$EXPECTED_PRERELEASE" \
-              "$(basename "$ASSET")" "$(basename "$ASSET.sha256")" "$(basename "$CONTENT")" \
-              "$(basename "$SBOM")" "$(basename "$LICENSES")" "$(basename "$ASSET.provenance.json")"
+              "${RELEASE_ASSET_NAMES[@]}"
           }
           assert_remote_tag_identity() {
             if ! TAG_REF_JSON=$(gh_read api \
@@ -949,7 +941,7 @@ jobs:
             node scripts/check-release-integrity.mjs channel-advance \
               "$VERSION" "$CURRENT_LATEST_VERSION" "${{ steps.dist_tag.outputs.tag }}"
           }
-          for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASSET.provenance.json"; do
+          for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
             if [ ! -f "$LOCAL_ASSET" ] || [ -L "$LOCAL_ASSET" ]; then
               echo "::error::Preflight asset is missing, non-regular, or a symlink: $LOCAL_ASSET"
               exit 1
@@ -1002,18 +994,18 @@ jobs:
               echo "::error::GitHub release absence did not reach six authoritative observations"
               exit 1
             fi
-            echo "::warning::Release $TAG is absent before npm ($RELEASE_ABSENCE_OBSERVATIONS/6 confirmations); retrying in 5s"
+            echo "::warning::Release $TAG is absent before publication ($RELEASE_ABSENCE_OBSERVATIONS/6 confirmations); retrying in 5s"
             sleep 5
           done
           if [ "$RELEASE_COUNT" -eq 0 ]; then
             if [ "$RELEASE_ABSENCE_OBSERVATIONS" -ne 6 ]; then
-              echo "::error::GitHub release absence was not confirmed before npm publication"
+              echo "::error::GitHub release absence was not confirmed before publication"
               exit 1
             fi
             RELEASE_ACTION=$(printf '%s' '{"release":null,"assets":[]}' | release_state | jq -r '.action')
             if [ "$RELEASE_ACTION" != "create_draft" ]; then exit 1; fi
             assert_stable_github_advance
-            echo "No existing GitHub release; validated post-npm draft creation path"
+            echo "No existing GitHub release; validated draft creation path"
             exit 0
           fi
           RELEASE_JSON=$(printf '%s' "$RELEASES" | jq --arg tag "$TAG" \
@@ -1024,7 +1016,7 @@ jobs:
           RELEASE_DRAFT=$(printf '%s' "$RELEASE_JSON" | jq -r '.draft')
           if [ "$RELEASE_PRERELEASE" != "$EXPECTED_PRERELEASE" ] || \
              { [ "$RELEASE_DRAFT" != "true" ] && [ "$RELEASE_DRAFT" != "false" ]; }; then
-            echo "::error::Existing GitHub release identity differs before npm publication"
+            echo "::error::Existing GitHub release identity differs before publication"
             exit 1
           fi
           ASSET_PAGES=$(gh_read api --paginate --slurp \
@@ -1043,7 +1035,7 @@ jobs:
              [ "${{ steps.dist_tag.outputs.tag }}" = "latest" ]; then
             LATEST_TAG=$(gh_read api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name')
             if [ "$LATEST_TAG" != "$TAG" ]; then
-              echo "::error::Existing stable release $TAG is not GitHub's latest release before npm publication"
+              echo "::error::Existing stable release $TAG is not GitHub's latest release before publication"
               exit 1
             fi
           fi
@@ -1052,21 +1044,23 @@ jobs:
           fi
           ACTUAL_COUNT=$(printf '%s' "$REMOTE_ASSETS" | jq 'length')
           while IFS= read -r REMOTE_NAME; do
-            if [ "$REMOTE_NAME" != "$(basename "$ASSET")" ] && \
-               [ "$REMOTE_NAME" != "$(basename "$ASSET.sha256")" ] && \
-               [ "$REMOTE_NAME" != "$(basename "$CONTENT")" ] && \
-               [ "$REMOTE_NAME" != "$(basename "$SBOM")" ] && \
-               [ "$REMOTE_NAME" != "$(basename "$LICENSES")" ] && \
-               [ "$REMOTE_NAME" != "$(basename "$ASSET.provenance.json")" ]; then
+            EXPECTED_NAME_MATCH=0
+            for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+              if [ "$REMOTE_NAME" = "$(basename "$LOCAL_ASSET")" ]; then
+                EXPECTED_NAME_MATCH=1
+                break
+              fi
+            done
+            if [ "$EXPECTED_NAME_MATCH" -ne 1 ]; then
               echo "::error::Existing release contains unexpected preflight asset $REMOTE_NAME"
               exit 1
             fi
           done < <(printf '%s' "$REMOTE_ASSETS" | jq -r '.[].name')
-          if [ "$RELEASE_DRAFT" = "false" ] && [ "$ACTUAL_COUNT" -ne 6 ]; then
-            echo "::error::Published release is partial before npm publication"
+          if [ "$RELEASE_DRAFT" = "false" ] && [ "$ACTUAL_COUNT" -ne 8 ]; then
+            echo "::error::Published release is partial before publication"
             exit 1
           fi
-          for LOCAL_ASSET in "$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" "$ASSET.provenance.json"; do
+          for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
             NAME=$(basename "$LOCAL_ASSET")
             MATCH_COUNT=$(printf '%s' "$REMOTE_ASSETS" | jq --arg name "$NAME" \
               '[.[] | select(.name == $name)] | length')
@@ -1086,7 +1080,7 @@ jobs:
             gh_read api -H "Accept: application/octet-stream" \
               "repos/${{ github.repository }}/releases/assets/$REMOTE_ID" > "$PREFLIGHT_DIR/$NAME"
             if ! cmp -s "$LOCAL_ASSET" "$PREFLIGHT_DIR/$NAME"; then
-              echo "::error::Existing release asset $NAME differs before npm publication"
+              echo "::error::Existing release asset $NAME differs before publication"
               exit 1
             fi
           done
@@ -1108,7 +1102,7 @@ jobs:
           cp -- package.json server.json "$HANDOFF_ROOT/"
           cp -- "$RELEASE_BODY" "$HANDOFF_ROOT/release-notes.md"
           cp -- npm-package/enquire-mcp-npm.tgz npm-package/npm-package-manifest.json "$HANDOFF_ROOT/npm-package/"
-          cp -- artifacts/enquire-mcp-basic-* "$HANDOFF_ROOT/artifacts/"
+          cp -- artifacts/enquire-mcp-basic-* artifacts/enquire-mcp-full-* "$HANDOFF_ROOT/artifacts/"
           cp -- scripts/check-release-integrity.mjs scripts/npm-package-artifact.mjs "$HANDOFF_ROOT/scripts/"
           cp -- scripts/lib/entrypoint.mjs "$HANDOFF_ROOT/scripts/lib/"
           cp -- .github/scripts/release-mcpb-github-transaction.sh "$HANDOFF_ROOT/.github/scripts/"
@@ -1136,890 +1130,13 @@ jobs:
           include-hidden-files: true
           retention-days: 2
           compression-level: 0
-  npm_publish:
-    name: Publish npm with protected Trusted Publishing OIDC
-    needs:
-      - verify
-    runs-on: ubuntu-latest
-    # D-98: the job is skipped only when the verified handoff carries an explicit,
-    # version-bound decline for this exact release. Every other release publishes.
-    if: ${{ needs.verify.outputs.npm_publication == 'publish' }}
-    timeout-minutes: 120
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    environment:
-      name: npm-publish
-    outputs:
-      provenance_verified: ${{ steps.npm_provenance.outputs.verified }}
-    steps:
-      - name: Download and verify exact release handoff
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        env:
-          BASH_ENV: ''
-          ENV: ''
-          SHELLOPTS: ''
-          PS4: ''
-          GH_HOST: github.com
-          GH_ENTERPRISE_TOKEN: ''
-          GITHUB_ENTERPRISE_TOKEN: ''
-          GH_TOKEN: ${{ github.token }}
-          HANDOFF_ARTIFACT_ID: ${{ needs.verify.outputs.handoff_artifact_id }}
-          EXPECTED_HANDOFF_DIGEST: ${{ needs.verify.outputs.handoff_digest }}
-          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
-          EXPECTED_TAG: ${{ needs.verify.outputs.tag }}
-          EXPECTED_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
-          EXPECTED_CHANNEL: ${{ needs.verify.outputs.channel }}
-        run: |-
-          set -euo pipefail
-          builtin unset -v https_proxy http_proxy all_proxy
-          builtin umask 077
-          GH_BIN=$(type -P gh)
-          TIMEOUT_BIN=$(type -P timeout)
-          HANDOFF_ZIP="$RUNNER_TEMP/release-handoff.zip"
-          HANDOFF_ROOT="$RUNNER_TEMP/release-handoff"
-          if [ -e "$HANDOFF_ZIP" ] || [ -e "$HANDOFF_ROOT" ]; then
-            echo "::error::Release handoff target already exists"
-            exit 1
-          fi
-          "$TIMEOUT_BIN" --kill-after=10s 120s "$GH_BIN" api -H "Accept: application/vnd.github+json" \
-            "repos/$GITHUB_REPOSITORY/actions/artifacts/$HANDOFF_ARTIFACT_ID/zip" > "$HANDOFF_ZIP"
-          if [[ ! "$EXPECTED_HANDOFF_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Verify-job handoff digest is not the upload-artifact 64-hex wire format"
-            exit 1
-          fi
-          ACTUAL_HANDOFF_DIGEST="$(sha256sum "$HANDOFF_ZIP" | awk '{print $1}')"
-          if [ "$ACTUAL_HANDOFF_DIGEST" != "$EXPECTED_HANDOFF_DIGEST" ]; then
-            echo "::error::Downloaded handoff digest differs from verify-job identity"
-            exit 1
-          fi
-          python3 - "$HANDOFF_ZIP" "$HANDOFF_ROOT" "$EXPECTED_VERSION" <<'PY'
-          import os
-          import stat
-          import sys
-          import zipfile
-          from pathlib import PurePosixPath
-          archive, root, version = sys.argv[1:]
-          expected = {
-              "handoff.json",
-              "release-files.sha256",
-              "package.json",
-              "server.json",
-              "release-notes.md",
-              "npm-package/enquire-mcp-npm.tgz",
-              "npm-package/npm-package-manifest.json",
-              "scripts/check-release-integrity.mjs",
-              "scripts/npm-package-artifact.mjs",
-              "scripts/lib/entrypoint.mjs",
-              ".github/scripts/release-mcpb-github-transaction.sh",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb.sha256",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb.provenance.json",
-              f"artifacts/enquire-mcp-basic-{version}.content-manifest.json",
-              f"artifacts/enquire-mcp-basic-{version}.sbom.cdx.json",
-              f"artifacts/enquire-mcp-basic-{version}.third-party-licenses.json",
-          }
-          with zipfile.ZipFile(archive) as source:
-              infos = source.infolist()
-              names = [info.filename for info in infos]
-              if len(names) != len(set(names)) or set(names) != expected:
-                  raise SystemExit("unexpected release handoff inventory")
-              os.mkdir(root, 0o700)
-              for info in infos:
-                  path = PurePosixPath(info.filename)
-                  mode = info.external_attr >> 16
-                  if path.is_absolute() or ".." in path.parts or "\\" in info.filename:
-                      raise SystemExit("unsafe release handoff path")
-                  if stat.S_IFMT(mode) not in (0, stat.S_IFREG):
-                      raise SystemExit("non-regular release handoff entry")
-                  target = os.path.join(root, *path.parts)
-                  os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
-                  with open(target, "xb") as output:
-                      output.write(source.read(info))
-          PY
-          cd "$HANDOFF_ROOT"
-          sha256sum -c release-files.sha256
-          jq -e --arg version "$EXPECTED_VERSION" --arg tag "$EXPECTED_TAG" \
-            --arg source "$EXPECTED_SOURCE_SHA" --arg channel "$EXPECTED_CHANNEL" \
-            'type == "object" and (keys | sort) ==
-             ["channel","source_sha","tag","version"] and
-             .version == $version and .tag == $tag and .source_sha == $source and .channel == $channel' handoff.json >/dev/null
-      - name: Assert reviewed privileged code identity
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        working-directory: ${{ runner.temp }}/release-handoff
-        run: |-
-          set -euo pipefail
-          {
-            printf '%s  %s\n' '42af7c5c8ffc3519dec9c33487d67bfdef52ebf8d7d417baeb8cdea07ad21879' 'scripts/check-release-integrity.mjs'
-            printf '%s  %s\n' '673b0c2ad935b052f348c7a63e8c1b464dd944520ebcfc62a238b5b4f29df0a8' 'scripts/npm-package-artifact.mjs'
-            printf '%s  %s\n' '31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b' 'scripts/lib/entrypoint.mjs'
-          } | sha256sum -c -
-      - name: Set up Node 24 for npm Trusted Publishing
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-      - name: Publish exact npm tarball with Trusted Publishing or verify rerun
-        id: npm_publication
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        run: >
-          set -euo pipefail
-
-          builtin unset -v https_proxy http_proxy all_proxy
-
-          npm_config_registry="$NPM_CONFIG_REGISTRY"
-
-          npm_config_proxy="$NPM_CONFIG_PROXY"
-
-          npm_config_https_proxy="$NPM_CONFIG_HTTPS_PROXY"
-
-          npm_config_cafile="$NPM_CONFIG_CAFILE"
-
-          npm_config_ca="$NPM_CONFIG_CA"
-
-          npm_config_strict_ssl="$NPM_CONFIG_STRICT_SSL"
-
-          npm_config_globalconfig="$NPM_CONFIG_GLOBALCONFIG"
-
-          npm_config_fetch_timeout="$NPM_CONFIG_FETCH_TIMEOUT"
-
-          npm_config_fetch_retries="$NPM_CONFIG_FETCH_RETRIES"
-
-          export npm_config_registry npm_config_proxy npm_config_https_proxy npm_config_cafile npm_config_ca
-
-          export npm_config_strict_ssl npm_config_globalconfig npm_config_fetch_timeout npm_config_fetch_retries
-
-          GH_CONFIG_DIR=$(/usr/bin/mktemp -d "$RUNNER_TEMP/enquire-gh-config.XXXXXX")
-
-          export GH_CONFIG_DIR
-
-          NPM_CONFIG_USERCONFIG=$(/usr/bin/mktemp "$RUNNER_TEMP/enquire-npmrc.XXXXXX")
-
-          npm_config_userconfig="$NPM_CONFIG_USERCONFIG"
-
-          export NPM_CONFIG_USERCONFIG npm_config_userconfig
-
-          chmod 600 "$NPM_CONFIG_USERCONFIG"
-
-          printf '%s\n' 'registry=https://registry.npmjs.org/' > "$NPM_CONFIG_USERCONFIG"
-
-          NPM_ENV_UNSETS=()
-
-          while IFS='=' read -r NPM_ENV_KEY _; do
-            NPM_ENV_KEY_CANONICAL=${NPM_ENV_KEY,,}
-            NPM_ENV_KEY_CANONICAL=${NPM_ENV_KEY_CANONICAL//-/_}
-            case "$NPM_ENV_KEY_CANONICAL" in
-              npm_config_registry|npm_config_@oomkapwn:registry|npm_config_proxy|npm_config_https_proxy|npm_config_ca|npm_config_cafile|npm_config_strict_ssl|npm_config_fetch_retries|npm_config_fetch_timeout|npm_config_userconfig|npm_config_globalconfig|npm_config_provenance|npm_config_provenance_file)
-                NPM_ENV_UNSETS+=("--unset=$NPM_ENV_KEY")
-                ;;
-            esac
-          done < <(/usr/bin/env)
-
-          PACKAGE_NAME="@oomkapwn/enquire-mcp"
-
-          PACKAGE_URL="https://registry.npmjs.org/%40oomkapwn%2Fenquire-mcp"
-
-          VERSION="$EXPECTED_VERSION"
-
-          SOURCE_SHA="$EXPECTED_SOURCE_SHA"
-
-          TAG="v$VERSION"
-
-          CHANNEL="$EXPECTED_CHANNEL"
-
-          EXPECTED_CHANNEL_VERSION="$VERSION"
-
-          EXPECTED_POST_ACTION="reuse"
-
-          NPM_PUBLISH_ATTEMPTED=false
-
-          NPM_PUBLISH_LOG=""
-
-          NPM_PUBLISH_EXIT=0
-
-          CURL_BIN=$(type -P curl)
-
-          GH_BIN=$(type -P gh)
-
-          NODE_BIN=$(type -P node)
-
-          NPM_BIN=$(type -P npm)
-
-          TIMEOUT_BIN=$(type -P timeout)
-
-          GREP_BIN=$(type -P grep)
-
-          NODE_VERSION=$("$NODE_BIN" -p "process.versions.node")
-
-          NPM_VERSION=$("$NPM_BIN" --version)
-
-          NPM_MINIMUM_VERSION="11.5.1"
-
-          "$NODE_BIN" -e 'const
-          ok=(a,b)=>a.split(".").map(Number).some((n,i,x)=>n>b[i]&&!x.slice(0,i).some((v,j)=>v!==b[j]))||a===b.join(".");
-          if(!ok(process.argv[1],[22,14,0]))process.exit(1)' "$NODE_VERSION"
-
-          "$NODE_BIN" -e 'const a=process.argv[1].split(".").map(Number),b=process.argv[2].split(".").map(Number); for(let
-          i=0;i<3;i++){if(a[i]>b[i])process.exit(0);if(a[i]<b[i])process.exit(1)}' "$NPM_VERSION" "$NPM_MINIMUM_VERSION"
-
-          gh_read() {
-            if [ "${1:-}" != "api" ]; then
-              echo "::error::gh_read accepts read-only gh api calls" >&2
-              return 2
-            fi
-            local argument
-            for argument in "$@"; do
-              case "$argument" in
-                graphql|--method|--method=*|-X*|--input|--input=*|-f*|-F*|--field|--field=*|--raw-field|--raw-field=*)
-                  echo "::error::gh_read rejects mutation-capable gh api arguments" >&2
-                  return 2
-                  ;;
-              esac
-            done
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release deadline is missing or malformed" >&2
-              return 2
-            fi
-            local now remaining
-            if ! now=$(/bin/date +%s) || ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Current epoch is unavailable or malformed" >&2
-              return 2
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            if [ "$remaining" -le 10 ]; then
-              echo "::error::Global 230-minute release deadline reached during a GitHub read" >&2
-              return 124
-            fi
-            local limit=20
-            if [ "$limit" -gt $((remaining - 10)) ]; then limit=$((remaining - 10)); fi
-            "$TIMEOUT_BIN" --kill-after=5s "${limit}s" "$GH_BIN" "$@"
-          }
-
-          PACKUMENT=$(mktemp "$RUNNER_TEMP/enquire-npm-packument.XXXXXX")
-
-          if [ ! -f "$PACKUMENT" ] || [ -L "$PACKUMENT" ]; then
-            echo "::error::npm packument scratch file is missing, non-regular, or a symlink"
-            exit 1
-          fi
-
-          registry_read() {
-            local status request_exit
-            set +e
-            status=$("$TIMEOUT_BIN" --kill-after=5s 35s "$CURL_BIN" --disable --proxy '' \
-              --silent --show-error --connect-timeout 10 --max-time 30 --max-filesize 67108864 --retry 0 \
-              --proto '=https' --tlsv1.2 \
-              --header "Accept: application/json" --header "Cache-Control: no-cache" \
-              --output "$PACKUMENT" --write-out '%{http_code}' "$PACKAGE_URL")
-            request_exit=$?
-            set -e
-            if [ "$request_exit" -ne 0 ] || [ "$status" != "200" ] || \
-               [ ! -s "$PACKUMENT" ] || [ -L "$PACKUMENT" ]; then
-              echo "::warning::npm packument read was not one bounded HTTP 200 (exit=$request_exit status=$status)" >&2
-              return 1
-            fi
-            return 0
-          }
-
-          npm_snapshot() {
-            jq -ce --arg package "$PACKAGE_NAME" --arg version "$VERSION" --arg channel "$CHANNEL" '
-              if type != "object" or .name != $package or (.versions | type) != "object" or
-                 (."dist-tags" | type) != "object" then
-                error("npm packument identity or collection shape is malformed")
-              else
-                (."dist-tags" | has($channel)) as $channelPresent
-                | (if $channelPresent then ."dist-tags"[$channel] else "-" end) as $channelVersion
-                | if ($channelVersion | type) != "string" or ($channelVersion | length) == 0 or
-                     ($channelPresent and ($channelVersion == "-")) then
-                    error("npm channel value is malformed")
-                  elif (.versions | has($version)) then
-                    .versions[$version] as $published
-                    | if ($published | type) != "object" or $published.name != $package or
-                         $published.version != $version or ($published.dist | type) != "object" then
-                        error("npm version identity or dist shape is malformed")
-                      else
-                        {
-                          exists: true,
-                          gitHead: (if ($published | has("gitHead")) then $published.gitHead else null end),
-                          integrity: $published.dist.integrity,
-                          channelVersion: $channelVersion
-                        }
-                      end
-                  else
-                    {exists: false, channelVersion: $channelVersion}
-                  end
-              end
-            ' "$PACKUMENT"
-          }
-
-          tarball_sri() {
-            "$NODE_BIN" -e '
-              const { createHash } = require("node:crypto");
-              const { readFileSync } = require("node:fs");
-              process.stdout.write(`sha512-${createHash("sha512").update(readFileSync(process.argv[1])).digest("base64")}`);
-            ' "$1"
-          }
-
-          require_job_reserve() {
-            local required="$1"
-            local label="$2"
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release deadline is missing or malformed" >&2
-              exit 1
-            fi
-            local now remaining
-            if ! now=$(/bin/date +%s) || ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Current epoch is unavailable or malformed" >&2
-              return 2
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            if [ "$remaining" -lt "$required" ]; then
-              echo "::error::$label requires ${required}s of post-write reserve; only ${remaining}s remain"
-              exit 1
-            fi
-          }
-
-          assert_remote_tag_identity() {
-            if ! TAG_REF_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/ref/tags/$TAG"); then
-              echo "::error::Exact-repository tag ref $TAG is unreadable"
-              exit 1
-            fi
-            if ! TAG_OBJECT_SHA=$(printf '%s' "$TAG_REF_JSON" | jq -er --arg ref "refs/tags/$TAG" \
-              'select(type == "object" and .ref == $ref) | .object |
-               select(type == "object" and .type == "tag") | .sha |
-               select(type == "string" and test("^[0-9a-f]{40}$"))'); then
-              echo "::error::Exact-repository ref $TAG is not one annotated-tag object"
-              exit 1
-            fi
-            if ! TAG_OBJECT_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/tags/$TAG_OBJECT_SHA"); then
-              echo "::error::Annotated-tag object $TAG_OBJECT_SHA is unreadable"
-              exit 1
-            fi
-            if ! printf '%s' "$TAG_OBJECT_JSON" | jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" \
-              --arg tag_object_sha "$TAG_OBJECT_SHA" \
-              'select(type == "object" and .sha == $tag_object_sha and .tag == $tag) | .object |
-               select(type == "object" and .type == "commit" and .sha == $sha)' >/dev/null; then
-              echo "::error::Exact-repository tag $TAG must peel to exact source SHA $SOURCE_SHA"
-              exit 1
-            fi
-            if ! TAG_REF_CONFIRM_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/ref/tags/$TAG") || \
-               ! printf '%s' "$TAG_REF_CONFIRM_JSON" | jq -e --arg ref "refs/tags/$TAG" \
-                 --arg sha "$TAG_OBJECT_SHA" \
-                 'select(type == "object" and .ref == $ref) | .object |
-                  select(type == "object" and .type == "tag" and .sha == $sha)' >/dev/null; then
-              echo "::error::Exact-repository tag ref $TAG changed during identity proof"
-              exit 1
-            fi
-          }
-
-          PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"
-
-          PACKAGE_MANIFEST="npm-package/npm-package-manifest.json"
-
-          if [ ! -f "$PACKAGE_TARBALL" ] || [ -L "$PACKAGE_TARBALL" ] || \
-             [ ! -f "$PACKAGE_MANIFEST" ] || [ -L "$PACKAGE_MANIFEST" ]; then
-            echo "::error::downloaded canonical npm tarball or manifest is missing, non-regular, or a symlink"
-            exit 1
-          fi
-
-          ARTIFACT_RECEIPT=$("$NODE_BIN" scripts/npm-package-artifact.mjs verify \
-            "$PACKAGE_MANIFEST" "$PACKAGE_TARBALL" "$SOURCE_SHA" \
-            "$NPM_ARTIFACT_RUN_ID" "$NPM_ARTIFACT_RUN_ATTEMPT")
-          EXPECTED_INTEGRITY=$(printf '%s' "$ARTIFACT_RECEIPT" | jq -er \
-            '.integrity | select(type == "string" and test("^sha512-[A-Za-z0-9+/]{86}==$"))')
-
-          if ! registry_read; then
-            echo "::error::npm preflight requires one authoritative, bounded full-packument HTTP 200"
-            exit 1
-          fi
-
-          NPM_STATE=$(npm_snapshot)
-
-          NPM_RESULT=$(printf '%s' "$NPM_STATE" | "$NODE_BIN" scripts/check-release-integrity.mjs \
-            npm-state "$SOURCE_SHA" "$EXPECTED_INTEGRITY" "$VERSION" "$CHANNEL")
-          NPM_ACTION=$(printf '%s' "$NPM_RESULT" | jq -er '.action')
-
-          PUBLISHED_CHANNEL_VERSION=$(printf '%s' "$NPM_STATE" | jq -er '.channelVersion')
-
-          if [ "$NPM_ACTION" = "reuse_superseded" ]; then
-            EXPECTED_CHANNEL_VERSION="$PUBLISHED_CHANNEL_VERSION"
-            EXPECTED_POST_ACTION="reuse_superseded"
-            echo "npm version $VERSION has the exact tarball bytes and is superseded by $EXPECTED_CHANNEL_VERSION on @$CHANNEL"
-          elif [ "$NPM_ACTION" = "reuse" ]; then
-            echo "npm version $VERSION already has the exact tarball bytes — publication is complete"
-          elif [ "$NPM_ACTION" = "publish" ]; then
-            node scripts/check-release-integrity.mjs channel-advance \
-              "$VERSION" "$PUBLISHED_CHANNEL_VERSION" "$CHANNEL"
-            if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
-              echo "::error::npm publish needs GitHub OIDC, but ACTIONS_ID_TOKEN_REQUEST_URL/TOKEN are absent. This job carries no npm token by design, so npm would authenticate as nobody and fail with ENEEDAUTH after uploading nothing. Restore 'permissions: id-token: write' on npm_publish."
-              exit 1
-            fi
-            require_job_reserve 4500 "npm publish"
-            assert_remote_tag_identity
-            if ! registry_read; then
-              echo "::error::npm pre-write check requires one authoritative, bounded full-packument HTTP 200"
-              exit 1
-            fi
-            PRE_WRITE_NPM_STATE=$(npm_snapshot)
-            PRE_WRITE_NPM_ACTION=$(printf '%s' "$PRE_WRITE_NPM_STATE" | "$NODE_BIN" \
-              scripts/check-release-integrity.mjs \
-                npm-state "$SOURCE_SHA" "$EXPECTED_INTEGRITY" "$VERSION" "$CHANNEL" | jq -er '.action')
-            if [ "$PRE_WRITE_NPM_ACTION" != "publish" ]; then
-              echo "::error::npm version state changed after preflight; refusing publication"
-              exit 1
-            fi
-            PRE_WRITE_CHANNEL_VERSION=$(printf '%s' "$PRE_WRITE_NPM_STATE" | jq -er '.channelVersion')
-            node scripts/check-release-integrity.mjs channel-advance \
-              "$VERSION" "$PRE_WRITE_CHANNEL_VERSION" "$CHANNEL"
-            PRE_PUBLISH_INTEGRITY=$(tarball_sri "$PACKAGE_TARBALL")
-            if [ "$PRE_PUBLISH_INTEGRITY" != "$EXPECTED_INTEGRITY" ]; then
-              echo "::error::canonical npm tarball changed after preflight and before publication"
-              exit 1
-            fi
-            "$NODE_BIN" scripts/check-release-integrity.mjs npm-provenance-context "$SOURCE_SHA" "$TAG"
-            NPM_PUBLISH_ATTEMPTED=true
-            NPM_PUBLISH_CWD=$(/usr/bin/mktemp -d "$RUNNER_TEMP/enquire-npm-publish.XXXXXX")
-            NPM_PUBLISH_LOG=$(/usr/bin/mktemp "$RUNNER_TEMP/enquire-npm-publish-log.XXXXXX")
-            if [ ! -d "$NPM_PUBLISH_CWD" ] || [ -L "$NPM_PUBLISH_CWD" ]; then
-              echo "::error::npm publish scratch directory is missing, non-directory, or a symlink"
-              exit 1
-            fi
-            set +e
-            (
-              set -e
-              cd "$NPM_PUBLISH_CWD" || exit 125
-              /usr/bin/env "${NPM_ENV_UNSETS[@]}" \
-                --unset=NPM_ID_TOKEN --unset=SIGSTORE_ID_TOKEN --unset=GITLAB_CI \
-                NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ \
-                NPM_CONFIG_PROXY= NPM_CONFIG_HTTPS_PROXY= NPM_CONFIG_CA= NPM_CONFIG_CAFILE= \
-                NPM_CONFIG_STRICT_SSL=true NPM_CONFIG_FETCH_RETRIES=0 NPM_CONFIG_FETCH_TIMEOUT=60000 \
-                NPM_CONFIG_USERCONFIG="$NPM_CONFIG_USERCONFIG" NPM_CONFIG_GLOBALCONFIG=/dev/null \
-                NPM_CONFIG_PROVENANCE=true \
-                "$TIMEOUT_BIN" --kill-after=10s 600s "$NPM_BIN" publish "$PACKAGE_TARBALL" \
-                --userconfig="$NPM_CONFIG_USERCONFIG" --globalconfig=/dev/null \
-                --registry=https://registry.npmjs.org/ \
-                --@oomkapwn:registry=https://registry.npmjs.org/ \
-                --fetch-retries=0 --fetch-timeout=60000 --strict-ssl=true \
-                --provenance --access public --tag "$CHANNEL" --ignore-scripts
-            ) > "$NPM_PUBLISH_LOG" 2>&1
-            NPM_PUBLISH_EXIT=$?
-            set -e
-            cat "$NPM_PUBLISH_LOG"
-          else
-            echo "::error::npm publication evaluator returned an unknown action"
-            exit 1
-          fi
-
-
-          CONFIRMED_CHANNEL_VERSION=""
-
-          CONFIRMED_INTEGRITY=""
-
-          NPM_POST_ACTION=""
-
-          for (( attempt=1; attempt<=12; attempt++ )); do
-            if registry_read && NPM_POST_STATE=$(npm_snapshot); then
-              if [ "$(printf '%s' "$NPM_POST_STATE" | jq -r '.exists')" = "true" ]; then
-                NPM_IDENTITY_STATE=$(printf '%s' "$NPM_POST_STATE" | jq -c \
-                  --arg channelVersion "$EXPECTED_CHANNEL_VERSION" '.channelVersion = $channelVersion')
-                NPM_IDENTITY_RESULT=$(printf '%s' "$NPM_IDENTITY_STATE" | "$NODE_BIN" \
-                  scripts/check-release-integrity.mjs \
-                    npm-state "$SOURCE_SHA" "$EXPECTED_INTEGRITY" "$VERSION" "$CHANNEL")
-                NPM_IDENTITY_ACTION=$(printf '%s' "$NPM_IDENTITY_RESULT" | jq -er '.action')
-                if [ "$NPM_IDENTITY_ACTION" != "$EXPECTED_POST_ACTION" ]; then
-                  echo "::error::npm immutable identity converged to an unexpected publication action"
-                  exit 1
-                fi
-                CONFIRMED_INTEGRITY=$(printf '%s' "$NPM_POST_STATE" | jq -er '.integrity')
-                CONFIRMED_CHANNEL_VERSION=$(printf '%s' "$NPM_POST_STATE" | jq -er '.channelVersion')
-                if [ "$CONFIRMED_CHANNEL_VERSION" = "$EXPECTED_CHANNEL_VERSION" ]; then
-                  NPM_POST_ACTION="$NPM_IDENTITY_ACTION"
-                  break
-                fi
-              fi
-            fi
-            if [ "$attempt" -lt 12 ]; then
-              sleep 10
-            fi
-          done
-
-          if [ "$NPM_POST_ACTION" != "$EXPECTED_POST_ACTION" ]; then
-            if [ -n "${NPM_PUBLISH_LOG:-}" ] && [ -s "$NPM_PUBLISH_LOG" ] && "$GREP_BIN" -q "ENEEDAUTH" "$NPM_PUBLISH_LOG"; then
-              echo "::error::npm refused the publish with ENEEDAUTH before writing anything. This job publishes with Trusted Publishing and carries no token, so ENEEDAUTH means the registry has no trusted publisher linked to $PACKAGE_NAME. Link one at https://www.npmjs.com/package/$PACKAGE_NAME/access with publisher=GitHub Actions, owner=oomkapwn, repository=enquire-mcp, workflow=release.yml, environment=npm-publish. The convergence error below is a CONSEQUENCE, not the cause."
-            fi
-            echo "::error::npm exact SRI/channel state did not converge after 12 bounded reads; publish exit=$NPM_PUBLISH_EXIT"
-            exit 1
-          fi
-
-          if [ "$CONFIRMED_INTEGRITY" != "$EXPECTED_INTEGRITY" ]; then
-            echo "::error::npm did not expose the canonical tarball integrity; publish exit=$NPM_PUBLISH_EXIT"
-            exit 1
-          fi
-
-          if [ "$CONFIRMED_CHANNEL_VERSION" != "$EXPECTED_CHANNEL_VERSION" ]; then
-            echo "::error::npm dist-tag $CHANNEL does not resolve to expected $EXPECTED_CHANNEL_VERSION; publish exit=$NPM_PUBLISH_EXIT"
-            exit 1
-          fi
-
-          assert_remote_tag_identity
-
-          if [ "$NPM_PUBLISH_ATTEMPTED" = "true" ] && [ "$NPM_PUBLISH_EXIT" -ne 0 ]; then
-            echo "::warning::npm publish exited $NPM_PUBLISH_EXIT, but exact tarball SRI, channel, and tag postconditions prove publication completed"
-          fi
-
-          {
-            printf 'version=%s\n' "$VERSION"
-            printf 'source_sha=%s\n' "$SOURCE_SHA"
-            printf 'tag=%s\n' "$TAG"
-            printf 'integrity=%s\n' "$EXPECTED_INTEGRITY"
-            printf 'publication_action=%s\n' "$NPM_ACTION"
-            printf 'publish_attempted=%s\n' "$NPM_PUBLISH_ATTEMPTED"
-            printf 'run_id=%s\n' "$PROVENANCE_RUN_ID"
-            printf 'run_attempt=%s\n' "$PROVENANCE_RUN_ATTEMPT"
-          } >> "$GITHUB_OUTPUT"
-        env:
-          BASH_ENV: ''
-          ENV: ''
-          SHELLOPTS: ''
-          PS4: ''
-          LD_PRELOAD: ''
-          LD_LIBRARY_PATH: ''
-          LD_AUDIT: ''
-          LD_DEBUG_OUTPUT: ''
-          LD_PROFILE: ''
-          GLIBC_TUNABLES: ''
-          TAR_OPTIONS: ''
-          OPENSSL_CONF: ''
-          NODE_DEBUG: ''
-          GODEBUG: ''
-          NODE_TLS_REJECT_UNAUTHORIZED: '1'
-          GH_HOST: github.com
-          GH_HTTP_UNIX_SOCKET: ''
-          HTTPS_PROXY: ''
-          HTTP_PROXY: ''
-          ALL_PROXY: ''
-          CURL_CA_BUNDLE: ''
-          SSL_CERT_FILE: ''
-          SSL_CERT_DIR: ''
-          NODE_EXTRA_CA_CERTS: ''
-          NODE_OPTIONS: ''
-          NPM_ID_TOKEN: ''
-          SIGSTORE_ID_TOKEN: ''
-          GITLAB_CI: ''
-          GH_TOKEN: ${{ github.token }}
-          NPM_ARTIFACT_RUN_ID: ${{ needs.verify.outputs.build_run_id }}
-          NPM_ARTIFACT_RUN_ATTEMPT: ${{ needs.verify.outputs.npm_build_run_attempt }}
-          PROVENANCE_EVENT_NAME: ${{ github.event_name }}
-          PROVENANCE_REF: ${{ github.ref }}
-          PROVENANCE_REF_NAME: ${{ github.ref_name }}
-          PROVENANCE_REF_TYPE: ${{ github.ref_type }}
-          PROVENANCE_REPOSITORY: ${{ github.repository }}
-          PROVENANCE_REPOSITORY_ID: ${{ github.repository_id }}
-          PROVENANCE_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
-          PROVENANCE_RUN_ATTEMPT: ${{ github.run_attempt }}
-          PROVENANCE_RUN_ID: ${{ github.run_id }}
-          PROVENANCE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          PROVENANCE_SERVER_URL: ${{ github.server_url }}
-          PROVENANCE_SHA: ${{ github.sha }}
-          PROVENANCE_WORKFLOW_REF: ${{ github.workflow_ref }}
-          PROVENANCE_WORKFLOW_SHA: ${{ github.workflow_sha }}
-          RELEASE_JOB_DEADLINE_EPOCH: ${{ needs.verify.outputs.deadline_epoch }}
-          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-          NPM_CONFIG_PROXY: ''
-          NPM_CONFIG_HTTPS_PROXY: ''
-          NPM_CONFIG_CAFILE: ''
-          NPM_CONFIG_CA: ''
-          NPM_CONFIG_STRICT_SSL: 'true'
-          NPM_CONFIG_GLOBALCONFIG: /dev/null
-          NPM_CONFIG_FETCH_TIMEOUT: '60000'
-          NPM_CONFIG_FETCH_RETRIES: '0'
-          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
-          EXPECTED_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
-          EXPECTED_CHANNEL: ${{ needs.verify.outputs.channel }}
-        working-directory: ${{ runner.temp }}/release-handoff
-      - name: Verify exact npm provenance without credentials
-        id: npm_provenance
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        env:
-          BASH_ENV: ''
-          ENV: ''
-          SHELLOPTS: ''
-          PS4: ''
-          LD_PRELOAD: ''
-          LD_LIBRARY_PATH: ''
-          LD_AUDIT: ''
-          LD_DEBUG_OUTPUT: ''
-          LD_PROFILE: ''
-          GLIBC_TUNABLES: ''
-          TAR_OPTIONS: ''
-          OPENSSL_CONF: ''
-          NODE_DEBUG: ''
-          GODEBUG: ''
-          NODE_OPTIONS: ''
-          GH_TOKEN: ''
-          GITHUB_TOKEN: ''
-          NODE_AUTH_TOKEN: ''
-          NPM_TOKEN: ''
-          ACTIONS_ID_TOKEN_REQUEST_URL: ''
-          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
-          RELEASE_JOB_DEADLINE_EPOCH: ${{ needs.verify.outputs.deadline_epoch }}
-          EXPECTED_VERSION: ${{ steps.npm_publication.outputs.version }}
-          EXPECTED_SOURCE_SHA: ${{ steps.npm_publication.outputs.source_sha }}
-          EXPECTED_TAG: ${{ steps.npm_publication.outputs.tag }}
-          EXPECTED_INTEGRITY: ${{ steps.npm_publication.outputs.integrity }}
-          PUBLISH_ATTEMPTED: ${{ steps.npm_publication.outputs.publish_attempted }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-          CURRENT_RUN_ATTEMPT: ${{ github.run_attempt }}
-          NPM_CLI_VERSION: 11.18.0
-          NPM_CLI_URL: https://registry.npmjs.org/npm/-/npm-11.18.0.tgz
-          NPM_CLI_SRI: sha512-T67M4L5wNm0cZ7EBLErcEkY1SmzEW/WJ+SADBzsFUY1UdAPfFHXFQtZ6SEXiK0+vzXysCvAsepbMaBTwnrAD+w==
-          NPM_CLI_SIZE: '2997746'
-        run: |
-          set -euo pipefail
-          builtin unset -v GH_TOKEN GITHUB_TOKEN NODE_AUTH_TOKEN NPM_TOKEN
-          builtin unset -v ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
-          builtin unset -v https_proxy http_proxy all_proxy
-          PACKAGE_NAME="@oomkapwn/enquire-mcp"
-          if ! [[ "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || \
-             ! [[ "$EXPECTED_INTEGRITY" =~ ^sha512-[A-Za-z0-9+/]{86}==$ ]] || \
-             ! [[ "$CURRENT_RUN_ID" =~ ^[1-9][0-9]*$ ]] || \
-             ! [[ "$CURRENT_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || \
-             { [ "$PUBLISH_ATTEMPTED" != "true" ] && [ "$PUBLISH_ATTEMPTED" != "false" ]; } || \
-             [ "$EXPECTED_TAG" != "v$EXPECTED_VERSION" ]; then
-            echo "::error::npm publication outputs are missing or malformed"
-            exit 1
-          fi
-          require_job_reserve() {
-            local required="$1"
-            local label="$2"
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release deadline is missing or malformed"
-              exit 1
-            fi
-            local now remaining
-            now=$(/bin/date +%s)
-            if ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Current epoch is unavailable or malformed"
-              exit 1
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            if [ "$remaining" -lt "$required" ]; then
-              echo "::error::$label requires ${required}s; only ${remaining}s remain"
-              exit 1
-            fi
-          }
-          require_job_reserve 2700 "token-free npm provenance verification"
-
-          CURL_BIN=$(type -P curl)
-          AWK_BIN=$(type -P awk)
-          JQ_BIN=$(type -P jq)
-          NODE_BIN=$(type -P node)
-          STAT_BIN=$(type -P stat)
-          TAR_BIN=$(type -P tar)
-          TIMEOUT_BIN=$(type -P timeout)
-          VERIFY_ROOT=$(/usr/bin/env -i PATH=/usr/bin:/bin /usr/bin/mktemp -d \
-            "$RUNNER_TEMP/enquire-npm-provenance.XXXXXX")
-          if [ ! -d "$VERIFY_ROOT" ] || [ -L "$VERIFY_ROOT" ]; then
-            echo "::error::npm provenance scratch root is missing, non-directory, or a symlink"
-            exit 1
-          fi
-          VERIFY_HOME="$VERIFY_ROOT/home"
-          VERIFY_TMP="$VERIFY_ROOT/tmp"
-          VERIFY_CACHE="$VERIFY_ROOT/cache"
-          NPM_CLI_TARBALL="$VERIFY_ROOT/npm-$NPM_CLI_VERSION.tgz"
-          NPM_CLI_ROOT="$VERIFY_ROOT/npm-cli"
-          CONSUMER_ROOT="$VERIFY_ROOT/consumer"
-          AUDIT_JSON="$VERIFY_ROOT/audit-signatures.json"
-          NPM_USERCONFIG="$VERIFY_ROOT/user.npmrc"
-          NPM_GLOBALCONFIG="$VERIFY_ROOT/global.npmrc"
-          /usr/bin/env -i PATH=/usr/bin:/bin /usr/bin/mkdir -p \
-            "$VERIFY_HOME" "$VERIFY_TMP" "$VERIFY_CACHE" "$NPM_CLI_ROOT" "$CONSUMER_ROOT"
-          CLEAN_ENV=(
-            "HOME=$VERIFY_HOME"
-            "PATH=/usr/bin:/bin"
-            "CI=true"
-            "LANG=C"
-            "LC_ALL=C"
-            "TMPDIR=$VERIFY_TMP"
-            "NODE_TLS_REJECT_UNAUTHORIZED=1"
-          )
-          /usr/bin/env -i "${CLEAN_ENV[@]}" /usr/bin/touch "$NPM_USERCONFIG" "$NPM_GLOBALCONFIG"
-          /usr/bin/env -i "${CLEAN_ENV[@]}" /bin/chmod 600 "$NPM_USERCONFIG" "$NPM_GLOBALCONFIG"
-          if [ ! -f "$NPM_USERCONFIG" ] || [ -L "$NPM_USERCONFIG" ] || \
-             [ ! -f "$NPM_GLOBALCONFIG" ] || [ -L "$NPM_GLOBALCONFIG" ] || \
-             [ "$NPM_USERCONFIG" = "$NPM_GLOBALCONFIG" ]; then
-            echo "::error::npm verifier config files are missing, aliased, or unsafe"
-            exit 1
-          fi
-          CLEAN_NPM_ENV=(
-            "${CLEAN_ENV[@]}"
-            "NPM_CONFIG_CACHE=$VERIFY_CACHE"
-            "NPM_CONFIG_CAFILE="
-            "NPM_CONFIG_CA="
-            "NPM_CONFIG_COLOR=false"
-            "NPM_CONFIG_FETCH_RETRIES=0"
-            "NPM_CONFIG_FETCH_TIMEOUT=60000"
-            "NPM_CONFIG_FUND=false"
-            "NPM_CONFIG_GLOBALCONFIG=$NPM_GLOBALCONFIG"
-            "NPM_CONFIG_HTTPS_PROXY="
-            "NPM_CONFIG_IGNORE_SCRIPTS=true"
-            "NPM_CONFIG_OMIT=optional"
-            "NPM_CONFIG_PREFER_ONLINE=true"
-            "NPM_CONFIG_PROXY="
-            "NPM_CONFIG_REGISTRY=https://registry.npmjs.org/"
-            "NPM_CONFIG_STRICT_SSL=true"
-            "NPM_CONFIG_USERCONFIG=$NPM_USERCONFIG"
-          )
-
-          set +e
-          NPM_CLI_HTTP_STATUS=$(/usr/bin/env -i "${CLEAN_ENV[@]}" \
-            "$TIMEOUT_BIN" --kill-after=10s 120s "$CURL_BIN" --disable --proxy '' \
-              --silent --show-error --connect-timeout 15 --max-time 100 --max-filesize 4194304 --retry 0 \
-              --proto '=https' --tlsv1.2 --header "Accept: application/octet-stream" \
-              --output "$NPM_CLI_TARBALL" --write-out '%{http_code}' "$NPM_CLI_URL")
-          NPM_CLI_DOWNLOAD_EXIT=$?
-          set -e
-          if [ "$NPM_CLI_DOWNLOAD_EXIT" -ne 0 ] || [ "$NPM_CLI_HTTP_STATUS" != "200" ] || \
-             [ ! -f "$NPM_CLI_TARBALL" ] || [ -L "$NPM_CLI_TARBALL" ]; then
-            echo "::error::exact pinned npm CLI download failed closed"
-            exit 1
-          fi
-          NPM_CLI_ACTUAL_SIZE=$(/usr/bin/env -i "${CLEAN_ENV[@]}" "$STAT_BIN" -c '%s' "$NPM_CLI_TARBALL")
-          if [ "$NPM_CLI_ACTUAL_SIZE" != "$NPM_CLI_SIZE" ]; then
-            echo "::error::exact pinned npm CLI size differs from the registry identity"
-            exit 1
-          fi
-          NPM_CLI_ACTUAL_SRI=$(/usr/bin/env -i "${CLEAN_ENV[@]}" \
-            "$TIMEOUT_BIN" --kill-after=5s 30s "$NODE_BIN" -e '
-              const { createHash } = require("node:crypto");
-              const { readFileSync } = require("node:fs");
-              process.stdout.write(`sha512-${createHash("sha512").update(readFileSync(process.argv[1])).digest("base64")}`);
-            ' "$NPM_CLI_TARBALL")
-          if [ "$NPM_CLI_ACTUAL_SRI" != "$NPM_CLI_SRI" ]; then
-            echo "::error::exact pinned npm CLI SRI differs from the registry identity"
-            exit 1
-          fi
-          if ! NPM_CLI_MEMBERS=$(/usr/bin/env -i "${CLEAN_ENV[@]}" \
-            "$TIMEOUT_BIN" --kill-after=5s 30s "$TAR_BIN" --list --gzip \
-              --absolute-names --quoting-style=escape --file "$NPM_CLI_TARBALL"); then
-            echo "::error::exact pinned npm CLI member-path inventory failed closed"
-            exit 1
-          fi
-          if ! printf '%s\n' "$NPM_CLI_MEMBERS" | /usr/bin/env -i "${CLEAN_ENV[@]}" "$AWK_BIN" '
-            NF == 0 || $0 !~ /^package\// || $0 ~ /(^|\/)\.\.?(\/|$)/ ||
-              $0 ~ /^\// || $0 ~ /\/\// || $0 ~ /\\/ || seen[$0]++ { invalid = 1 }
-            END { exit NR == 0 || invalid }
-          '; then
-            echo "::error::exact pinned npm CLI archive has an absolute, escaping, or non-package member path"
-            exit 1
-          fi
-          if ! NPM_CLI_MEMBER_TYPES=$(/usr/bin/env -i "${CLEAN_ENV[@]}" \
-            "$TIMEOUT_BIN" --kill-after=5s 30s "$TAR_BIN" --list --verbose --gzip \
-              --absolute-names --numeric-owner --quoting-style=escape --file "$NPM_CLI_TARBALL"); then
-            echo "::error::exact pinned npm CLI member-type inventory failed closed"
-            exit 1
-          fi
-          if ! printf '%s\n' "$NPM_CLI_MEMBER_TYPES" | /usr/bin/env -i "${CLEAN_ENV[@]}" "$AWK_BIN" '
-            NF == 0 || (substr($0, 1, 1) != "-" && substr($0, 1, 1) != "d") { invalid = 1 }
-            END { exit NR == 0 || invalid }
-          '; then
-            echo "::error::exact pinned npm CLI archive contains a link, device, FIFO, or non-file member"
-            exit 1
-          fi
-          /usr/bin/env -i "${CLEAN_ENV[@]}" "$TIMEOUT_BIN" --kill-after=5s 30s \
-            "$TAR_BIN" --extract --gzip --file "$NPM_CLI_TARBALL" --directory "$NPM_CLI_ROOT" \
-              --no-same-owner --no-same-permissions
-          NPM_CLI_JS="$NPM_CLI_ROOT/package/bin/npm-cli.js"
-          NPM_CLI_PACKAGE="$NPM_CLI_ROOT/package/package.json"
-          if [ ! -f "$NPM_CLI_JS" ] || [ -L "$NPM_CLI_JS" ] || \
-             [ ! -f "$NPM_CLI_PACKAGE" ] || [ -L "$NPM_CLI_PACKAGE" ]; then
-            echo "::error::exact pinned npm CLI archive has an invalid executable identity"
-            exit 1
-          fi
-          ACTUAL_NPM_CLI_VERSION=$(/usr/bin/env -i "${CLEAN_ENV[@]}" "$NODE_BIN" \
-            -e 'process.stdout.write(require(process.argv[1]).version)' "$NPM_CLI_PACKAGE")
-          if [ "$ACTUAL_NPM_CLI_VERSION" != "$NPM_CLI_VERSION" ]; then
-            echo "::error::exact pinned npm CLI embeds a divergent version"
-            exit 1
-          fi
-
-          printf '%s\n' '{"name":"enquire-provenance-verifier","version":"0.0.0","private":true}' \
-            > "$CONSUMER_ROOT/package.json"
-          CHECKER="scripts/check-release-integrity.mjs"
-          if [ ! -f "$CHECKER" ] || [ -L "$CHECKER" ]; then
-            echo "::error::npm provenance evaluator is missing, non-regular, or a symlink"
-            exit 1
-          fi
-          (
-            cd "$CONSUMER_ROOT"
-            /usr/bin/env -i "${CLEAN_NPM_ENV[@]}" \
-              "$TIMEOUT_BIN" --kill-after=10s 600s "$NODE_BIN" "$NPM_CLI_JS" install \
-                --save-exact --package-lock=true --ignore-scripts --no-audit --no-fund --omit=optional \
-                --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=60000 \
-                "$PACKAGE_NAME@$EXPECTED_VERSION"
-          )
-          /usr/bin/env -i "${CLEAN_ENV[@]}" "$JQ_BIN" -e \
-            --arg package "$PACKAGE_NAME" --arg version "$EXPECTED_VERSION" --arg integrity "$EXPECTED_INTEGRITY" '
-              .lockfileVersion == 3 and
-              .packages[""].dependencies[$package] == $version and
-              .packages["node_modules/@oomkapwn/enquire-mcp"].version == $version and
-              .packages["node_modules/@oomkapwn/enquire-mcp"].integrity == $integrity
-            ' "$CONSUMER_ROOT/package-lock.json" >/dev/null
-
-          PROVENANCE_VERIFIED=false
-          PROVENANCE_RESULT=""
-          for (( attempt=1; attempt<=8; attempt++ )); do
-            set +e
-            (
-              cd "$CONSUMER_ROOT"
-              /usr/bin/env -i "${CLEAN_NPM_ENV[@]}" \
-                "$TIMEOUT_BIN" --kill-after=10s 120s "$NODE_BIN" "$NPM_CLI_JS" audit signatures \
-                  --json --include-attestations --omit=optional --registry=https://registry.npmjs.org/ \
-                  --fetch-retries=0 --fetch-timeout=60000 --prefer-online
-            ) > "$AUDIT_JSON"
-            AUDIT_EXIT=$?
-            PROVENANCE_RESULT=""
-            PROVENANCE_RESULT=$(/usr/bin/env -i "${CLEAN_ENV[@]}" \
-              "$TIMEOUT_BIN" --kill-after=5s 30s "$NODE_BIN" "$CHECKER" \
-                npm-provenance "$PACKAGE_NAME" "$EXPECTED_VERSION" \
-                "$EXPECTED_INTEGRITY" "$EXPECTED_SOURCE_SHA" "$EXPECTED_TAG" "$PUBLISH_ATTEMPTED" \
-                "$CURRENT_RUN_ID" "$CURRENT_RUN_ATTEMPT" < "$AUDIT_JSON")
-            EVALUATOR_EXIT=$?
-            set -e
-            if [ "$AUDIT_EXIT" -eq 0 ] && [ "$EVALUATOR_EXIT" -eq 0 ]; then
-              PROVENANCE_VERIFIED=true
-              break
-            fi
-            if [ "$attempt" -lt 8 ]; then
-              echo "::warning::npm attestations are not yet exact (attempt $attempt/8); retrying read-only verification"
-              /bin/sleep 10
-            fi
-          done
-          if [ "$PROVENANCE_VERIFIED" != "true" ]; then
-            echo "::error::npm provenance did not converge to one exact cryptographically verified identity"
-            exit 1
-          fi
-          ATTESTATION_RUN_ID=$(printf '%s' "$PROVENANCE_RESULT" | \
-            /usr/bin/env -i "${CLEAN_ENV[@]}" "$JQ_BIN" -er '.runId | select(type == "string" and test("^[1-9][0-9]*$"))')
-          ATTESTATION_RUN_ATTEMPT=$(printf '%s' "$PROVENANCE_RESULT" | \
-            /usr/bin/env -i "${CLEAN_ENV[@]}" "$JQ_BIN" -er '.runAttempt | select(type == "string" and test("^[1-9][0-9]*$"))')
-          {
-            printf 'verified=true\n'
-            printf 'run_id=%s\n' "$ATTESTATION_RUN_ID"
-            printf 'run_attempt=%s\n' "$ATTESTATION_RUN_ATTEMPT"
-          } >> "$GITHUB_OUTPUT"
-        working-directory: ${{ runner.temp }}/release-handoff
   github_release:
     name: Publish exact GitHub Release assets
     needs:
       - verify
-      - npm_publish
-    # D-98: a GitHub Release may follow either a successful npm publication or the
-    # one explicit, version-bound decline. Any other npm_publish outcome — failure,
-    # cancellation, or an unexplained skip — still blocks the Release.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}
+    # The GitHub Release is the only publication channel: it follows a successful
+    # verify job and nothing else.
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -2093,6 +1210,8 @@ jobs:
               f"artifacts/enquire-mcp-basic-{version}.content-manifest.json",
               f"artifacts/enquire-mcp-basic-{version}.sbom.cdx.json",
               f"artifacts/enquire-mcp-basic-{version}.third-party-licenses.json",
+              f"artifacts/enquire-mcp-full-{version}.tgz",
+              f"artifacts/enquire-mcp-full-{version}.tgz.sha256",
           }
           with zipfile.ZipFile(archive) as source:
               infos = source.infolist()
@@ -2125,8 +1244,8 @@ jobs:
         run: |-
           set -euo pipefail
           {
-            printf '%s  %s\n' '893f07acf281b323f7eb62d343e7fdfd99035e43bc05a1cc3c0c79bae5958223' '.github/scripts/release-mcpb-github-transaction.sh'
-            printf '%s  %s\n' '42af7c5c8ffc3519dec9c33487d67bfdef52ebf8d7d417baeb8cdea07ad21879' 'scripts/check-release-integrity.mjs'
+            printf '%s  %s\n' '5b6be503262df87fdff9c6534763cadd8b794ec74ef8d1eea76aabfa0a447103' '.github/scripts/release-mcpb-github-transaction.sh'
+            printf '%s  %s\n' '0220761b69c597596b5190ef2bf26377182ef794c9c646af91818dc16ceae656' 'scripts/check-release-integrity.mjs'
             printf '%s  %s\n' '31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b' 'scripts/lib/entrypoint.mjs'
           } | sha256sum -c -
       - name: Prepare draft GitHub Release
@@ -2216,16 +1335,25 @@ jobs:
           CONTENT="artifacts/enquire-mcp-basic-$VERSION.content-manifest.json"
           SBOM="artifacts/enquire-mcp-basic-$VERSION.sbom.cdx.json"
           LICENSES="artifacts/enquire-mcp-basic-$VERSION.third-party-licenses.json"
+          FULL="artifacts/enquire-mcp-full-$VERSION.tgz"
+          # The one reviewed asset inventory of this step: every GitHub Release
+          # asset is enumerated exactly once, in publication order.
+          RELEASE_ASSETS=("$ASSET" "$ASSET.sha256" "$CONTENT" "$SBOM" "$LICENSES" \
+            "$ASSET.provenance.json" "$FULL" "$FULL.sha256")
           # Frozen release.m389 identity anchor only: awk -v heading="## [$VERSION] — "
           NOTES="$MCPB_RELEASE_BODY_PATH"
           release_state() {
+            local RELEASE_ASSET_NAMES=()
+            local LOCAL_ASSET
+            for LOCAL_ASSET in "${RELEASE_ASSETS[@]}"; do
+              RELEASE_ASSET_NAMES+=("$(basename "$LOCAL_ASSET")")
+            done
             EXPECTED_RELEASE_NAME="$TAG" EXPECTED_RELEASE_BODY="$NOTES" \
               EXPECTED_RELEASE_BODY_SHA256="$MCPB_RELEASE_BODY_SHA256" \
               EXPECTED_RELEASE_BODY_BYTES="$MCPB_RELEASE_BODY_BYTES" \
               EXPECTED_RELEASE_BODY_CHARS="$MCPB_RELEASE_BODY_CHARS" \
               node scripts/check-release-integrity.mjs release-state "$TAG" "$EXPECTED_PRERELEASE" \
-              "$(basename "$ASSET")" "$(basename "$ASSET.sha256")" "$(basename "$CONTENT")" \
-              "$(basename "$SBOM")" "$(basename "$LICENSES")" "$(basename "$ASSET.provenance.json")"
+              "${RELEASE_ASSET_NAMES[@]}"
           }
           assert_remote_tag_identity() {
             if ! TAG_REF_JSON=$(gh_read api \
@@ -2468,543 +1596,3 @@ jobs:
         run: |-
           set -euo pipefail
           /bin/bash --noprofile --norc -p -e -o pipefail .github/scripts/release-mcpb-github-transaction.sh
-  mcp_registry:
-    name: Publish stable release to MCP Registry with protected OIDC
-    needs:
-      - verify
-      - npm_publish
-      - github_release
-    if: ${{ needs.verify.outputs.channel == 'latest' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    environment:
-      name: mcp-registry
-    steps:
-      - name: Download and verify exact release handoff
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        env:
-          BASH_ENV: ''
-          ENV: ''
-          SHELLOPTS: ''
-          PS4: ''
-          GH_HOST: github.com
-          GH_ENTERPRISE_TOKEN: ''
-          GITHUB_ENTERPRISE_TOKEN: ''
-          GH_TOKEN: ${{ github.token }}
-          HANDOFF_ARTIFACT_ID: ${{ needs.verify.outputs.handoff_artifact_id }}
-          EXPECTED_HANDOFF_DIGEST: ${{ needs.verify.outputs.handoff_digest }}
-          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
-          EXPECTED_TAG: ${{ needs.verify.outputs.tag }}
-          EXPECTED_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
-          EXPECTED_CHANNEL: ${{ needs.verify.outputs.channel }}
-        run: |-
-          set -euo pipefail
-          builtin unset -v https_proxy http_proxy all_proxy
-          builtin umask 077
-          GH_BIN=$(type -P gh)
-          TIMEOUT_BIN=$(type -P timeout)
-          HANDOFF_ZIP="$RUNNER_TEMP/release-handoff.zip"
-          HANDOFF_ROOT="$RUNNER_TEMP/release-handoff"
-          if [ -e "$HANDOFF_ZIP" ] || [ -e "$HANDOFF_ROOT" ]; then
-            echo "::error::Release handoff target already exists"
-            exit 1
-          fi
-          "$TIMEOUT_BIN" --kill-after=10s 120s "$GH_BIN" api -H "Accept: application/vnd.github+json" \
-            "repos/$GITHUB_REPOSITORY/actions/artifacts/$HANDOFF_ARTIFACT_ID/zip" > "$HANDOFF_ZIP"
-          if [[ ! "$EXPECTED_HANDOFF_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Verify-job handoff digest is not the upload-artifact 64-hex wire format"
-            exit 1
-          fi
-          ACTUAL_HANDOFF_DIGEST="$(sha256sum "$HANDOFF_ZIP" | awk '{print $1}')"
-          if [ "$ACTUAL_HANDOFF_DIGEST" != "$EXPECTED_HANDOFF_DIGEST" ]; then
-            echo "::error::Downloaded handoff digest differs from verify-job identity"
-            exit 1
-          fi
-          python3 - "$HANDOFF_ZIP" "$HANDOFF_ROOT" "$EXPECTED_VERSION" <<'PY'
-          import os
-          import stat
-          import sys
-          import zipfile
-          from pathlib import PurePosixPath
-          archive, root, version = sys.argv[1:]
-          expected = {
-              "handoff.json",
-              "release-files.sha256",
-              "package.json",
-              "server.json",
-              "release-notes.md",
-              "npm-package/enquire-mcp-npm.tgz",
-              "npm-package/npm-package-manifest.json",
-              "scripts/check-release-integrity.mjs",
-              "scripts/npm-package-artifact.mjs",
-              "scripts/lib/entrypoint.mjs",
-              ".github/scripts/release-mcpb-github-transaction.sh",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb.sha256",
-              f"artifacts/enquire-mcp-basic-{version}.mcpb.provenance.json",
-              f"artifacts/enquire-mcp-basic-{version}.content-manifest.json",
-              f"artifacts/enquire-mcp-basic-{version}.sbom.cdx.json",
-              f"artifacts/enquire-mcp-basic-{version}.third-party-licenses.json",
-          }
-          with zipfile.ZipFile(archive) as source:
-              infos = source.infolist()
-              names = [info.filename for info in infos]
-              if len(names) != len(set(names)) or set(names) != expected:
-                  raise SystemExit("unexpected release handoff inventory")
-              os.mkdir(root, 0o700)
-              for info in infos:
-                  path = PurePosixPath(info.filename)
-                  mode = info.external_attr >> 16
-                  if path.is_absolute() or ".." in path.parts or "\\" in info.filename:
-                      raise SystemExit("unsafe release handoff path")
-                  if stat.S_IFMT(mode) not in (0, stat.S_IFREG):
-                      raise SystemExit("non-regular release handoff entry")
-                  target = os.path.join(root, *path.parts)
-                  os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
-                  with open(target, "xb") as output:
-                      output.write(source.read(info))
-          PY
-          cd "$HANDOFF_ROOT"
-          sha256sum -c release-files.sha256
-          jq -e --arg version "$EXPECTED_VERSION" --arg tag "$EXPECTED_TAG" \
-            --arg source "$EXPECTED_SOURCE_SHA" --arg channel "$EXPECTED_CHANNEL" \
-            'type == "object" and (keys | sort) ==
-             ["channel","source_sha","tag","version"] and
-             .version == $version and .tag == $tag and .source_sha == $source and .channel == $channel' handoff.json >/dev/null
-      - name: Assert reviewed privileged code identity
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        working-directory: ${{ runner.temp }}/release-handoff
-        run: |-
-          set -euo pipefail
-          {
-            printf '%s  %s\n' '42af7c5c8ffc3519dec9c33487d67bfdef52ebf8d7d417baeb8cdea07ad21879' 'scripts/check-release-integrity.mjs'
-            printf '%s  %s\n' '31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b' 'scripts/lib/entrypoint.mjs'
-          } | sha256sum -c -
-      - name: Publish exact stable manifest to MCP Registry with OIDC
-        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
-        working-directory: ${{ runner.temp }}/release-handoff
-        env:
-          BASH_ENV: ''
-          ENV: ''
-          SHELLOPTS: ''
-          PS4: ''
-          LD_PRELOAD: ''
-          LD_LIBRARY_PATH: ''
-          NODE_OPTIONS: ''
-          NODE_TLS_REJECT_UNAUTHORIZED: '1'
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_JOB_DEADLINE_EPOCH: ${{ needs.verify.outputs.deadline_epoch }}
-          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
-          EXPECTED_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
-          EXPECTED_TAG: ${{ needs.verify.outputs.tag }}
-          NPM_PROVENANCE_VERIFIED: ${{ needs.npm_publish.outputs.provenance_verified }}
-        run: >
-          set -euo pipefail
-
-          builtin unset -v https_proxy http_proxy all_proxy
-
-          builtin umask 077
-
-          VERSION="$EXPECTED_VERSION"
-
-          SOURCE_SHA="$EXPECTED_SOURCE_SHA"
-
-          TAG="$EXPECTED_TAG"
-
-          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
-             ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
-             [ "$TAG" != "v$VERSION" ] || [ "$NPM_PROVENANCE_VERIFIED" != "true" ]; then
-            echo "::error::Registry publication identity is not one exact provenance-verified stable release"
-            exit 1
-          fi
-
-          TIMEOUT_BIN=$(type -P timeout)
-
-          CURL_BIN=$(type -P curl)
-
-          GH_BIN=$(type -P gh)
-
-          JQ_BIN=$(type -P jq)
-
-          NODE_BIN=$(type -P node)
-
-          TAR_BIN=$(type -P tar)
-
-          WORK_ROOT=$(/usr/bin/mktemp -d "$RUNNER_TEMP/enquire-mcp-registry.XXXXXX")
-
-          MCP_REGISTRY_HOME="$WORK_ROOT/home"
-
-          PUBLISHER_ROOT="$WORK_ROOT/publisher"
-
-          GH_CONFIG_DIR="$WORK_ROOT/gh-config"
-
-          /bin/mkdir -m 0700 "$MCP_REGISTRY_HOME" "$PUBLISHER_ROOT" "$GH_CONFIG_DIR"
-
-          export GH_CONFIG_DIR
-
-          PACKAGE_JSON_SNAPSHOT="$PWD/package.json"
-
-          SERVER_JSON_SNAPSHOT="$PWD/server.json"
-
-          EVALUATOR="$PWD/scripts/check-release-integrity.mjs"
-
-          for SNAPSHOT in "$PACKAGE_JSON_SNAPSHOT" "$SERVER_JSON_SNAPSHOT" "$EVALUATOR"; do
-            if [ ! -f "$SNAPSHOT" ] || [ -L "$SNAPSHOT" ]; then
-              echo "::error::Verified Registry handoff input is missing, non-regular, or a symlink"
-              exit 1
-            fi
-          done
-
-          PACKAGE_JSON_SHA256=$(/usr/bin/sha256sum "$PACKAGE_JSON_SNAPSHOT")
-
-          PACKAGE_JSON_SHA256=${PACKAGE_JSON_SHA256%% *}
-
-          SERVER_JSON_SHA256=$(/usr/bin/sha256sum "$SERVER_JSON_SNAPSHOT")
-
-          SERVER_JSON_SHA256=${SERVER_JSON_SHA256%% *}
-
-          assert_manifest_snapshots() {
-            local package_digest server_digest
-            if [ ! -f "$PACKAGE_JSON_SNAPSHOT" ] || [ -L "$PACKAGE_JSON_SNAPSHOT" ] ||
-               [ ! -f "$SERVER_JSON_SNAPSHOT" ] || [ -L "$SERVER_JSON_SNAPSHOT" ]; then
-              echo "::error::Registry manifest snapshot type changed" >&2
-              exit 1
-            fi
-            package_digest=$(/usr/bin/sha256sum "$PACKAGE_JSON_SNAPSHOT")
-            package_digest=${package_digest%% *}
-            server_digest=$(/usr/bin/sha256sum "$SERVER_JSON_SNAPSHOT")
-            server_digest=${server_digest%% *}
-            if [ "$package_digest" != "$PACKAGE_JSON_SHA256" ] || [ "$server_digest" != "$SERVER_JSON_SHA256" ]; then
-              echo "::error::Registry manifest snapshot bytes changed" >&2
-              exit 1
-            fi
-          }
-
-          PACKAGE_NAME=$($JQ_BIN -er '.name | select(type == "string")' "$PACKAGE_JSON_SNAPSHOT")
-
-          PACKAGE_VERSION=$($JQ_BIN -er '.version | select(type == "string")' "$PACKAGE_JSON_SNAPSHOT")
-
-          MCP_NAME=$($JQ_BIN -er '.mcpName | select(type == "string")' "$PACKAGE_JSON_SNAPSHOT")
-
-          EXPECTED_SERVER_JSON=$($JQ_BIN -ce '.' "$SERVER_JSON_SNAPSHOT")
-
-          if [ "$PACKAGE_NAME" != "@oomkapwn/enquire-mcp" ] || [ "$PACKAGE_VERSION" != "$VERSION" ] ||
-             [ "$MCP_NAME" != "io.github.oomkapwn/enquire-mcp" ] ||
-             ! $JQ_BIN -e --arg name "$MCP_NAME" --arg package "$PACKAGE_NAME" --arg version "$VERSION" '
-               .name == $name and .version == $version and (.packages | type) == "array" and
-               (.packages | length) == 1 and
-               all(.packages[]; .identifier == $package and .version == $version)
-             ' "$SERVER_JSON_SNAPSHOT" >/dev/null; then
-            echo "::error::Registry manifest identity differs from npm publication outputs"
-            exit 1
-          fi
-
-          require_job_reserve() {
-            local required="$1"
-            local label="$2"
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release deadline is missing or malformed" >&2
-              exit 1
-            fi
-            local now remaining
-            if ! now=$(/bin/date +%s) || ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Current epoch is unavailable or malformed" >&2
-              return 2
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            if [ "$remaining" -lt "$required" ]; then
-              echo "::error::$label requires ${required}s of post-write reserve; only ${remaining}s remain"
-              exit 1
-            fi
-          }
-
-          deadline_timeout() {
-            local cap="$1" reserve="$2" label="$3"
-            shift 3
-            local now remaining limit
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]] ||
-               ! now=$(/bin/date +%s) || ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release clock is unavailable during $label" >&2
-              return 2
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            limit=$((remaining - reserve))
-            if [ "$limit" -le 0 ]; then
-              echo "::error::Global release deadline has no reserve for $label" >&2
-              return 124
-            fi
-            if [ "$cap" -gt "$limit" ]; then cap="$limit"; fi
-            "$TIMEOUT_BIN" --kill-after=5s "${cap}s" "$@"
-          }
-
-          gh_read() {
-            if [ "${1:-}" != "api" ]; then
-              echo "::error::gh_read accepts read-only gh api calls" >&2
-              return 2
-            fi
-            local argument
-            for argument in "$@"; do
-              case "$argument" in
-                graphql|--method|--method=*|-X*|--input|--input=*|-f*|-F*|--field|--field=*|--raw-field|--raw-field=*)
-                  echo "::error::gh_read rejects mutation-capable gh api arguments" >&2
-                  return 2
-                  ;;
-              esac
-            done
-            if ! [[ "${RELEASE_JOB_DEADLINE_EPOCH:-}" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Global release deadline is missing or malformed" >&2
-              return 2
-            fi
-            local now remaining
-            if ! now=$(/bin/date +%s) || ! [[ "$now" =~ ^[1-9][0-9]*$ ]]; then
-              echo "::error::Current epoch is unavailable or malformed" >&2
-              return 2
-            fi
-            remaining=$((RELEASE_JOB_DEADLINE_EPOCH - now))
-            if [ "$remaining" -le 10 ]; then
-              echo "::error::Global 230-minute release deadline reached during a GitHub read" >&2
-              return 124
-            fi
-            local limit=20
-            if [ "$limit" -gt $((remaining - 10)) ]; then limit=$((remaining - 10)); fi
-            "$TIMEOUT_BIN" --kill-after=5s "${limit}s" "$GH_BIN" "$@"
-          }
-
-          assert_remote_tag_identity() {
-            if ! TAG_REF_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/ref/tags/$TAG"); then
-              echo "::error::Exact-repository tag ref $TAG is unreadable"
-              exit 1
-            fi
-            if ! TAG_OBJECT_SHA=$(printf '%s' "$TAG_REF_JSON" | jq -er --arg ref "refs/tags/$TAG" \
-              'select(type == "object" and .ref == $ref) | .object |
-               select(type == "object" and .type == "tag") | .sha |
-               select(type == "string" and test("^[0-9a-f]{40}$"))'); then
-              echo "::error::Exact-repository ref $TAG is not one annotated-tag object"
-              exit 1
-            fi
-            if ! TAG_OBJECT_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/tags/$TAG_OBJECT_SHA"); then
-              echo "::error::Annotated-tag object $TAG_OBJECT_SHA is unreadable"
-              exit 1
-            fi
-            if ! printf '%s' "$TAG_OBJECT_JSON" | jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" \
-              --arg tag_object_sha "$TAG_OBJECT_SHA" \
-              'select(type == "object" and .sha == $tag_object_sha and .tag == $tag) | .object |
-               select(type == "object" and .type == "commit" and .sha == $sha)' >/dev/null; then
-              echo "::error::Exact-repository tag $TAG must peel to exact source SHA $SOURCE_SHA"
-              exit 1
-            fi
-            if ! TAG_REF_CONFIRM_JSON=$(gh_read api \
-              "repos/${{ github.repository }}/git/ref/tags/$TAG") || \
-               ! printf '%s' "$TAG_REF_CONFIRM_JSON" | jq -e --arg ref "refs/tags/$TAG" \
-                 --arg sha "$TAG_OBJECT_SHA" \
-                 'select(type == "object" and .ref == $ref) | .object |
-                  select(type == "object" and .type == "tag" and .sha == $sha)' >/dev/null; then
-              echo "::error::Exact-repository tag ref $TAG changed during identity proof"
-              exit 1
-            fi
-          }
-
-          SERVER_NAME_ENCODED=$(printf '%s' "$MCP_NAME" | $JQ_BIN -sRr @uri)
-
-          VERSION_ENCODED=$(printf '%s' "$VERSION" | $JQ_BIN -sRr @uri)
-
-          REGISTRY_EXACT_URL="https://registry.modelcontextprotocol.io/v0.1/servers/${SERVER_NAME_ENCODED}/versions/${VERSION_ENCODED}?include_deleted=true"
-
-          REGISTRY_LATEST_URL="https://registry.modelcontextprotocol.io/v0.1/servers/${SERVER_NAME_ENCODED}/versions/latest?include_deleted=true"
-
-          registry_http_read() {
-            local url="$1" body_file="$2" response request_exit
-            : > "$body_file"
-            set +e
-            response=$(deadline_timeout 35 10 "MCP Registry read" "$CURL_BIN" --disable \
-              --silent --show-error --proxy '' --connect-timeout 10 --max-time 30 \
-              --max-filesize 1048576 --retry 0 --proto '=https' --tlsv1.2 \
-              --header 'Accept: application/json, application/problem+json' \
-              --header 'Cache-Control: no-cache' --output "$body_file" \
-              --write-out $'%{http_code}\n%{content_type}' "$url")
-            request_exit=$?
-            set -e
-            REGISTRY_CURL_EXIT="$request_exit"
-            REGISTRY_HTTP_STATUS=$(printf '%s\n' "$response" | /usr/bin/sed -n '1p')
-            REGISTRY_CONTENT_TYPE=$(printf '%s\n' "$response" | /usr/bin/sed -n '2p')
-            if [ -z "$REGISTRY_HTTP_STATUS" ]; then REGISTRY_HTTP_STATUS="000"; fi
-          }
-
-          registry_snapshot() {
-            local phase="$1" exact_exit exact_status exact_type latest_exit latest_status latest_type payload
-            local exact_body="$WORK_ROOT/exact-body.json" latest_body="$WORK_ROOT/latest-body.json"
-            assert_manifest_snapshots
-            registry_http_read "$REGISTRY_EXACT_URL" "$exact_body"
-            exact_exit="$REGISTRY_CURL_EXIT"
-            exact_status="$REGISTRY_HTTP_STATUS"
-            exact_type="$REGISTRY_CONTENT_TYPE"
-            registry_http_read "$REGISTRY_LATEST_URL" "$latest_body"
-            latest_exit="$REGISTRY_CURL_EXIT"
-            latest_status="$REGISTRY_HTTP_STATUS"
-            latest_type="$REGISTRY_CONTENT_TYPE"
-            payload=$($JQ_BIN -cn --argjson server "$EXPECTED_SERVER_JSON" \
-              --arg package "$PACKAGE_NAME" --arg version "$VERSION" --arg mcpName "$MCP_NAME" \
-              --arg exactUrl "$REGISTRY_EXACT_URL" --argjson exactExit "$exact_exit" \
-              --arg exactStatus "$exact_status" --arg exactType "$exact_type" --rawfile exactBody "$exact_body" \
-              --arg latestUrl "$REGISTRY_LATEST_URL" --argjson latestExit "$latest_exit" \
-              --arg latestStatus "$latest_status" --arg latestType "$latest_type" --rawfile latestBody "$latest_body" '
-              {expected:{server:$server,package:{name:$package,version:$version,mcpName:$mcpName}},
-               exact:{requestUrl:$exactUrl,curlExit:$exactExit,httpStatus:$exactStatus,contentType:$exactType,body:$exactBody},
-               latest:{requestUrl:$latestUrl,curlExit:$latestExit,httpStatus:$latestStatus,contentType:$latestType,body:$latestBody}}
-            ')
-            printf '%s' "$payload" | deadline_timeout 15 10 "MCP Registry evaluator" /usr/bin/env -i \
-              HOME="$MCP_REGISTRY_HOME" PATH=/usr/bin:/bin NODE_TLS_REJECT_UNAUTHORIZED=1 \
-              "$NODE_BIN" "$EVALUATOR" mcp-registry-state "$phase"
-          }
-
-          registry_action() {
-            printf '%s' "$1" | $JQ_BIN -er --arg first "$2" --arg second "$3" \
-              '.action | select(. == $first or . == $second)'
-          }
-
-          assert_remote_tag_identity
-
-          PREFLIGHT_RESULT=$(registry_snapshot preflight)
-
-          PREFLIGHT_ACTION=$(registry_action "$PREFLIGHT_RESULT" publish reuse)
-
-          if [ "$PREFLIGHT_ACTION" = "reuse" ]; then
-            assert_remote_tag_identity
-            echo "MCP Registry already exposes exact active/latest $MCP_NAME@$VERSION"
-            exit 0
-          fi
-
-          require_job_reserve 3300 "MCP publisher preparation"
-
-          MCP_PUBLISHER_TAG="v1.7.9"
-
-          MCP_PUBLISHER_SHA256="ab128162b0616090b47cf245afe0a23f3ef08936fdce19074f5ba0a4469281ac"
-
-          MCP_PUBLISHER_SIZE="7297012"
-
-          MCP_PUBLISHER_URL="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_TAG}/mcp-publisher_linux_amd64.tar.gz"
-
-          MCP_PUBLISHER_ARCHIVE="$PUBLISHER_ROOT/mcp-publisher_linux_amd64.tar.gz"
-
-          deadline_timeout 70 10 "MCP publisher download" "$CURL_BIN" --disable --fail \
-            --silent --show-error --proxy '' --connect-timeout 10 --max-time 60 \
-            --max-filesize "$MCP_PUBLISHER_SIZE" --retry 0 --location --max-redirs 1 \
-            --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            --output "$MCP_PUBLISHER_ARCHIVE" "$MCP_PUBLISHER_URL"
-          if [ ! -f "$MCP_PUBLISHER_ARCHIVE" ] || [ -L "$MCP_PUBLISHER_ARCHIVE" ] ||
-             [ "$(/usr/bin/stat -c '%s' "$MCP_PUBLISHER_ARCHIVE")" != "$MCP_PUBLISHER_SIZE" ]; then
-            echo "::error::Pinned MCP publisher archive size or type differs"
-            exit 1
-          fi
-
-          printf '%s  %s\n' "$MCP_PUBLISHER_SHA256" "$MCP_PUBLISHER_ARCHIVE" | /usr/bin/sha256sum -c -
-
-          PUBLISHER_ENTRIES=$(deadline_timeout 30 10 "MCP publisher inventory" "$TAR_BIN" -tzf "$MCP_PUBLISHER_ARCHIVE")
-
-          if [ "$PUBLISHER_ENTRIES" != "mcp-publisher" ]; then
-            echo "::error::Pinned MCP publisher archive must contain exactly one root binary"
-            exit 1
-          fi
-
-          deadline_timeout 30 10 "MCP publisher extraction" "$TAR_BIN" -xzf "$MCP_PUBLISHER_ARCHIVE" \
-            --no-same-owner --no-same-permissions -C "$PUBLISHER_ROOT" -- mcp-publisher
-          MCP_PUBLISHER_BIN="$PUBLISHER_ROOT/mcp-publisher"
-
-          if [ ! -f "$MCP_PUBLISHER_BIN" ] || [ -L "$MCP_PUBLISHER_BIN" ]; then
-            echo "::error::Extracted MCP publisher is missing, non-regular, or a symlink"
-            exit 1
-          fi
-
-          /bin/chmod 0500 "$MCP_PUBLISHER_BIN"
-
-          assert_manifest_snapshots
-
-          deadline_timeout 180 10 "MCP manifest validation" /usr/bin/env -i \
-            HOME="$MCP_REGISTRY_HOME" PATH=/usr/bin:/bin \
-            "$MCP_PUBLISHER_BIN" validate "$SERVER_JSON_SNAPSHOT"
-          require_job_reserve 2700 "MCP Registry OIDC login"
-
-          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
-            echo "::error::GitHub OIDC request identity is unavailable"
-            exit 1
-          fi
-
-          deadline_timeout 180 10 "MCP Registry OIDC login" /usr/bin/env -i \
-            HOME="$MCP_REGISTRY_HOME" PATH=/usr/bin:/bin \
-            ACTIONS_ID_TOKEN_REQUEST_URL="$ACTIONS_ID_TOKEN_REQUEST_URL" \
-            ACTIONS_ID_TOKEN_REQUEST_TOKEN="$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$MCP_PUBLISHER_BIN" login github-oidc --registry=https://registry.modelcontextprotocol.io
-          TOKEN_FILE="$MCP_REGISTRY_HOME/.config/mcp-publisher/token.json"
-
-          if [ ! -f "$TOKEN_FILE" ] || [ -L "$TOKEN_FILE" ] ||
-             ! $JQ_BIN -e '
-               type == "object" and keys == ["method","registry","token"] and
-               .method == "github-oidc" and .registry == "https://registry.modelcontextprotocol.io" and
-               (.token | type) == "string" and (.token | length) > 0
-             ' "$TOKEN_FILE" >/dev/null; then
-            echo "::error::MCP publisher OIDC token file is malformed"
-            exit 1
-          fi
-
-          SECOND_RESULT=$(registry_snapshot preflight)
-
-          SECOND_ACTION=$(registry_action "$SECOND_RESULT" publish reuse)
-
-          if [ "$SECOND_ACTION" = "reuse" ]; then
-            assert_remote_tag_identity
-            echo "MCP Registry converged before the sole publish boundary"
-            exit 0
-          fi
-
-          require_job_reserve 2200 "MCP Registry publish and convergence"
-
-          assert_manifest_snapshots
-
-          assert_remote_tag_identity
-
-          MCP_PUBLISH_ATTEMPTED=true
-
-          MCP_PUBLISH_EXIT=0
-
-          set +e
-
-          deadline_timeout 300 1700 "MCP Registry publish" /usr/bin/env -i \
-            HOME="$MCP_REGISTRY_HOME" PATH=/usr/bin:/bin \
-            "$MCP_PUBLISHER_BIN" publish "$SERVER_JSON_SNAPSHOT"
-          MCP_PUBLISH_EXIT=$?
-
-          set -e
-
-          MCP_REGISTRY_CONFIRMED=false
-
-          for attempt in {1..12}; do
-            CONVERGENCE_RESULT=$(registry_snapshot convergence)
-            CONVERGENCE_ACTION=$(registry_action "$CONVERGENCE_RESULT" confirmed retry)
-            if [ "$CONVERGENCE_ACTION" = "confirmed" ]; then
-              MCP_REGISTRY_CONFIRMED=true
-              break
-            fi
-            if [ "$attempt" -lt 12 ]; then
-              require_job_reserve 20 "MCP Registry convergence retry"
-              deadline_timeout 11 10 "MCP Registry convergence wait" /bin/sleep 10
-            fi
-          done
-
-          if [ "$MCP_PUBLISH_ATTEMPTED" != "true" ] || [ "$MCP_REGISTRY_CONFIRMED" != "true" ]; then
-            echo "::error::MCP Registry did not converge after the sole publish invocation; exit=$MCP_PUBLISH_EXIT"
-            exit 1
-          fi
-
-          assert_remote_tag_identity
-
-          if [ "$MCP_PUBLISH_EXIT" -ne 0 ]; then
-            echo "::warning::MCP publisher exited $MCP_PUBLISH_EXIT, but exact active/latest readback proves completion"
-          fi
-
-          echo "MCP Registry exact publication is confirmed for $MCP_NAME@$VERSION"

@@ -1,6 +1,6 @@
 # enquire-mcp — Roadmap
 
-> Public roadmap for **enquire-mcp**, the #1 Obsidian MCP for freshness-aware, cited AI memory backed by your own vault. Updated 2026-12-12 (`v4.0.0-rc.9`: the release candidate of the MCPB Basic bundle first introduced in `v4.0.0-rc.2` on the published `v4.0.0-rc.1` official-SDK-v2 foundation, behind a fail-closed 13-gate remote publication chain; stable `@latest` remains v3).
+> Public roadmap for **enquire-mcp**, the #1 Obsidian MCP for freshness-aware, cited AI memory backed by your own vault. Updated 2026-12-11 (`v4.0.0-rc.9`: the release candidate of the MCPB Basic bundle first introduced in `v4.0.0-rc.2` on the published `v4.0.0-rc.1` official-SDK-v2 foundation, behind a fail-closed 13-gate remote publication chain; the stable line remains v3.11.x).
 >
 > **North Star:** be — and confidently *stay* — the best project in its spheres (Obsidian MCP; local-first AI-memory layer) on **technology** and **reliability**. "Confidently" means every claim we make is one an external auditor or a privacy-conscious user can verify against the code.
 
@@ -8,7 +8,7 @@ This is the *public* roadmap. Per-release detail lives in [`CHANGELOG.md`](./CHA
 
 ---
 
-## Where we are (v3.11.x stable on `@latest`)
+## Where we are (v3.11.x stable)
 
 Already shipped and differentiating:
 
@@ -19,13 +19,13 @@ Already shipped and differentiating:
 - **Structured Obsidian documents** — Canvas parsing, Dataview-style LIST/TABLE queries, and supported Base-filter execution (no Obsidian process needed).
 - **PDFs blended into search** with `[page: N]` citations + Tesseract OCR for scanned docs.
 - **Forgetting-aware freshness** (v3.10) — every search hit carries `age_days` + a `stale` flag from the note's live mtime, the `obsidian_stale_notes` tool surfaces aged notes, and opt-in recency re-ranking (`--recency-weight` / `--stale-days`, default off) lets agents prefer fresher knowledge. This directly addresses stale-fact reuse; the 2026-07-24 pinned direct-peer sources do not document an equivalent retrieval control.
-- **Process maturity** — 2373 tests and 13 release-required CI checks (all 13 currently branch-protected; live snapshot verified 2026-10-04). The v4 line defines official-client protocol conformance, a three-OS packed-consumer aggregate, an MCPB Basic gate that consumes one exact Linux-built candidate on Linux, Windows, and macOS, and a Docker build/introspection gate before release. A pinned Windows hostile-filesystem and startup-interlock prerequisite fails the protected `smoke` context closed; the project also carries a semver-bound public surface, signed npm build provenance (SLSA Build L2), 12 state-driven OIA drift checks, and structural invariants.
+- **Process maturity** — 2373 tests and 13 release-required CI checks (all 13 currently branch-protected; live snapshot verified 2026-10-04). The v4 line defines official-client protocol conformance, a three-OS packed-consumer aggregate, an MCPB Basic gate that consumes one exact Linux-built candidate on Linux, Windows, and macOS, and a Docker build/introspection gate before release. A pinned Windows hostile-filesystem and startup-interlock prerequisite fails the protected `smoke` context closed; the project also carries a semver-bound public surface, 12 state-driven OIA drift checks, and structural invariants. Signed npm build provenance (SLSA Build L2) was earned while npm publication was active; npm publication is now retired (npm publication retired — frozen history, no further versions), so no SLSA level is claimed any more.
 
-The **v4.0.0 `@rc` preview** keeps those v3 activation, watcher-generation and mainstream local-filesystem hardlink guarantees while moving the public transports to official MCP SDK v2. Era-aware stdio and strict modern HTTP (`2026-07-28`) coexist with supported legacy clients from one registration factory; malformed modern claims never downgrade. Aggregate write tracking keeps shared persistence behind active modern/stdio work, and the new remote gates are defined to exercise the official client plus the packed public package across Linux, Windows and macOS. The single intentional programmatic break is the nominal SDK type returned by `buildMcpServer()`; tool/prompt/resource, CLI, privacy, write-gate and storage behavior remain compatible. npm `@latest` remains stable v3 pending the explicit stable-promotion decision.
+The **v4.0.0 preview** keeps those v3 activation, watcher-generation and mainstream local-filesystem hardlink guarantees while moving the public transports to official MCP SDK v2. Era-aware stdio and strict modern HTTP (`2026-07-28`) coexist with supported legacy clients from one registration factory; malformed modern claims never downgrade. Aggregate write tracking keeps shared persistence behind active modern/stdio work, and the new remote gates are defined to exercise the official client plus the packed public package across Linux, Windows and macOS. The single intentional programmatic break is the nominal SDK type returned by `buildMcpServer()`; tool/prompt/resource, CLI, privacy, write-gate and storage behavior remain compatible. The stable line remains v3.11.x pending the explicit stable-promotion decision; npm publication is retired and the npm package is frozen history.
 
 ## Current continuation — audit follow-ups
 
-The current source candidate is not a published npm package or GitHub Release. Previously green CI remains evidence for the tested baseline, not a clean bill of health for every audit scenario. No release or stable promotion is scheduled.
+npm and MCP Registry publication are retired; current releases ship as GitHub Release assets only. Previously green CI remains evidence for the tested baseline, not a clean bill of health for every audit scenario. No release or stable promotion is scheduled.
 
 - [ ] **Preserve data across supported writes and rollback.** Exercise narrow privacy filters and interrupted overwrite flows before extending write features.
 - [ ] **Keep persistence coordination separate from the exact storage target.** Validate cache, feedback and embedding families across filesystem name variants; destructive operations must affect only the selected artifact.
@@ -84,7 +84,7 @@ and the 13-gate release chain.
 
 The whole pitch is rigor, so unverifiable claims come first. The second audit surfaced concrete security findings alongside the integrity items.
 
-- [x] **#15 SLSA-3 → SLSA L2** (v3.9.0-rc.7) — corrected across all surfaces; OIA **Check 4d** now statically enforces the SLSA-level claim against `release.yml` (negative-control verified in rc.8). Real **L3** is a tracked Tier-4 item, not a claim.
+- [x] **#15 SLSA-3 → SLSA L2** (v3.9.0-rc.7) — corrected across all surfaces at that time; OIA **Check 4d** then statically enforced the SLSA-level claim against `release.yml` (negative-control verified in rc.8). That level is historical: npm publication is retired (npm publication retired — frozen history, no further versions), so no SLSA level is claimed any more and Check 4d now enforces the GitHub-only distribution mechanism plus the provenance-claim guard. Real **L3** stayed a tracked Tier-4 item, not a claim.
 - [x] **Version/RC + reranker-number drift** (v3.9.0-rc.7, partial) — README/QUICKSTART/benchmarks/AGENTS synced; reranker corrected to the measured +15.5/+24.7. _Residual instances found in the rc.8 audit (4× stale "currently rc.N", 4× stale "+5-10 NDCG@10" in api.md/COMPARISON/QUICKSTART, ROADMAP "926→927") → closed in **rc.12** below._
 - [x] **#16 OCR offline enforcement** (v3.9.0-rc.10 ✓). Built the guards the docs promised: pre-flight `assertOcrLangsInstalled` throw before `createWorker`, `langPath`/`cachePath` + `cacheMethod: "readOnly"` pinning, a real `install-ocr-lang <code>` subcommand, an absolute canvas-dimension clamp (the canvas-OOM DoS), and page-range validation. "Zero outbound network calls in serve mode" is now actually true + regression-proofed by OIA Check 4e.
 - [x] **Close the original overclaim-currency class STRUCTURALLY** (rc.10 → rc.14). OIA Check 4e binds the offline-OCR claim to its guard, the RC/header currency checks pin current-version prose, and the broader state-driven docs/supply-chain sweep is recorded in the completed rc.12–rc.14 item below. A generalized enforcement-verb taxonomy remains a separate future hardening idea, not unfinished work in this historical sprint.
@@ -138,7 +138,7 @@ The capability gap is won; this closes the *visibility* gap. (Several items belo
 
 - [x] **MCP 2026-07-28 + TypeScript SDK v2 (`4.0.0-rc.1`)** — the published major foundation has official modern/legacy handlers, no-downgrade routing, write-drain parity, and remote protocol-conformance and packed-consumer gates. This is the semver-major migration: inventory protocol/SDK changes, preserve the stable v3 contract where possible, publish an explicit compatibility matrix, and validate every release gate remotely. A hand-built “modern MCP” shim on SDK v1 is explicitly rejected.
 - [x] **First MCPB Basic bundle (`v4.0.0-rc.2`)** — exact v0.3 manifest pin, explicit vault selection, fixed 13-tool read-only allowlist, zero prompts, a Node.js 22.13+ host floor, no native/optional hybrid dependencies, logical content inventory, CycloneDX SBOM, third-party notices, and one CI-built candidate consumed through the official client on macOS, Windows, and Linux.
-- [x] **Fail-closed remote publication gate** — the exact final main/tag identity must pass every protocol, packed-package, MCPB Basic, and Docker lane plus the complete 13-context release gate before npm or GitHub Release publication. Cross-platform runtime success is claimed only by those exact remote results; desktop GUI behavior is not.
+- [x] **Fail-closed remote publication gate** — the exact final main/tag identity must pass every protocol, packed-package, MCPB Basic, and Docker lane plus the complete 13-context release gate before GitHub Release publication. Cross-platform runtime success is claimed only by those exact remote results; desktop GUI behavior is not.
 - [ ] **Maintainer UI acceptance and directory decision** — manually review
   installation/removal in a real compatible desktop host, then decide whether
   to submit the bundle to any public directory. Remote consumer evidence does
@@ -152,7 +152,7 @@ The capability gap is won; this closes the *visibility* gap. (Several items belo
 - [ ] **Conversational write-back** — a reviewable `remember` / distill-to-vault tool that turns an agent conversation into durable Markdown memory.
 - [x] **Queryable wikilink graph tool** — SHIPPED: `obsidian_find_path` (shortest-path) + `obsidian_get_note_neighbors` (entity-neighborhood) + `obsidian_get_communities` expose the graph already built for community detection. _(Marked done in the 2026-07-16 audit truth-reset — the tools exist in TOOL_MANIFEST; remaining work is examples + usage measurement, not build.)_
 - [ ] **ColBERT-style late-interaction reranker** as an opt-in `--reranker colbert` for long documents.
-- [ ] **Earn real SLSA Build L3** via `slsa-framework/slsa-github-generator`; restore an L3 badge once verified. + CycloneDX SBOM on release and `step-security/harden-runner` egress auditing. (`CODEOWNERS` + `SUPPORT.md` shipped in v3.12.0-rc.6.)
+- [x] **SLSA Build L2 (historical) → L3 deferred.** Signed build provenance (SLSA Build L2) was earned while npm publication was active; npm publication is now retired (npm publication retired — frozen history, no further versions), so no SLSA level is claimed any more and the L3 generator item stays deferred. CycloneDX SBOM on release and `step-security/harden-runner` egress auditing remain separate supply-chain items. (`CODEOWNERS` + `SUPPORT.md` shipped in v3.12.0-rc.6.)
 
 ## Requires the maintainer (account / OAuth / external — I can't do these for you)
 
@@ -160,7 +160,7 @@ The capability gap is won; this closes the *visibility* gap. (Several items belo
   discoverable at its public schema page; OAuth claiming is no longer an
   indexing blocker. Claim only if the maintainer wants dashboard/community
   controls.
-- **Keep the official MCP Registry entry tracking stable releases** via `mcp-publisher`. Verified 2026-07-24: `io.github.oomkapwn/enquire-mcp` is active and stable v3.11.6 is `isLatest`; prereleases intentionally remain npm/GitHub-only.
+- **MCP Registry listing is historical.** Verified 2026-07-24: `io.github.oomkapwn/enquire-mcp` was active and stable v3.11.6 was `isLatest`. MCP Registry publication is now retired (npm publication retired — frozen history, no further versions); any remaining listing is a historical record, not a distribution channel.
 - **Publish the prepared community post** from the maintainer account.
 - **Directory and marketplace publication.** Search by exact repository,
   package, and Registry identity before correcting or submitting a card; paid

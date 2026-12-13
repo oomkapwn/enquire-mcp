@@ -278,92 +278,27 @@ describe("release metadata schema gates", () => {
         ...pipelineInputs,
         release: mutateOnce(
           release,
-          '          PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"',
-          '          npm pack --json --ignore-scripts\n          PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"'
+          'cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"',
+          'cp -- npm-package/enquire-mcp-npm.tgz "$OTHER_ASSET"'
         )
       })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
+    ).toContain("release must select and reverify the exact CI-gated npm artifact");
     expect(
       npmPackagePipelineProblems({
         ...pipelineInputs,
         release: mutateOnce(release, 'npm-candidate "$SOURCE_SHA"', 'npm-candidate "$GITHUB_SHA"')
       })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
+    ).toContain("release must select and reverify the exact CI-gated npm artifact");
     expect(
       npmPackagePipelineProblems({
         ...pipelineInputs,
-        release: mutateBoundedOnce(
+        release: mutateOnce(
           release,
-          "  npm_publish:\n",
-          "  github_release:\n",
           '"$ACTUAL_HANDOFF_DIGEST" != "$EXPECTED_HANDOFF_DIGEST"',
           '"$ACTUAL_HANDOFF_DIGEST" = "$EXPECTED_HANDOFF_DIGEST"'
         )
       })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-    expect(
-      npmPackagePipelineProblems({
-        ...pipelineInputs,
-        release: mutateBoundedOnce(
-          release,
-          "  npm_publish:\n",
-          "  github_release:\n",
-          '--provenance --access public --tag "$CHANNEL" --ignore-scripts',
-          '--provenance --access public --tag "$CHANNEL"'
-        )
-      })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-    expect(
-      npmPackagePipelineProblems({
-        ...pipelineInputs,
-        release: mutateBoundedOnce(
-          release,
-          "  npm_publish:\n",
-          "  github_release:\n",
-          '--provenance --access public --tag "$CHANNEL" --ignore-scripts',
-          '--access public --tag "$CHANNEL" --ignore-scripts'
-        )
-      })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-    expect(
-      npmPackagePipelineProblems({
-        ...pipelineInputs,
-        release: mutateBoundedOnce(
-          release,
-          "  npm_publish:\n",
-          "  github_release:\n",
-          "NPM_CONFIG_PROVENANCE=true",
-          "NPM_CONFIG_PROVENANCE=false"
-        )
-      })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-    for (const carrier of ["NPM_ID_TOKEN", "SIGSTORE_ID_TOKEN", "GITLAB_CI"] as const) {
-      for (const [needle, replacement] of [
-        [`--unset=${carrier}`, ""],
-        [`          ${carrier}: ''`, `          ${carrier}: inherited`]
-      ] as const) {
-        expect(
-          npmPackagePipelineProblems({
-            ...pipelineInputs,
-            release: mutateBoundedOnce(release, "  npm_publish:\n", "  github_release:\n", needle, replacement)
-          })
-        ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-      }
-    }
-    for (const replacement of ["|npm_config_provenance_file)", "|npm_config_provenance)"]) {
-      expect(
-        npmPackagePipelineProblems({
-          ...pipelineInputs,
-          release: mutateBoundedOnce(
-            release,
-            "  npm_publish:\n",
-            "  github_release:\n",
-            "|npm_config_provenance|npm_config_provenance_file)",
-            replacement
-          )
-        })
-      ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
-    }
+    ).toContain("release must select and reverify the exact CI-gated npm artifact");
     expect(
       npmPackagePipelineProblems({
         ...pipelineInputs,
@@ -373,7 +308,60 @@ describe("release metadata schema gates", () => {
           '"$ACTUAL_NPM_ARTIFACT_DIGEST" = "$PINNED_NPM_ARTIFACT_DIGEST"'
         )
       })
-    ).toContain("release must select, reverify, rehash, and publish the exact CI-gated npm artifact");
+    ).toContain("release must select and reverify the exact CI-gated npm artifact");
+    // PR A (GitHub-only stable): the GitHub Release is the only publication channel, so
+    // every external publication path is a fail-closed defect, not a stylistic drift.
+    const releaseStepAnchor = "      - name: Prepare draft GitHub Release\n";
+    const insertReleaseStep = (body: string): string =>
+      mutateOnce(
+        release,
+        releaseStepAnchor,
+        `      - name: Reintroduced external publication\n${body}${releaseStepAnchor}`
+      );
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: mutateOnce(
+          release,
+          "  github_release:\n",
+          "  npm_publish:\n    name: Publish exact npm tarball\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: npm publish --access public\n  github_release:\n"
+        )
+      })
+    ).toContain("release must expose exactly the verify and github_release jobs");
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: insertReleaseStep("        run: npm publish --access public --tag latest\n")
+      })
+    ).toContain("release must not publish to npm");
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: insertReleaseStep("        run: node scripts/publish.mjs --provenance --access public\n")
+      })
+    ).toContain("release must not claim npm provenance");
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: mutateOnce(release, "      contents: write\n", "      contents: write\n      id-token: write\n")
+      })
+    ).toContain("release must not grant the OIDC id-token");
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: insertReleaseStep(
+          `        env:\n          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}\n        run: node scripts/publish.mjs\n`
+        )
+      })
+    ).toContain("release must not read a publish secret");
+    expect(
+      npmPackagePipelineProblems({
+        ...pipelineInputs,
+        release: insertReleaseStep(
+          "        run: mcp-publisher login github-oidc --registry=https://registry.modelcontextprotocol.io\n"
+        )
+      })
+    ).toContain("release must not publish to the MCP Registry");
     expect(
       npmPackagePipelineProblems({
         ...pipelineInputs,

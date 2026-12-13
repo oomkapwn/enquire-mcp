@@ -6,33 +6,37 @@ import { join, resolve } from "node:path";
 import { load } from "js-yaml";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error — dependency-free .mjs workflow helper has no declaration file.
-import {
-  assertMaintenanceTargetsAbsent,
-  classifyMaintenanceTargets,
-  DIST_TAG_MAINTENANCE_TARGETS,
-  parseDistTagsJson
-} from "../scripts/npm-dist-tag-policy.mjs";
 
 type YamlRecord = Record<string, unknown>;
 
 const repoRoot = resolve(__dirname, "..");
-const cleanupPath = resolve(repoRoot, ".github/workflows/dist-tag-cleanup.yml");
 const publishDocsPath = resolve(repoRoot, ".github/workflows/publish-docs.yml");
 const releasePath = resolve(repoRoot, ".github/workflows/release.yml");
 const regenerateLockPath = resolve(repoRoot, ".github/workflows/regenerate-lock.yml");
-const policyScriptPath = resolve(repoRoot, "scripts/npm-dist-tag-policy.mjs");
 const MAIN_REF_GUARD = `\${{ github.ref == 'refs/heads/main' }}`;
-const CLEANUP_GUARD = `\${{ github.ref == 'refs/heads/main' && inputs.confirm == 'REMOVE' }}`;
-const CONFIRM_ONLY_GUARD = `\${{ inputs.confirm == 'REMOVE' }}`;
-const RUNNER_TEMP = `\${{ runner.temp }}`;
-const NPM_TOKEN_SECRET = `\${{ secrets.NPM_TOKEN }}`;
 const PAGES_URL = `\${{ steps.deployment.outputs.page_url }}`;
 const SHA_ARTIFACT_NAME = `pages-\${{ github.sha }}`;
-// D-98 (2026-12-11): the only two reviewed job-level conditions on the release chain. Both are
-// pinned exactly so a future edit cannot widen the decline path without failing this invariant.
-const NPM_PUBLICATION_GUARD = `\${{ needs.verify.outputs.npm_publication == 'publish' }}`;
-const GITHUB_RELEASE_GUARD = `\${{ !cancelled() && needs.verify.result == 'success' && (needs.npm_publish.result == 'success' || (needs.npm_publish.result == 'skipped' && needs.verify.outputs.npm_publication == 'declined')) }}`;
+// D-98 (2026-12-11): the only reviewed job-level condition on the release chain. It is
+// pinned exactly so a future edit cannot widen the publication path without failing this
+// invariant.
+const GITHUB_RELEASE_GUARD = `\${{ !cancelled() && needs.verify.result == 'success' }}`;
+// The GitHub-only release line removes every external publication path, so a publish
+// credential must never reappear in the release workflow. The expression is kept as a
+// named constant because the NEGATIVE controls inject it.
+const NPM_TOKEN_SECRET = `\${{ secrets.NPM_TOKEN }}`;
+// PR A (GitHub-only stable): the release workflow's external publication paths. Each entry
+// is a FAIL-CLOSED prohibition over the whole workflow source, so a publication path that
+// reappears in ANY job is reported instead of silently becoming a second live channel.
+const EXTERNAL_PUBLICATION_PATTERNS: ReadonlyArray<{ pattern: RegExp; problem: string }> = [
+  { pattern: /\bnpm\s+publish\b/u, problem: "release-external-npm-publish" },
+  {
+    pattern: /(?:^|\s)--provenance(?=\s|$)|\bNPM_CONFIG_PROVENANCE\b/u,
+    problem: "release-external-npm-provenance"
+  },
+  { pattern: /id-token:\s*write/u, problem: "release-external-oidc-id-token" },
+  { pattern: /\bsecrets\./u, problem: "release-external-publish-secret" },
+  { pattern: /mcp-publisher|registry\.modelcontextprotocol\.io/u, problem: "release-external-mcp-registry" }
+];
 
 function fileSha256(relativePath: string): string {
   return createHash("sha256")
@@ -78,125 +82,6 @@ function run(step: YamlRecord | undefined): string {
 
 function pinnedAction(step: YamlRecord, action: string): boolean {
   return typeof step.uses === "string" && new RegExp(`^${action}@[0-9a-f]{40}$`, "u").test(step.uses);
-}
-
-function cleanupWorkflowProblems(source: string): string[] {
-  const document = workflow(source);
-  if (document === null) return ["cleanup-invalid-yaml"];
-  const problems: string[] = [];
-  const trigger = record(document.on);
-  const dispatch = record(trigger?.workflow_dispatch);
-  const inputs = record(dispatch?.inputs);
-  const confirm = record(inputs?.confirm);
-  if (
-    trigger === null ||
-    JSON.stringify(Object.keys(trigger).sort()) !== JSON.stringify(["workflow_dispatch"]) ||
-    !exactRecord(confirm, {
-      description: 'Type "REMOVE" to confirm dist-tag deletion',
-      required: true,
-      type: "string"
-    })
-  ) {
-    problems.push("cleanup-trigger");
-  }
-  if (!exactRecord(document.permissions, {})) problems.push("cleanup-root-permissions");
-
-  const cleanup = record(record(document.jobs)?.cleanup);
-  if (cleanup === null) return [...problems, "cleanup-job-missing"];
-  if (cleanup.if !== CLEANUP_GUARD) problems.push("cleanup-main-ref-guard");
-  if (!exactRecord(cleanup.permissions, { contents: "read" })) problems.push("cleanup-job-permissions");
-  if (!exactRecord(cleanup.environment, { name: "npm-maintenance" })) {
-    problems.push("cleanup-protected-environment");
-  }
-  if (cleanup["runs-on"] !== "ubuntu-latest" || cleanup["timeout-minutes"] !== 5) {
-    problems.push("cleanup-execution-boundary");
-  }
-  if (cleanup.defaults !== undefined || cleanup.container !== undefined || cleanup.services !== undefined) {
-    problems.push("cleanup-execution-expansion");
-  }
-
-  const jobSteps = steps(cleanup);
-  if (jobSteps.length !== 6) problems.push("cleanup-step-inventory");
-  const checkout = jobSteps[0];
-  if (
-    checkout === undefined ||
-    !pinnedAction(checkout, "actions/checkout") ||
-    !exactRecord(checkout.with, { "persist-credentials": false })
-  ) {
-    problems.push("cleanup-checkout-credentials");
-  }
-  const setup = jobSteps[1];
-  if (
-    setup === undefined ||
-    !pinnedAction(setup, "actions/setup-node") ||
-    !exactRecord(setup.with, {
-      "node-version": 22,
-      "registry-url": "https://registry.npmjs.org"
-    })
-  ) {
-    problems.push("cleanup-node-setup");
-  }
-  if (jobSteps.some((step) => typeof step.uses === "string" && !/@[0-9a-f]{40}$/u.test(step.uses))) {
-    problems.push("cleanup-unpinned-action");
-  }
-
-  const preflight = namedStep(jobSteps, "Classify current dist-tags");
-  const expectedPreflight = [
-    "set -euo pipefail",
-    "npm view @oomkapwn/enquire-mcp dist-tags --json --registry=https://registry.npmjs.org/ \\",
-    "  --prefer-online --fetch-retries=0 --fetch-timeout=60000 \\",
-    '  --cache="$RUNNER_TEMP/npm-dist-tag-preflight-cache" |',
-    '  node "$GITHUB_WORKSPACE/scripts/npm-dist-tag-policy.mjs" classify >> "$GITHUB_OUTPUT"'
-  ].join("\n");
-  if (
-    preflight?.id !== "preflight" ||
-    preflight.shell !== "bash" ||
-    preflight["working-directory"] !== RUNNER_TEMP ||
-    run(preflight) !== expectedPreflight
-  ) {
-    problems.push("cleanup-strict-preflight");
-  }
-
-  for (const tag of DIST_TAG_MAINTENANCE_TARGETS as readonly string[]) {
-    const title = `Remove stale ${tag} dist-tag`;
-    const removal = namedStep(jobSteps, title);
-    if (
-      removal?.if !== `\${{ steps.preflight.outputs.${tag}_present == 'true' }}` ||
-      removal?.["working-directory"] !== RUNNER_TEMP ||
-      !exactRecord(removal?.env, { NODE_AUTH_TOKEN: NPM_TOKEN_SECRET }) ||
-      run(removal) !==
-        `npm dist-tag rm @oomkapwn/enquire-mcp ${tag} --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=60000`
-    ) {
-      problems.push(`cleanup-exact-${tag}-removal`);
-    }
-  }
-
-  const postcondition = namedStep(jobSteps, "Verify stale dist-tags are absent");
-  const expectedPostcondition = [
-    "set -euo pipefail",
-    "npm view @oomkapwn/enquire-mcp dist-tags --json --registry=https://registry.npmjs.org/ \\",
-    "  --prefer-online --fetch-retries=0 --fetch-timeout=60000 \\",
-    '  --cache="$RUNNER_TEMP/npm-dist-tag-postcondition-cache" |',
-    '  node "$GITHUB_WORKSPACE/scripts/npm-dist-tag-policy.mjs" assert-absent'
-  ].join("\n");
-  if (
-    postcondition?.shell !== "bash" ||
-    postcondition?.["working-directory"] !== RUNNER_TEMP ||
-    run(postcondition) !== expectedPostcondition
-  ) {
-    problems.push("cleanup-parsed-postcondition");
-  }
-
-  const allRuns = jobSteps
-    .map((step) => run(step))
-    .filter(Boolean)
-    .join("\n");
-  if (allRuns.includes("|| true")) problems.push("cleanup-masked-failure");
-  const mutations = [...allRuns.matchAll(/npm dist-tag rm @oomkapwn\/enquire-mcp ([^ ]+)/gu)].map((match) => match[1]);
-  if (JSON.stringify(mutations) !== JSON.stringify(["alpha", "beta"])) {
-    problems.push("cleanup-mutation-scope");
-  }
-  return problems;
 }
 
 function publishDocsWorkflowProblems(source: string): string[] {
@@ -305,58 +190,47 @@ function releaseWorkflowProblems(source: string): string[] {
 
   const jobs = record(document.jobs);
   const jobIds = jobs === null ? [] : Object.keys(jobs).sort();
-  if (JSON.stringify(jobIds) !== JSON.stringify(["github_release", "mcp_registry", "npm_publish", "verify"])) {
+  if (JSON.stringify(jobIds) !== JSON.stringify(["github_release", "verify"])) {
     return [...problems, "release-job-inventory"];
   }
   const verify = record(jobs?.verify);
-  const npmPublish = record(jobs?.npm_publish);
   const githubRelease = record(jobs?.github_release);
-  const mcpRegistry = record(jobs?.mcp_registry);
-  if (verify === null || npmPublish === null || githubRelease === null || mcpRegistry === null) {
+  if (verify === null || githubRelease === null) {
     return [...problems, "release-job-inventory"];
   }
   if (!exactRecord(verify.permissions, { actions: "read", contents: "read" }) || verify.environment !== undefined) {
     problems.push("release-verify-read-only");
   }
+  // The verify job is the only reader in the chain: it must stay unconditional, on one
+  // runner, inside one bounded deadline, and must not gain a dependency of its own.
   if (
-    !exactRecord(npmPublish.permissions, { actions: "read", contents: "read", "id-token": "write" }) ||
-    !exactRecord(npmPublish.environment, { name: "npm-publish" })
+    verify["runs-on"] !== "ubuntu-latest" ||
+    verify["timeout-minutes"] !== 240 ||
+    "if" in verify ||
+    "needs" in verify ||
+    "continue-on-error" in verify
   ) {
-    problems.push("release-npm-oidc-boundary");
+    problems.push("release-verify-execution-boundary");
   }
   if (
     !exactRecord(githubRelease.permissions, { actions: "read", contents: "write" }) ||
     !exactRecord(githubRelease.environment, { name: "github-release" }) ||
-    githubRelease["timeout-minutes"] !== 120
+    githubRelease["runs-on"] !== "ubuntu-latest" ||
+    githubRelease["timeout-minutes"] !== 120 ||
+    "continue-on-error" in githubRelease
   ) {
     problems.push("release-github-write-boundary");
   }
-  if (
-    !exactRecord(mcpRegistry.permissions, { actions: "read", contents: "read", "id-token": "write" }) ||
-    !exactRecord(mcpRegistry.environment, { name: "mcp-registry" })
-  ) {
-    problems.push("release-mcp-oidc-boundary");
-  }
-  if (
-    JSON.stringify(npmPublish.needs) !== JSON.stringify(["verify"]) ||
-    JSON.stringify(githubRelease.needs) !== JSON.stringify(["verify", "npm_publish"]) ||
-    JSON.stringify(mcpRegistry.needs) !== JSON.stringify(["verify", "npm_publish", "github_release"])
-  ) {
+  if (JSON.stringify(githubRelease.needs) !== JSON.stringify(["verify"])) {
     problems.push("release-publication-order");
   }
-  if (
-    npmPublish.if !== NPM_PUBLICATION_GUARD ||
-    githubRelease.if !== GITHUB_RELEASE_GUARD ||
-    mcpRegistry.if !== `\${{ needs.verify.outputs.channel == 'latest' }}`
-  ) {
+  if (githubRelease.if !== GITHUB_RELEASE_GUARD) {
     problems.push("release-channel-boundary");
   }
 
   const verifySteps = steps(verify);
-  const npmSteps = steps(npmPublish);
   const githubSteps = steps(githubRelease);
-  const mcpSteps = steps(mcpRegistry);
-  const privilegedSteps = [...npmSteps, ...githubSteps, ...mcpSteps];
+  const privilegedSteps = [...githubSteps];
   const checkout = verifySteps.find(
     (step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@")
   );
@@ -426,7 +300,7 @@ function releaseWorkflowProblems(source: string): string[] {
     problems.push("release-state-stdin-payload");
   }
 
-  const privilegedSource = JSON.stringify({ githubRelease, mcpRegistry, npmPublish });
+  const privilegedSource = JSON.stringify({ githubRelease });
   if (
     privilegedSource.includes("$GITHUB_WORKSPACE") ||
     privilegedSteps.some(
@@ -438,75 +312,33 @@ function releaseWorkflowProblems(source: string): string[] {
   ) {
     problems.push("release-privileged-untrusted-code");
   }
-  const tokenEnvExposed = [npmPublish, githubRelease, mcpRegistry, ...privilegedSteps].some((owner) => {
+  const tokenEnvExposed = [githubRelease, ...privilegedSteps].some((owner) => {
     const env = record(owner.env);
     return ["NPM_TOKEN", "NODE_AUTH_TOKEN"].some((key) => env?.[key] !== undefined && env[key] !== "");
   });
   if (privilegedSource.includes("secrets.") || tokenEnvExposed) {
     problems.push("release-long-lived-secret");
   }
-  const setupNode = npmSteps.find(
-    (step) => typeof step.uses === "string" && step.uses.startsWith("actions/setup-node@")
-  );
-  const setupNodeWith = record(setupNode?.with);
-  const npmPublication = namedStep(npmSteps, "Publish exact npm tarball with Trusted Publishing or verify rerun");
-  const npmPublicationEnv = record(npmPublication.env);
-  const npmRun = run(npmPublication);
-  const provenanceIdentityCarriers = ["NPM_ID_TOKEN", "SIGSTORE_ID_TOKEN", "GITLAB_CI"] as const;
-  if (
-    setupNode === undefined ||
-    !pinnedAction(setupNode, "actions/setup-node") ||
-    setupNodeWith?.["node-version"] !== 24 ||
-    typeof npmPublish["timeout-minutes"] !== "number" ||
-    npmPublish["timeout-minutes"] < 90 ||
-    !npmRun.includes("11.5.1") ||
-    !npmRun.includes('PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"') ||
-    [...npmRun.matchAll(/"\$NPM_BIN"\s+publish\s+"\$PACKAGE_TARBALL"/gu)].length !== 1 ||
-    [...npmRun.matchAll(/--ignore-scripts/gu)].length !== 1 ||
-    [...npmRun.matchAll(/(?:^|\s)--provenance(?=\s|$)/gu)].length !== 1 ||
-    [...npmRun.matchAll(/\bNPM_CONFIG_PROVENANCE=true\b/gu)].length !== 1 ||
-    !npmRun.includes("npm_config_provenance|npm_config_provenance_file") ||
-    provenanceIdentityCarriers.some(
-      (carrier) => npmPublicationEnv?.[carrier] !== "" || npmRun.split(`--unset=${carrier}`).length !== 2
-    ) ||
-    npmRun.includes("--provenance-file") ||
-    !npmRun.includes('--provenance --access public --tag "$CHANNEL" --ignore-scripts')
-  ) {
-    problems.push("release-npm-trusted-publishing");
-  }
-  const mcpRun = run(namedStep(mcpSteps, "Publish exact stable manifest to MCP Registry with OIDC"));
-  if (
-    !mcpRun.includes("mcp-publisher_linux_amd64.tar.gz") ||
-    !mcpRun.includes("login github-oidc --registry=https://registry.modelcontextprotocol.io") ||
-    !mcpRun.includes("ab128162b0616090b47cf245afe0a23f3ef08936fdce19074f5ba0a4469281ac")
-  ) {
-    problems.push("release-mcp-publisher-identity");
+  // PR A (GitHub-only stable): the GitHub Release is the ONLY publication channel and npm
+  // remains an internal build tool (lockfile, `npm ci`, `npm pack` for the canonical
+  // tarball). Every external publication path the workflow used to carry must therefore
+  // fail closed here instead of merely being absent today: an npm publish command, an npm
+  // provenance flag, an OIDC id-token grant, a publish secret, or an MCP Registry publish
+  // step. The scan runs over the whole workflow source, so a publication path in ANY job
+  // is reported.
+  for (const { pattern, problem } of EXTERNAL_PUBLICATION_PATTERNS) {
+    if (pattern.test(source)) problems.push(problem);
   }
 
-  const expectedReviewedCode = {
-    npm: new Map([
-      ["scripts/check-release-integrity.mjs", fileSha256("scripts/check-release-integrity.mjs")],
-      ["scripts/npm-package-artifact.mjs", fileSha256("scripts/npm-package-artifact.mjs")],
-      ["scripts/lib/entrypoint.mjs", fileSha256("scripts/lib/entrypoint.mjs")]
-    ]),
-    github: new Map([
-      [
-        ".github/scripts/release-mcpb-github-transaction.sh",
-        fileSha256(".github/scripts/release-mcpb-github-transaction.sh")
-      ],
-      ["scripts/check-release-integrity.mjs", fileSha256("scripts/check-release-integrity.mjs")],
-      ["scripts/lib/entrypoint.mjs", fileSha256("scripts/lib/entrypoint.mjs")]
-    ]),
-    mcp: new Map([
-      ["scripts/check-release-integrity.mjs", fileSha256("scripts/check-release-integrity.mjs")],
-      ["scripts/lib/entrypoint.mjs", fileSha256("scripts/lib/entrypoint.mjs")]
-    ])
-  } as const;
-  for (const [label, jobSteps] of [
-    ["npm", npmSteps],
-    ["github", githubSteps],
-    ["mcp", mcpSteps]
-  ] as const) {
+  const expectedReviewedCode = new Map([
+    [
+      ".github/scripts/release-mcpb-github-transaction.sh",
+      fileSha256(".github/scripts/release-mcpb-github-transaction.sh")
+    ],
+    ["scripts/check-release-integrity.mjs", fileSha256("scripts/check-release-integrity.mjs")],
+    ["scripts/lib/entrypoint.mjs", fileSha256("scripts/lib/entrypoint.mjs")]
+  ]);
+  for (const [label, jobSteps] of [["github", githubSteps]] as const) {
     const handoff = namedStep(jobSteps, "Download and verify exact release handoff");
     const handoffRun = run(handoff);
     if (
@@ -524,7 +356,7 @@ function releaseWorkflowProblems(source: string): string[] {
     const reviewedEntries = [...codeIdentity.matchAll(/printf '%s {2}%s\\n' '([0-9a-f]{64})' '([^']+)'/gu)].map(
       (match) => [match[2], match[1]] as const
     );
-    const expectedEntries = [...expectedReviewedCode[label].entries()];
+    const expectedEntries = [...expectedReviewedCode.entries()];
     if (
       !codeIdentity.includes("{\n") ||
       !codeIdentity.includes("} | sha256sum -c -") ||
@@ -645,135 +477,10 @@ function replaceOccurrence(
   return mutated;
 }
 
-describe("npm dist-tag maintenance policy", () => {
-  it("classifies only the two fixed maintenance targets and treats absence as idempotent", () => {
-    expect(DIST_TAG_MAINTENANCE_TARGETS).toEqual(["alpha", "beta"]);
-    expect(classifyMaintenanceTargets('{"latest":"4.0.0","alpha":"2.0.0-alpha.0"}')).toEqual({
-      alphaPresent: true,
-      betaPresent: false
-    });
-    expect(classifyMaintenanceTargets('{"latest":"4.0.0"}')).toEqual({
-      alphaPresent: false,
-      betaPresent: false
-    });
-    expect(() => assertMaintenanceTargetsAbsent('{"latest":"4.0.0"}')).not.toThrow();
-  });
-
-  it("fails closed on malformed, non-object, non-string and oversized registry responses", () => {
-    for (const source of [
-      "",
-      "not-json",
-      "null",
-      "[]",
-      '{"alpha":1}',
-      '{"alpha":" 2.0.0-alpha.0"}',
-      '{"bad tag":"1.0.0"}',
-      JSON.stringify({ latest: "x".repeat(65_536) })
-    ]) {
-      expect(() => parseDistTagsJson(source), source.slice(0, 80)).toThrow(/dist-tag-policy/u);
-    }
-  });
-
-  it("fails the parsed postcondition when either removed tag is still published", () => {
-    expect(() => assertMaintenanceTargetsAbsent('{"latest":"4.0.0","alpha":"2.0.0-alpha.0"}')).toThrow(
-      /tags still present: alpha/u
-    );
-    expect(() => assertMaintenanceTargetsAbsent('{"beta":"2.0.0-beta.4","alpha":"2.0.0-alpha.0"}')).toThrow(
-      /tags still present: alpha, beta/u
-    );
-  });
-
-  it("keeps CLI output fixed and returns non-zero for malformed and failed post-state input", () => {
-    const classify = spawnSync(process.execPath, [policyScriptPath, "classify"], {
-      encoding: "utf8",
-      input: '{"latest":"4.0.0","beta":"2.0.0-beta.4"}'
-    });
-    expect(classify.status).toBe(0);
-    expect(classify.stdout).toBe("alpha_present=false\nbeta_present=true\n");
-
-    const malformed = spawnSync(process.execPath, [policyScriptPath, "classify"], {
-      encoding: "utf8",
-      input: "{"
-    });
-    expect(malformed.status).not.toBe(0);
-    expect(malformed.stderr).toContain("not valid JSON");
-
-    const stillPresent = spawnSync(process.execPath, [policyScriptPath, "assert-absent"], {
-      encoding: "utf8",
-      input: '{"alpha":"2.0.0-alpha.0"}'
-    });
-    expect(stillPresent.status).not.toBe(0);
-    expect(stillPresent.stderr).toContain("postcondition failed");
-  });
-
-  it("propagates an upstream registry failure even when it emitted parseable JSON", () => {
-    const command =
-      '"$DIST_TAG_TEST_NODE" -e "$DIST_TAG_TEST_PRODUCER" | ' +
-      '"$DIST_TAG_TEST_NODE" "$DIST_TAG_TEST_POLICY" classify';
-    const env = {
-      ...process.env,
-      DIST_TAG_TEST_NODE: process.execPath,
-      DIST_TAG_TEST_POLICY: policyScriptPath,
-      DIST_TAG_TEST_PRODUCER: 'process.stdout.write(JSON.stringify({latest:"4.0.0"})); process.exitCode = 23;'
-    };
-    const masked = spawnSync("/bin/bash", ["--noprofile", "--norc", "-e", "-c", command], {
-      encoding: "utf8",
-      env
-    });
-    const failClosed = spawnSync("/bin/bash", ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", command], {
-      encoding: "utf8",
-      env
-    });
-    expect(masked.status, "negative control: a plain pipeline masks the producer failure").toBe(0);
-    expect(failClosed.status, "the workflow pipefail boundary must propagate the registry exit").toBe(23);
-  });
-});
-
-describe("privileged maintenance workflow invariants", () => {
-  const cleanup = readFileSync(cleanupPath, "utf8");
+describe("privileged workflow invariants", () => {
   const docs = readFileSync(publishDocsPath, "utf8");
   const release = readFileSync(releasePath, "utf8");
   const regenerateLock = readFileSync(regenerateLockPath, "utf8");
-
-  it("keeps cleanup on protected main with strict pre/post observations and exact mutations", () => {
-    expect(cleanupWorkflowProblems(cleanup)).toEqual([]);
-  });
-
-  it("NEGATIVE: detects cleanup privilege, failure-masking, mutation-scope and postcondition regressions", () => {
-    expect(
-      cleanupWorkflowProblems(replaceOnce(cleanup, "      name: npm-maintenance", "      name: unprotected"))
-    ).toContain("cleanup-protected-environment");
-    expect(
-      cleanupWorkflowProblems(replaceOnce(cleanup, `if: ${CLEANUP_GUARD}`, `if: ${CONFIRM_ONLY_GUARD}`))
-    ).toContain("cleanup-main-ref-guard");
-    expect(
-      cleanupWorkflowProblems(
-        replaceOnce(
-          cleanup,
-          "npm dist-tag rm @oomkapwn/enquire-mcp alpha --registry=https://registry.npmjs.org/\n          --fetch-retries=0 --fetch-timeout=60000",
-          "npm dist-tag rm @oomkapwn/enquire-mcp alpha --registry=https://registry.npmjs.org/\n          --fetch-retries=0 --fetch-timeout=60000 || true"
-        )
-      )
-    ).toContain("cleanup-masked-failure");
-    expect(
-      cleanupWorkflowProblems(
-        replaceOnce(
-          cleanup,
-          'node "$GITHUB_WORKSPACE/scripts/npm-dist-tag-policy.mjs" assert-absent',
-          "npm view @oomkapwn/enquire-mcp dist-tags"
-        )
-      )
-    ).toContain("cleanup-parsed-postcondition");
-    expect(
-      cleanupWorkflowProblems(
-        replaceOnce(
-          cleanup,
-          "npm dist-tag rm @oomkapwn/enquire-mcp beta",
-          "npm dist-tag rm @oomkapwn/enquire-mcp gamma"
-        )
-      )
-    ).toContain("cleanup-mutation-scope");
-  });
 
   it("keeps source execution read-only and Pages/OIDC authority in the protected deploy job", () => {
     expect(publishDocsWorkflowProblems(docs)).toEqual([]);
@@ -811,7 +518,7 @@ describe("privileged maintenance workflow invariants", () => {
     ).toContain("docs-configure-build-boundary");
   });
 
-  it("splits release verification, npm, GitHub Release and MCP Registry authority around one exact handoff", () => {
+  it("keeps the GitHub-only release chain: one verify job and one GitHub Release job around one exact handoff", () => {
     expect(releaseWorkflowProblems(release)).toEqual([]);
   });
 
@@ -831,8 +538,8 @@ describe("privileged maintenance workflow invariants", () => {
       releaseWorkflowProblems(
         replaceOnce(
           release,
-          "    environment:\n      name: npm-publish",
-          `    environment:\n      name: npm-publish\n    env:\n      NODE_AUTH_TOKEN: ${NPM_TOKEN_SECRET}`
+          "    environment:\n      name: github-release",
+          `    environment:\n      name: github-release\n    env:\n      NODE_AUTH_TOKEN: ${NPM_TOKEN_SECRET}`
         )
       )
     ).toContain("release-long-lived-secret");
@@ -843,65 +550,90 @@ describe("privileged maintenance workflow invariants", () => {
           "      - name: Assert reviewed privileged code identity",
           "      - name: Assert reviewed privileged code identity\n        env:\n          SOURCE: $GITHUB_WORKSPACE",
           1,
-          3
+          1
         )
       )
     ).toContain("release-privileged-untrusted-code");
+    const transactionDigest = fileSha256(".github/scripts/release-mcpb-github-transaction.sh");
+    const transactionIdentity = `'${transactionDigest}' '.github/scripts/release-mcpb-github-transaction.sh'`;
     expect(
       releaseWorkflowProblems(
         replaceOnce(
           release,
-          '--provenance --access public --tag "$CHANNEL" --ignore-scripts',
-          '--provenance --access public --tag "$CHANNEL"'
+          transactionIdentity,
+          `'${"0".repeat(64)}' '.github/scripts/release-mcpb-github-transaction.sh'`
         )
       )
-    ).toContain("release-npm-trusted-publishing");
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(
-          release,
-          '--provenance --access public --tag "$CHANNEL" --ignore-scripts',
-          '--access public --tag "$CHANNEL" --ignore-scripts'
-        )
-      )
-    ).toContain("release-npm-trusted-publishing");
-    expect(
-      releaseWorkflowProblems(replaceOnce(release, "NPM_CONFIG_PROVENANCE=true", "NPM_CONFIG_PROVENANCE=false"))
-    ).toContain("release-npm-trusted-publishing");
-    for (const carrier of ["NPM_ID_TOKEN", "SIGSTORE_ID_TOKEN", "GITLAB_CI"] as const) {
-      expect(releaseWorkflowProblems(replaceOnce(release, `--unset=${carrier}`, ""))).toContain(
-        "release-npm-trusted-publishing"
-      );
-      expect(
-        releaseWorkflowProblems(replaceOnce(release, `          ${carrier}: ''`, `          ${carrier}: inherited`))
-      ).toContain("release-npm-trusted-publishing");
-    }
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(release, "|npm_config_provenance|npm_config_provenance_file)", "|npm_config_provenance_file)")
-      )
-    ).toContain("release-npm-trusted-publishing");
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(release, "|npm_config_provenance|npm_config_provenance_file)", "|npm_config_provenance)")
-      )
-    ).toContain("release-npm-trusted-publishing");
-    const npmArtifactDigest = fileSha256("scripts/npm-package-artifact.mjs");
-    const npmArtifactIdentity = `'${npmArtifactDigest}' 'scripts/npm-package-artifact.mjs'`;
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(release, npmArtifactIdentity, `'${"0".repeat(64)}' 'scripts/npm-package-artifact.mjs'`)
-      )
-    ).toContain("release-npm-reviewed-code");
-    expect(releaseWorkflowProblems(replaceOnce(release, npmArtifactIdentity, ""))).toContain(
-      "release-npm-reviewed-code"
+    ).toContain("release-github-reviewed-code");
+    expect(releaseWorkflowProblems(replaceOnce(release, transactionIdentity, ""))).toContain(
+      "release-github-reviewed-code"
     );
+  });
+
+  // PR A (GitHub-only stable): the GitHub Release is the only publication channel and npm
+  // stays an internal build tool. Each mutant below re-introduces exactly ONE external
+  // publication path; the invariant must reject every one of them, so a future edit cannot
+  // silently restore npm or MCP Registry publication while the "GitHub-only" claim stands.
+  it("NEGATIVE: rejects every re-introduced external publication path in the release workflow", () => {
+    const stepAnchor = "      - name: Prepare draft GitHub Release\n";
+    const insertStep = (body: string): string =>
+      replaceOnce(release, stepAnchor, `      - name: Reintroduced external publication\n${body}${stepAnchor}`);
+
+    // 1. A whole npm_publish job comes back: the two-job inventory must reject it.
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          "  github_release:\n",
+          [
+            "  npm_publish:",
+            "    name: Publish exact npm tarball",
+            "    runs-on: ubuntu-latest",
+            "    permissions:",
+            "      contents: write",
+            "    steps:",
+            "      - name: Publish",
+            "        run: npm publish --access public",
+            "  github_release:",
+            ""
+          ].join("\n")
+        )
+      )
+    ).toEqual(["release-job-inventory"]);
+    // 2. An npm publish command comes back.
+    expect(releaseWorkflowProblems(insertStep("        run: npm publish --access public --tag latest\n"))).toContain(
+      "release-external-npm-publish"
+    );
+    // 3. An npm provenance flag comes back.
+    expect(
+      releaseWorkflowProblems(
+        insertStep("        run: node scripts/publish-with-provenance.mjs --provenance --access public\n")
+      )
+    ).toContain("release-external-npm-provenance");
+    // 4. The OIDC id-token grant comes back.
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(release, "      contents: write\n", "      contents: write\n      id-token: write\n")
+      )
+    ).toContain("release-external-oidc-id-token");
+    // 5. A publish secret comes back.
+    expect(
+      releaseWorkflowProblems(
+        insertStep(`        env:\n          NPM_TOKEN: ${NPM_TOKEN_SECRET}\n        run: node scripts/publish.mjs\n`)
+      )
+    ).toContain("release-external-publish-secret");
+    // 6. An MCP Registry publish step comes back.
+    expect(
+      releaseWorkflowProblems(
+        insertStep("        run: mcp-publisher login github-oidc --registry=https://registry.modelcontextprotocol.io\n")
+      )
+    ).toContain("release-external-mcp-registry");
   });
 
   it("detects release environment, dependency, OIDC and artifact-digest regressions", { timeout: 60_000 }, () => {
     expect(
-      releaseWorkflowProblems(replaceOnce(release, "      name: npm-publish", "      name: unprotected-npm"))
-    ).toContain("release-npm-oidc-boundary");
+      releaseWorkflowProblems(replaceOnce(release, "      name: github-release", "      name: unprotected-github"))
+    ).toContain("release-github-write-boundary");
     expect(releaseWorkflowProblems(replaceOnce(release, "          include-hidden-files: true\n", ""))).toContain(
       "release-exact-handoff-upload"
     );
@@ -912,10 +644,10 @@ describe("privileged maintenance workflow invariants", () => {
           '"$ACTUAL_HANDOFF_DIGEST" != "$EXPECTED_HANDOFF_DIGEST"',
           '"$ACTUAL_HANDOFF_DIGEST" = "$EXPECTED_HANDOFF_DIGEST"',
           1,
-          3
+          1
         )
       )
-    ).toContain("release-npm-exact-handoff");
+    ).toContain("release-github-exact-handoff");
     expect(
       releaseWorkflowProblems(
         replaceOccurrence(
@@ -923,10 +655,10 @@ describe("privileged maintenance workflow invariants", () => {
           'ACTUAL_HANDOFF_DIGEST="$(sha256sum "$HANDOFF_ZIP"',
           'ACTUAL_HANDOFF_DIGEST="sha256:$(sha256sum "$HANDOFF_ZIP"',
           1,
-          3
+          1
         )
       )
-    ).toContain("release-npm-exact-handoff");
+    ).toContain("release-github-exact-handoff");
     expect(
       releaseWorkflowProblems(
         replaceOccurrence(
@@ -934,39 +666,40 @@ describe("privileged maintenance workflow invariants", () => {
           '[[ ! "$EXPECTED_HANDOFF_DIGEST" =~ ^[0-9a-f]{64}$ ]]',
           '[[ -z "$EXPECTED_HANDOFF_DIGEST" ]]',
           1,
-          3
+          1
         )
       )
-    ).toContain("release-npm-exact-handoff");
+    ).toContain("release-github-exact-handoff");
+    // The canonical CI-gated artifacts must stay digest-bound: a flipped comparison
+    // in either the MCPB candidate or the npm candidate is a release-integrity defect.
     expect(
       releaseWorkflowProblems(
         replaceOnce(
           release,
-          "    needs:\n      - verify\n      - npm_publish\n      - github_release",
-          "    needs:\n      - verify\n      - github_release"
+          '"$ACTUAL_ARTIFACT_DIGEST" != "$PINNED_ARTIFACT_DIGEST"',
+          '"$ACTUAL_ARTIFACT_DIGEST" = "$PINNED_ARTIFACT_DIGEST"'
         )
+      )
+    ).toContain("release-canonical-ci-artifacts");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(
+          release,
+          '"$ACTUAL_NPM_ARTIFACT_DIGEST" != "$PINNED_NPM_ARTIFACT_DIGEST"',
+          '"$ACTUAL_NPM_ARTIFACT_DIGEST" = "$PINNED_NPM_ARTIFACT_DIGEST"'
+        )
+      )
+    ).toContain("release-canonical-ci-artifacts");
+    expect(
+      releaseWorkflowProblems(
+        replaceOnce(release, "    needs:\n      - verify\n", "    needs:\n      - verify\n      - npm_publish\n")
       )
     ).toContain("release-publication-order");
+    expect(releaseWorkflowProblems(replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, ""))).toContain(
+      "release-channel-boundary"
+    );
     expect(
-      releaseWorkflowProblems(replaceOnce(release, `    if: \${{ needs.verify.outputs.channel == 'latest' }}\n`, ""))
-    ).toContain("release-channel-boundary");
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(
-          release,
-          `    if: ${NPM_PUBLICATION_GUARD}\n`,
-          `    if: \${{ needs.verify.outputs.channel == 'latest' }}\n`
-        )
-      )
-    ).toContain("release-channel-boundary");
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(
-          release,
-          `    if: ${GITHUB_RELEASE_GUARD}\n`,
-          `    if: \${{ !cancelled() && needs.verify.result == 'success' }}\n`
-        )
-      )
+      releaseWorkflowProblems(replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, `    if: \${{ always() }}\n`))
     ).toContain("release-channel-boundary");
     // GATE-04: a jobs list that returns to argv, and a stdin payload whose stream length is no
     // longer checked, must both be reported.
@@ -1029,29 +762,11 @@ describe("privileged maintenance workflow invariants", () => {
       )
     ).toContain("release-state-stdin-payload");
     expect(
-      releaseWorkflowProblems(
-        replaceOnce(
-          release,
-          "      id-token: write\n    environment:\n      name: mcp-registry",
-          "    environment:\n      name: mcp-registry"
-        )
-      )
-    ).toContain("release-mcp-oidc-boundary");
-    expect(
-      releaseWorkflowProblems(replaceOccurrence(release, "    timeout-minutes: 120", "    timeout-minutes: 60", 1, 2))
-    ).toContain("release-npm-trusted-publishing");
-    expect(
-      releaseWorkflowProblems(replaceOccurrence(release, "    timeout-minutes: 120", "    timeout-minutes: 60", 2, 2))
+      releaseWorkflowProblems(replaceOnce(release, "    timeout-minutes: 120", "    timeout-minutes: 60"))
     ).toContain("release-github-write-boundary");
     expect(
-      releaseWorkflowProblems(
-        replaceOnce(
-          release,
-          'PACKAGE_TARBALL="$PWD/npm-package/enquire-mcp-npm.tgz"',
-          'PACKAGE_TARBALL="npm-package/enquire-mcp-npm.tgz"'
-        )
-      )
-    ).toContain("release-npm-trusted-publishing");
+      releaseWorkflowProblems(replaceOnce(release, "    timeout-minutes: 240", "    timeout-minutes: 60"))
+    ).toContain("release-verify-execution-boundary");
 
     // The lockfile regeneration workflow uploads repository-relative paths, keeps hidden files, repins
     // the owner digests the applied authority moved, and fails when its own file listing fails.

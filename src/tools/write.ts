@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { advanceFence, type FenceState } from "../fence.js";
-import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.js";
+import { hasUnterminatedFrontmatterBlock, parseFrontmatter, stringifyFrontmatter } from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
 import { resolvePeriodicNoteName } from "../periodic.js";
 import type { FileEntry, Vault } from "../vault.js";
@@ -809,10 +809,11 @@ export interface FrontmatterSetArgs {
  * @throws {Error} If `set` is empty, vault is read-only, target can't
  *   be resolved, the requested `path` names a file that is not a Markdown
  *   note (a write would then address `<path>.md` instead of the file that
- *   was read, so it is refused), or the resolved path is not canonical — a
+ *   was read, so it is refused), the resolved path is not canonical — a
  *   name with leading or trailing whitespace is not the path of the file
  *   that was read, and writing it would land on a different file, so it is
- *   refused.
+ *   refused — or the note's frontmatter block is never closed (the rest of
+ *   the file would be replaced by the new block, so the edit is refused).
  * @example
  * ```ts
  * // Mark a draft as published, set a date, delete a stale key
@@ -851,18 +852,32 @@ export async function frontmatterSet(
     requireMarkdownTarget: true
   });
   const note = await vault.readNote(target.absPath, target.mtimeMs);
-  // v3.10.0-rc.61 (WRITE-2) + v3.10.0-rc.64 (round-3 audit, non-mapping sibling) — guard the
-  // EXISTING frontmatter against two write-back data-loss shapes, both of which leave
-  // `note.parsed.frontmatter` as `{}` (so `before:{}` would hide the loss) while the raw block
-  // still holds real content that `stringifyFrontmatter(body, after)` would REPLACE:
+  // v3.10.0-rc.61 (WRITE-2) + v3.10.0-rc.64 (round-3 audit, non-mapping sibling) + v4.0.0
+  // (audit № 1, finding 6) — guard the EXISTING frontmatter against three write-back
+  // data-loss shapes. Each leaves raw text that `stringifyFrontmatter(note.parsed.body, after)`
+  // would REPLACE, and none of them is visible in the response:
   //   (a) MALFORMED YAML (e.g. tab-indented) — parseNote swallowed the parse error and fell
   //       back to a whole-file body; re-parsing the raw content THROWS. (rc.61)
   //   (b) valid-YAML NON-MAPPING — a bare scalar (`---\nhello\n---`) or sequence
   //       (`---\n- a\n---`); parseFrontmatter SUCCEEDS but coerces `data` to `{}` and sets
   //       `coerced` (it would otherwise be spread char-indexed). (rc.64 — the sibling the
   //       rc.61 throws-only guard missed.)
-  // Refuse fail-closed in BOTH cases. (A note with NO frontmatter parses cleanly, `coerced`
-  // is false → adding frontmatter stays allowed — the legitimate add path.)
+  //   (c) an UNTERMINATED block — the note opens with `---` and never closes it, so
+  //       parseFrontmatter keeps gray-matter parity: the rest of the file becomes the YAML
+  //       block and `body` comes back EMPTY. `data` is `{}` for a comment-only rest and a real
+  //       mapping otherwise, and `coerced` stays `false` either way — so neither (a) nor (b)
+  //       fires, and the edit would rewrite the file as a bare block, dropping every line
+  //       after the opening delimiter. (v4.0.0)
+  // Refuse fail-closed in ALL THREE cases. (A note with NO frontmatter parses cleanly,
+  // `coerced` is false and no block is open → adding frontmatter stays allowed — the
+  // legitimate add path.)
+  if (hasUnterminatedFrontmatterBlock(note.content)) {
+    throw new Error(
+      `frontmatter_set: refusing to edit ${target.relPath} — its frontmatter block is never closed ` +
+        `(the file opens with "---" and has no closing "---" line), so the rest of the file would be ` +
+        `replaced by a new block. Add the closing delimiter by hand first, then retry.`
+    );
+  }
   let existingFm: ReturnType<typeof parseFrontmatter>;
   try {
     existingFm = parseFrontmatter(note.content);

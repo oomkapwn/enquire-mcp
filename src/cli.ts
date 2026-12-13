@@ -325,25 +325,38 @@ function addAdvancedRetrievalOptions(cmd: Command): Command {
  * `index.ts` which prints it and exits non-zero.
  *
  * @param invocation - Physical Node + package entry identity captured by the
- * CLI entry guard. Programmatic callers may omit it and use the exact-version
- * npx fallback for generated commands.
+ * CLI entry guard in `src/index.ts`. It is REQUIRED at runtime: there is no npx
+ * fallback (see the guard below), so a caller that omits it is refused.
  * @returns A promise that resolves once argument parsing + the selected
  *   subcommand's action have completed (commander's `parseAsync`).
+ * @throws {Error} If `invocation` is absent — every generated setup/doctor/runtime
+ *   command needs the physical entry identity, and no runnable fallback exists.
  * @example
  * ```ts
  * // dist/index.js
  * import { main } from "./cli.js";
- * main().catch((e) => { console.error(e); process.exit(1); });
+ * main(cliInvocation).catch((e) => { console.error(e); process.exit(1); });
  * ```
  *
  * v3.9.0-rc.28 (external-audit M-4) — the entry point previously had zero TSDoc.
  */
 export async function main(invocation?: ConfigInput["invocation"]): Promise<void> {
+  // v4.0.0 (external audit № 1, finding 13) — there is no valid npx fallback. npm
+  // publication is retired (STABILITY.md: the npm package is frozen history, `@latest` =
+  // v3.11.6, `@rc` = v4.0.0-rc.3), so `@oomkapwn/enquire-mcp@${VERSION}` can never resolve
+  // and the previous fallback emitted `npx -y @oomkapwn/enquire-mcp@4.0.0 …` setup / doctor /
+  // runtime commands that fail with E404. The physical invocation is captured exactly once by
+  // the CLI entry guard in `src/index.ts`, which is the only supported way to run `main()`.
+  // Refuse fail-closed rather than emit a command that cannot run.
+  if (!invocation) {
+    throw new Error(
+      "enquire: main() requires the physical CLI invocation captured by the entry guard in src/index.ts. " +
+        "There is no npx fallback — npm publication is retired, so `@oomkapwn/enquire-mcp@<version>` does not exist. " +
+        "Run the `enquire-mcp` binary (dist/index.js) instead of calling main() programmatically."
+    );
+  }
   const program = new Command();
-  const exactPackageSpec = `@oomkapwn/enquire-mcp@${VERSION}`;
-  const invocationPrefix = invocation
-    ? renderShellCommand(invocation.command, invocation.argsPrefix, process.platform)
-    : renderShellCommand("npx", ["-y", exactPackageSpec], process.platform);
+  const invocationPrefix = renderShellCommand(invocation.command, invocation.argsPrefix, process.platform);
   program
     .name("enquire-mcp")
     .description("enquire — MCP server for Obsidian vaults. Named after Tim Berners-Lee's 1980 prototype of the WWW.")
@@ -1225,9 +1238,11 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
           http: opts.http ?? false,
           ...(opts.excludeGlob ? { excludeGlobs: opts.excludeGlob } : {}),
           ...(opts.readPaths ? { readPaths: opts.readPaths } : {}),
-          packageSpec: exactPackageSpec,
+          // v4.0.0 (audit № 1, finding 13) — no `packageSpec`: the guard at the top of `main()`
+          // guarantees a physical invocation, and `src/mcp-config.ts` only reads `packageSpec`
+          // for its npx form, which is unreachable from here.
           platform: process.platform,
-          ...(invocation ? { invocation } : {})
+          invocation
         };
         const body =
           opts.client && opts.client !== "http" && input.http
@@ -1363,10 +1378,10 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
           ...(opts.readPaths ? { readPaths: opts.readPaths } : {}),
           ...(opts.embeddingModel ? { embeddingModel: opts.embeddingModel } : {}),
           ...(opts.quantizeEmbeddings ? { quantizeEmbeddings: opts.quantizeEmbeddings } : {}),
-          invocation: invocation ?? {
-            command: process.platform === "win32" ? "npx.cmd" : "npx",
-            argsPrefix: ["-y", exactPackageSpec]
-          }
+          // v4.0.0 (audit № 1, finding 13) — the npx fallback is gone; the guard at the top of
+          // `main()` guarantees a physical invocation, so no child step can name a package
+          // spec that does not exist.
+          invocation
         });
         const apply = opts.apply ?? false;
         process.stdout.write(`# enquire-mcp first-run — ${apply ? "apply" : "preview"} (${tier})\n`);

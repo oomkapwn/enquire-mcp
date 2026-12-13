@@ -283,7 +283,7 @@ The periodic-alias resolver inside `obsidian_read_note` / `obsidian_append_to_no
 
 Posture:
 
-- **Reads only.** Both files are opened with `fs.readFile` and parsed via `JSON.parse`; the resolver never writes back. A malformed file logs to stderr and falls through to the v0.11 hard-coded defaults — never throws.
+- **Reads only.** Both files are opened with `fs.readFile` and parsed via `JSON.parse`; the resolver never writes back. A missing or malformed file falls through to the v0.11 hard-coded defaults — never throws, and no stderr diagnostic is emitted.
 - **Inside the vault root.** Both paths live under the vault root the user already exposed. No new filesystem surface is introduced.
 - **No `.obsidian/` listing.** The central hidden/reserved segment policy hides everything else under that folder; only those two specific files are read by-name through the private config path.
 - **Cached for the process lifetime.** The first call populates `Vault.periodicConfig` and subsequent calls return that snapshot — restart the server after editing the plugin config.

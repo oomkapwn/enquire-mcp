@@ -15,7 +15,7 @@ From one GitHub Release to a working **long-term memory layer for your AI agents
 
 ## Prerequisites
 
-- **Node 22.13+ required** (since v3.12.0-rc.22 the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control). On Node 20 the package manager reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
+- **Node 22.13+ required** (the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control — unchanged since the historical `v3.12.0-rc.22` prerelease). On Node 20 the package manager reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
 - **An Obsidian vault folder** — any directory containing `.md` files. If you don't have one, `mkdir ~/TestVault && echo "# Hello" > ~/TestVault/note.md` is enough to follow this guide.
 - **An MCP client** — for example Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex or OpenClaw; another MCP-compatible client is configured the same way and was not verified.
 
@@ -50,7 +50,7 @@ For a client-specific install action, run `enquire-mcp configure --client <name>
 
 ## Step 2 — Smoke test (30 seconds)
 
-With `v3.12.0-rc.2+`, preview one package-coherent basic-tier activation before touching indexes or model caches:
+Preview one package-coherent basic-tier activation before touching indexes or model caches (`first-run` is part of the stable surface from 4.0.0; it was a `v3.12.0-rc.2` prerelease preview before that):
 
 ```bash
 enquire-mcp first-run --tier basic --client claude-desktop --vault /absolute/path/to/your/vault
@@ -99,7 +99,7 @@ What each piece does:
 Notes:
 
 - The vault path **must be absolute** — `~/MyVault` won't work; use `/Users/you/MyVault` (or run `realpath ~/MyVault` to get the absolute form).
-- If Claude Desktop can't find `enquire-mcp` on its `PATH`, point `"command"` at the absolute path of the executable you installed (for example the unpacked full archive) and keep the same `serve` and `--vault` arguments. npm and npx are retired acquisition channels: the npm package is frozen history (npm publication retired — frozen history, no further versions).
+- If Claude Desktop can't find `enquire-mcp` on its `PATH`, point `"command"` at the absolute path of the executable you installed (for example `node_modules/.bin/enquire-mcp` inside the consumer project you installed the Full archive into — unpacking the archive alone creates no bin command) and keep the same `serve` and `--vault` arguments. npm and npx are retired acquisition channels: the npm package is frozen history (npm publication retired — frozen history, no further versions).
 
 Save the file.
 
@@ -151,7 +151,7 @@ You now have working TF-IDF search. To unlock the full hybrid stack:
   [agent lifecycle recipes](../examples/README.md#agent-lifecycle-recipes) for
   first recall, evidence follow-up, stale-fact revalidation, weekly synthesis,
   research capture, and exact-confirmation safe writes.
-- **Prepare hybrid (`v3.12.0-rc.2+`)** — first preview `enquire-mcp first-run --tier hybrid --client claude-desktop --vault /absolute/path/to/your/vault`; inspect its generated config and planned effects, then repeat with `--apply`. It runs the same physical package's idempotent `setup`, verified `rerank-bge` acquisition, and tier-aware `doctor`, stopping at the first failure with an exact resume command. The manual equivalent remains `setup` → `install-model rerank-bge` → `doctor --tier hybrid` → `configure`; use it when you need to drive individual steps.
+- **Prepare hybrid** — first preview `enquire-mcp first-run --tier hybrid --client claude-desktop --vault /absolute/path/to/your/vault`; inspect its generated config and planned effects, then repeat with `--apply`. It runs the same physical package's idempotent `setup`, verified `rerank-bge` acquisition, and tier-aware `doctor`, stopping at the first failure with an exact resume command. The manual equivalent remains `setup` → `install-model rerank-bge` → `doctor --tier hybrid` → `configure`; use it when you need to drive individual steps. `first-run` joined the stable surface in 4.0.0; the historical `v3.12.0-rc.2` prerelease first carried it.
 
 The physical pin deliberately prioritizes exact package/cache coherence over automatic upgrades. Re-run `configure` after moving or upgrading Node/enquire-mcp, changing installation method, or clearing a package cache; a config whose pinned executable was removed cannot update itself.
 - **PDF search** — add `--include-pdfs` to setup, verify with `doctor --tier hybrid-live`, and generate the client config with `configure --tier hybrid-live`. PDFs get blended into `obsidian_search` results with `[page: N]` citation markers.

@@ -890,11 +890,17 @@ function setupCompletionIdentityProblems(cliSource: string, indexSource: string)
     if (!section.includes(markerText)) problems.push(`setup completion missing ${markerText}`);
   }
   for (const markerText of [
-    "const invocationPrefix = invocation",
+    "const invocationPrefix = renderShellCommand(",
     "renderShellCommand(invocation.command, invocation.argsPrefix, process.platform)",
-    'renderShellCommand("npx", ["-y", exactPackageSpec], process.platform)'
+    // v4.0.0 (audit № 1, finding 13) — no npx fallback exists any more: npm publication is
+    // retired, so a caller without the physical entry identity must be REFUSED, not handed
+    // `@oomkapwn/enquire-mcp@<version>`, which can never resolve.
+    "if (!invocation) {"
   ]) {
     if (!cliSource.includes(markerText)) problems.push(`CLI invocation renderer missing ${markerText}`);
+  }
+  if (/renderShellCommand\(\s*["']npx(?:\.cmd)?["']/.test(cliSource)) {
+    problems.push("CLI invocation renderer reintroduced an npx fallback");
   }
   for (const markerText of [
     "const argv = realpathSync(process.argv[1])",
@@ -3632,8 +3638,8 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     expect(mcpbVersionProblems(readme, packageVersion)).toEqual([]);
     expect(mcpbVersionProblems(quickstart, packageVersion)).toEqual([]);
     // rc.7 extra-phase: acquisition docs must not advertise any of the three
-    // tagged-but-unpublished predecessors. The arity-20 NEGATIVE below binds
-    // the live package.json version: the stable `4.0.0` string occurs 20 times
+    // tagged-but-unpublished predecessors. The arity-18 NEGATIVE below binds
+    // the live package.json version: the stable `4.0.0` string occurs 18 times
     // in the English README, inside the current-release links and asset names
     // and inside the retained `4.0.0-rc.9` / `4.0.0-rc.3` references.
     expect(readme).not.toContain("/releases/tag/v4.0.0-rc.4");
@@ -3667,7 +3673,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     for (const surface of ["STABILITY.md", "SECURITY.md", "docs/api.md", "llms.txt", "llms-ctx.txt"] as const) {
       expect(hnswFormatProblems(await read(surface), currentHnswFormat ?? "missing"), surface).toEqual([]);
     }
-    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 20), packageVersion)).toEqual([
+    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 18), packageVersion)).toEqual([
       "release tag drift",
       "asset filename drift"
     ]);
@@ -3933,7 +3939,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
 
     const english = await read("README.md");
     const fullExpectations = { assetFilename: true, releaseTag: true } as const;
-    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 20);
+    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 18);
     expect(staleVersion).not.toBe(english);
     expect(mcpbDocumentationProblems(staleVersion, contract, fullExpectations)).toEqual(
       expect.arrayContaining(["MCPB version drift", "MCPB release tag drift", "MCPB asset filename drift"])
@@ -4230,6 +4236,14 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         replaceExactly(indexSource, "cliInvocation = { command: process.execPath, argsPrefix: [argv] };", "", 1)
       )
     ).toContain("CLI entry guard missing cliInvocation = { command: process.execPath, argsPrefix: [argv] }");
+    // v4.0.0 (audit № 1, finding 13) — NEGATIVE control for the npx-reintroduction detector:
+    // re-adding an npx fallback to the renderer must be reported, not silently accepted.
+    expect(
+      setupCompletionIdentityProblems(
+        `${cliSource}\nconst leaked = renderShellCommand("npx", ["-y", "@oomkapwn/enquire-mcp@4.0.0"], process.platform);\n`,
+        indexSource
+      )
+    ).toContain("CLI invocation renderer reintroduced an npx fallback");
 
     const server = await read("src/server.ts");
     const serverRerankerDoc = /\/\*\*[^*\n]*reranker model alias[^*\n]*\*\//.exec(server)?.[0] ?? "";

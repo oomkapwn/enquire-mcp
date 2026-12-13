@@ -175,6 +175,30 @@ describe("frontmatter_set", () => {
     await fs.writeFile(path.join(root, "scalar-fm.md"), scalarNote);
     await expect(frontmatterSet(v, { path: "scalar-fm.md", set: { x: 1 } })).rejects.toThrow(/not a YAML mapping/i);
     expect(await fs.readFile(path.join(root, "scalar-fm.md"), "utf8")).toBe(scalarNote);
+
+    // v4.0.0 (audit № 1, finding 6) — an UNTERMINATED block is the third write-back
+    // data-loss shape: parseFrontmatter keeps gray-matter parity, so the rest of the file
+    // becomes the YAML block and `content` comes back EMPTY. With a comment-only rest
+    // neither the malformed-YAML nor the non-mapping guard fires, and the edit would
+    // rewrite the note as a bare frontmatter block, dropping every heading.
+    const unterminated = "---\n# Заголовок\n## Раздел\n";
+    await fs.writeFile(path.join(root, "unterminated-fm.md"), unterminated);
+    await expect(frontmatterSet(v, { path: "unterminated-fm.md", set: { status: "done" } })).rejects.toThrow(
+      /never closed/i
+    );
+    expect(await fs.readFile(path.join(root, "unterminated-fm.md"), "utf8")).toBe(unterminated);
+
+    // POSITIVE control — a CLOSED comment-only block must NOT be over-refused: the guard keys
+    // on the MISSING closing delimiter, never on "the block has no mapping". The edit lands
+    // and the BODY survives. (Comment-only YAML lines are not round-tripped by
+    // `stringifyFrontmatter` — pre-existing gray-matter parity, unchanged by this guard, so it
+    // is deliberately not asserted here.)
+    const closedComments = "---\n# only a comment\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "closed-comments.md"), closedComments);
+    await frontmatterSet(v, { path: "closed-comments.md", set: { status: "done" } });
+    const closedAfter = await fs.readFile(path.join(root, "closed-comments.md"), "utf8");
+    expect(closedAfter).toContain("status: done");
+    expect(closedAfter).toContain("Body.");
   });
 });
 

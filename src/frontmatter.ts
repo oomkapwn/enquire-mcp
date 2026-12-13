@@ -100,6 +100,44 @@ function logicalLineAt(source: string, start: number): LogicalLine {
   return { textEnd: source.length, next: source.length };
 }
 
+/** Delimiter offsets of one frontmatter block. */
+interface FrontmatterBounds {
+  /** Offset just past the opening delimiter line — where the YAML block starts. */
+  matterStart: number;
+  /** Offset of the closing delimiter line, or -1 when the block is never closed. */
+  closeStart: number;
+  /** Offset just past the closing delimiter line — where the body starts; `input.length`
+   *  (an EMPTY body) when the block is never closed. */
+  contentStart: number;
+}
+
+/**
+ * Locate the `---` delimiters of `input`; `null` when it does not open a block.
+ *
+ * A block that is never closed is REPORTED (`closeStart === -1`), never repaired:
+ * {@link parseFrontmatter} keeps gray-matter parity by treating the rest of the input
+ * as the YAML block and returning an empty body.
+ */
+function frontmatterBounds(input: string): FrontmatterBounds | null {
+  const opening = logicalLineAt(input, 0);
+  if (input.slice(0, opening.textEnd) !== OPEN) return null;
+  const matterStart = opening.next;
+  let cursor = matterStart;
+  let closeStart = -1;
+  let contentStart = input.length;
+  while (cursor < input.length) {
+    const line = logicalLineAt(input, cursor);
+    if (input.slice(cursor, line.textEnd) === OPEN) {
+      closeStart = cursor;
+      contentStart = line.next;
+      break;
+    }
+    if (line.next === cursor) break;
+    cursor = line.next;
+  }
+  return { matterStart, closeStart, contentStart };
+}
+
 /** True when the block contains YAML other than blank or comment-only logical lines. */
 function hasYamlContent(source: string): boolean {
   let start = 0;
@@ -135,7 +173,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * same contract gray-matter had).
  *
  * @param input - Raw note text.
- * @returns `{ data, content }` — `content` is a verbatim suffix of `input`.
+ * @returns `{ data, content }` — `content` is a verbatim suffix of `input`; a block that
+ *   is never closed yields an EMPTY `content` (gray-matter parity) — see
+ *   {@link hasUnterminatedFrontmatterBlock}.
  */
 export function parseFrontmatter(input: string): Frontmatter {
   // gray-matter parity: strip a single leading UTF-8 BOM before fence detection
@@ -144,23 +184,9 @@ export function parseFrontmatter(input: string): Frontmatter {
   // `source.lastIndexOf(body)` for bodyStartLine is unaffected.
   if (input.charCodeAt(0) === 0xfeff) input = input.slice(1);
   if (input === "") return { data: {}, content: "", coerced: false };
-  const opening = logicalLineAt(input, 0);
-  if (input.slice(0, opening.textEnd) !== OPEN) return { data: {}, content: input, coerced: false };
-
-  const matterStart = opening.next;
-  let cursor = matterStart;
-  let closeStart = -1;
-  let contentStart = input.length;
-  while (cursor < input.length) {
-    const line = logicalLineAt(input, cursor);
-    if (input.slice(cursor, line.textEnd) === OPEN) {
-      closeStart = cursor;
-      contentStart = line.next;
-      break;
-    }
-    if (line.next === cursor) break;
-    cursor = line.next;
-  }
+  const bounds = frontmatterBounds(input);
+  if (bounds === null) return { data: {}, content: input, coerced: false };
+  const { matterStart, closeStart, contentStart } = bounds;
 
   const matterBlock = input.slice(matterStart, closeStart === -1 ? input.length : closeStart);
   let data: Record<string, unknown> = {};
@@ -186,6 +212,26 @@ export function parseFrontmatter(input: string): Frontmatter {
 
   const content = closeStart === -1 ? "" : input.slice(contentStart);
   return { data, content, coerced };
+}
+
+/**
+ * True when `input` OPENS a frontmatter block that is never closed.
+ *
+ * {@link parseFrontmatter} keeps gray-matter parity there: the rest of the input becomes
+ * the YAML block and `content` comes back EMPTY, so a write-back caller that re-serializes
+ * `data` + `content` would REPLACE the rest of the file with a fresh block. When that rest
+ * is comment-only (`---\n# Title\n## Section\n`) nothing throws and `coerced` stays `false`,
+ * so no other signal separates the case from a legitimate edit. Callers that WRITE
+ * frontmatter back (`frontmatter_set`) must refuse fail-closed on this signal.
+ *
+ * @param input - Raw note text (a leading BOM is stripped exactly as in `parseFrontmatter`).
+ * @returns `true` only for an opened-but-unclosed block; `false` for no block at all.
+ */
+export function hasUnterminatedFrontmatterBlock(input: string): boolean {
+  if (input.charCodeAt(0) === 0xfeff) input = input.slice(1);
+  if (input === "") return false;
+  const bounds = frontmatterBounds(input);
+  return bounds !== null && bounds.closeStart === -1;
 }
 
 /** `s` with a guaranteed trailing newline (gray-matter's `newline()`). */

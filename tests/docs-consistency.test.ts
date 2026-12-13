@@ -3803,7 +3803,9 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const staleNode = replaceAllExactly(english, "Node.js 22.13", "Node.js 22.12", 2);
     expect(staleNode).not.toBe(english);
     expect(mcpbDocumentationProblems(staleNode, contract, fullExpectations)).toContain("MCPB Node floor drift");
-    const staleStatus = replaceExactly(english, "MCPB Basic", "Planned MCPB Basic static checkpoint", 1);
+    // v4 PR A: the English README names the bundle in six places (banner, TL;DR, quick start, Basic
+    // section, releases table, channel note), so the control must drift every occurrence.
+    const staleStatus = replaceAllExactly(english, "MCPB Basic", "Planned MCPB Basic static checkpoint", 6);
     expect(staleStatus).not.toBe(english);
     expect(mcpbDocumentationProblems(staleStatus, contract, fullExpectations)).toContain(
       "stale MCPB publication status"
@@ -4370,7 +4372,10 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       // framing must not.
       const readmeFixture = path.join(fixtureRoot, "README.md");
       const readmeFixtureSource = await fs.readFile(readmeFixture, "utf8");
-      await fs.writeFile(readmeFixture, `Every release ships signed SLSA Build L2 provenance.\n${readmeFixtureSource}`);
+      // The claim must sit in its own block: with the blank line the detector's adjacent-line history
+      // window no longer reaches the retired-distribution banner, so a current-state claim stays reportable.
+      const currentProvenanceClaim = "Every release ships signed SLSA Build L2 provenance.";
+      await fs.writeFile(readmeFixture, `${currentProvenanceClaim}\n\n${readmeFixtureSource}`);
       const stabilityFixture = path.join(fixtureRoot, "STABILITY.md");
       const stabilityFixtureSource = await fs.readFile(stabilityFixture, "utf8");
       await fs.writeFile(

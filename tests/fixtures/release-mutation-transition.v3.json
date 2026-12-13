@@ -199,7 +199,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:528019e80adac07abc49b19e005259def77fa4e771a275d02c8101ba0f500220"
+        "to": "sha256:92c58ad579bf59669d1830e373af512c587b6b06905823957d27412c111bfc59"
       }
     },
     {
@@ -2876,7 +2876,7 @@
     }
   ],
   "current": {
-    "matrixSourceSha256": "d053d175c5ac05beb92716c234e2a9b75a273d0e9d9f61831a32c1d771c2f5fa",
+    "matrixSourceSha256": "d27aeff39f3ff0c55b9c47eb0950b95bd73234f67ca0bcbf23aaea4e99ac4977",
     "matrixSliceSha256": "34f97756030b35689e2ba72b5cde1150b9bfb0f330dcbb2975ced30c0cc502b4",
     "legacyCount": 330,
     "declarativeCount": 0,

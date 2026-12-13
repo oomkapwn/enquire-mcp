@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "3e563e5e01dd5083a43790f03b5f66cd1857bc898699a16c3fb026e61e012dca";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "715c03d2cc8706da2f8b4e23e83eb8745836ecdd58f433bdb0d3568e4852fe4c";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 52, sha256: "c800ba16604cffaf575c4bd96012d420c3b0b963dbae7d7c05e68d81190bd661" }
+    { count: 52, sha256: "5f3ef89e8618606e11b5afc399b50047fbcf6cf15d5259710817d2c5251b159b" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -331,7 +331,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["jsonld.test.ts", { count: 11, sha256: "6f69b9f74c7d3aeabb217046d01bd74b2936ff673f828012a233ed93f0f83513" }],
   [
     "meta-invariant-coverage.test.ts",
-    { count: 55, sha256: "0d7f9d4417c958cb5bddd94c0d08cd9fde64ed3b1551558652fa71de25103e48" }
+    { count: 57, sha256: "34c2af5b08634cc225c7452d2a0c2eb6e4141b63dce57d52424bf077dffe2989" }
   ],
   [
     "no-internal-imports.test.ts",
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "ad57be96f7f6451652632bf389875389e8228e1f961c70c625cbf8b365fae058"],
-  ["pdf OCR whitespace normalization", "ad57be96f7f6451652632bf389875389e8228e1f961c70c625cbf8b365fae058"],
-  ["lifecycle whitespace normalization", "f7b80608d98be3b53311791d589cf7d386c17fbb10deef57380b2ea40ed18970"],
-  ["release gate parenthesis unescape", "c191b542a05247ebd7bdf52642794b4bef24015cf2f584aded12a3559bbcae99"],
+  ["pdf OCR quote normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
+  ["pdf OCR whitespace normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
+  ["lifecycle whitespace normalization", "e28665c3dc522153f6d9d33ecf7b0c1f6241d8a106e7e59752eb89f22aa20ddb"],
+  ["release gate parenthesis unescape", "ca77fcb068adc0681bb1f79f8e1f1cf65cf17ec8ba30983bc8ba9e5bedd6aba7"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "793274add1cf96df5f7c5f9c8bdef3423699afa7a802d8b94645793de552e44b"],
-  ["release expectation-id normalization", "6432c9f661b4669f55d0a5f8a38ec341e355a14556d962687305233d408ef642"],
-  ["release root-id normalization", "98450292fd49c561331da3a366cdf84f7d3501b480eef51b5acc01e1d37d940b"]
+  ["release case-id normalization", "cf3169d8a2c41763af2c138fdfddfc29b2dd8934b1d8023077f298e4b65922b3"],
+  ["release expectation-id normalization", "e16c3238a7e1df2d064bc171c72ebab1f19f9a1a8f7b5e89346c1f7a32c0676a"],
+  ["release root-id normalization", "5ee48044a3d2441d32e83cf6a2354ea406f5ba6ae7205940e0af7605b1b5f9f8"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES
@@ -5692,6 +5692,29 @@ describe("META-invariant: exact structural census + NEGATIVE control coverage", 
       ])
     );
 
+    // NEGATIVE control: the indexed shared loop must consume its entire exact
+    // dense case array, not a shortened literal prefix.
+    const shortenedTransactionMutationLoop = replaceExactly(
+      matrixSource,
+      [
+        "    for (let mutationIndex = 0; mutationIndex < 69; mutationIndex++) {",
+        "      const { mutant, expectedProblem } = releaseTransactionMutationCases[mutationIndex]!;"
+      ].join("\n"),
+      [
+        "    for (let mutationIndex = 0; mutationIndex < 68; mutationIndex++) {",
+        "      const { mutant, expectedProblem } = releaseTransactionMutationCases[mutationIndex]!;"
+      ].join("\n")
+    );
+    expect(crossGenerationMutationProblems(shortenedTransactionMutationLoop)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/release mutation hybrid current source must retain exact SHA-256/),
+        expect.stringMatching(/release mutation hybrid current matrix slice must retain exact SHA-256/),
+        expect.stringMatching(
+          /release mutation hybrid shared primary matcher df5a0075.*exact closed iterable\/runtime topology for 69 frozen root/
+        )
+      ])
+    );
+
     // NEGATIVE control: object aliases can retain both field names and matcher
     // text while routing the detector to expectedProblem instead of the mutant.
     const swappedTransactionBindings = replaceExactly(
@@ -5785,6 +5808,23 @@ describe("META-invariant: exact structural census + NEGATIVE control coverage", 
       expect.stringMatching(/duplicate JSON key schemaVersion/),
       expect.stringMatching(/release mutation identity fixture must remain byte-exact SHA-256/)
     ]);
+
+    const referencedDeclarationDrift = replaceExactly(
+      matrixSource,
+      'echo "::error::Published stable release $TAG did not become GitHub',
+      'echo "::error::Published stable release $TAG did not become GitHubz'
+    );
+    const beforeSourceCatalogueDrift = preparedAudit.telemetry();
+    expect(historicalMutationProblems(referencedDeclarationDrift)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/manifest source row 4 disagrees with the exact reviewed catalogue identity/)
+      ])
+    );
+    const afterSourceCatalogueDrift = preparedAudit.telemetry();
+    expect(afterSourceCatalogueDrift.sourceCatalogueBypasses).toBe(
+      beforeSourceCatalogueDrift.sourceCatalogueBypasses + 1
+    );
+    expect(afterSourceCatalogueDrift.materializedGraphReuses).toBe(beforeSourceCatalogueDrift.materializedGraphReuses);
 
     // The frozen Registry-step and npm-contract primary invocations are directional
     // ordered pairs, not unordered bags: each mutated slot and clean companion stay exact.

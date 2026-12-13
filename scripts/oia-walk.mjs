@@ -24,7 +24,7 @@
 // matched fragment). v3.9.0-rc.8 (audit S3): this enumeration was stale —
 // it listed only checks 1–5 while the code grew to 11 distinct walks. The
 // canonical count is "12" (the top-level numbered checks 1–12), but check 4
-// has historically accreted sub-checks (4b/4c/4d/4e/4f), so 22 explicitly
+// has historically accreted sub-checks (4b/4c/4d/4e/4f), so 21 explicitly
 // marked checks/sub-checks actually run. Full honest list below:
 //
 //   1.  STALE VERSION TOMBSTONES — `vX.Y.Z` / `X.Y.Z-rc.N` in src/*.ts

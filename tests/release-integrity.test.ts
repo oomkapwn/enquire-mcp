@@ -6794,9 +6794,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   // The GitHub-only topology must not carry an npm publication step at all; every topology that still
   // publishes to npm must run it after the deterministic preflight.
   const npmPublicationOrderIsExact =
-    splitJobs !== null && !splitPublishesToNpm
-      ? npmPublicationIndex < 0
-      : npmPublicationIndex > preflightStepIndex;
+    splitJobs !== null && !splitPublishesToNpm ? npmPublicationIndex < 0 : npmPublicationIndex > preflightStepIndex;
   const releaseBodyEnvPins = {
     MCPB_RELEASE_BODY_PATH: `\${{ steps.release_body.outputs.path }}`,
     MCPB_RELEASE_BODY_SHA256: `\${{ steps.release_body.outputs.sha256 }}`,
@@ -9664,24 +9662,23 @@ done`;
         expect.stringMatching(/require one direct fixed numeric loop/)
       ])
     );
-    const multiTriggerMutationNeedle = 'GH_CONFIG_DIR=$(/usr/bin/mktemp -d "$RUNNER_TEMP/enquire-gh-config.XXXXXX")';
+    const multiTriggerMutationNeedle = 'awk -v heading="## [$VERSION] — "';
     const multiTriggerMutationOffset = oracleSource.indexOf(multiTriggerMutationNeedle, matrixBodyOffset);
     expect(multiTriggerMutationOffset).toBeGreaterThan(matrixBodyOffset);
-    const environmentProblemLiteral =
-      '"token-bearing shells must clear inherited shell, loader, network, CA, Node, and GitHub config injection"';
+    const titleProblemLiteral = '"every release snapshot must bind the exact canonical title and CHANGELOG body"';
     const snapshotProblemLiteral =
       '"GitHub Release transaction must execute only one exact hash-pinned in-memory script snapshot"';
-    const multiTriggerExpectationOffset = oracleSource.indexOf(environmentProblemLiteral, multiTriggerMutationOffset);
+    const multiTriggerExpectationOffset = oracleSource.indexOf(titleProblemLiteral, multiTriggerMutationOffset);
     const nextMutationCaseOffset = oracleSource.indexOf("\n      },\n      {", multiTriggerMutationOffset);
     expect(multiTriggerExpectationOffset).toBeGreaterThan(multiTriggerMutationOffset);
     expect(nextMutationCaseOffset).toBeGreaterThan(multiTriggerExpectationOffset);
     const borrowedIdentityMutation = [
       oracleSource.slice(0, multiTriggerExpectationOffset),
       snapshotProblemLiteral,
-      oracleSource.slice(multiTriggerExpectationOffset + environmentProblemLiteral.length)
+      oracleSource.slice(multiTriggerExpectationOffset + titleProblemLiteral.length)
     ].join("");
     expect(releaseTransactionExpectationIdentityProblems(borrowedIdentityMutation)).toContainEqual(
-      "release transaction mutation case 9 must select its exact literal problem identity"
+      "release transaction mutation case 30 must select its exact literal problem identity"
     );
     const expectedProblemProperty = "        expectedProblem:";
     const expectedProblemPropertyOffset = oracleSource.indexOf(expectedProblemProperty, matrixBodyOffset);

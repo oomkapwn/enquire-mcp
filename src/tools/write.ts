@@ -1803,6 +1803,27 @@ export async function suggestSimilar(vault: Vault, target: string, entries?: Fil
 }
 
 /**
+ * Whether a path names a Markdown note, decided the way the WRITE PRIMITIVE
+ * decides it.
+ *
+ * `Vault.writeNoteContent` trims the path it is handed and then appends `.md`
+ * when the TRIMMED name does not already end in `.md` (`src/vault.ts`). A
+ * write caller must classify a requested path the same way, so a padded name
+ * such as `Trailing.md ` is recognized as the Markdown note it is — one the
+ * primitive itself refuses to address (`Refusing to write — the target path is
+ * not canonical`) — instead of a non-Markdown stem to be completed into
+ * `Trailing.md .md`.
+ *
+ * v4.0.0 — classifying the RAW string made the resolver search for that
+ * candidate and then PREEMPT the primitive's documented refusal with a claim
+ * about a path the write path never addresses. Read callers keep the raw
+ * classification: their two-candidate walk is unchanged.
+ */
+function isMarkdownPath(candidate: string): boolean {
+  return candidate.trim().toLowerCase().endsWith(".md");
+}
+
+/**
  * Resolve a note target by either `path` or `title`, with periodic-alias and
  * fuzzy-suggestion fallbacks.
  *
@@ -1859,6 +1880,13 @@ export async function suggestSimilar(vault: Vault, target: string, entries?: Fil
  * considered, so read and write address the same file. When only the
  * non-Markdown `X` exists, the resolution FAILS CLOSED (no stray
  * `X.md` is created out of a foreign file's bytes).
+ *
+ * v4.0.0 — a write caller classifies Markdown-ness exactly as
+ * `Vault.writeNoteContent` does (`isMarkdownPath`): a padded name such
+ * as `Trailing.md ` resolves to ITSELF, so the primitive's own
+ * `Refusing to write — the target path is not canonical` refusal reaches the
+ * caller instead of being preempted here. Read callers keep the historical
+ * raw classification.
  */
 export async function resolveTarget(
   vault: Vault,
@@ -1866,12 +1894,13 @@ export async function resolveTarget(
   opts: { strictOnAmbiguousTitle?: boolean; requireMarkdownTarget?: boolean } = {}
 ): Promise<FileEntry> {
   // v4.0.0 (audit № 1, finding 1) — every entry this function hands to a
-  // WRITE caller must be a Markdown path, because that is the only shape
+  // WRITE caller must be a Markdown path by the write primitive's own
+  // classification (`isMarkdownPath`), because that is the only shape
   // `vault.writeNote` addresses verbatim (it appends `.md` to anything
   // else). Read callers are unaffected: `requireMarkdownTarget` is unset
   // for them, so this returns the entry unchanged.
   const accept = (entry: FileEntry): FileEntry => {
-    if (opts.requireMarkdownTarget === true && !entry.relPath.toLowerCase().endsWith(".md")) {
+    if (opts.requireMarkdownTarget === true && !isMarkdownPath(entry.relPath)) {
       throw new Error(
         `Refusing to resolve "${entry.relPath}" for a write operation — it is not a Markdown note, ` +
           `so the write path would address a different file than the one that was read. ` +
@@ -1881,7 +1910,12 @@ export async function resolveTarget(
     return entry;
   };
   if (args.path) {
-    const wantsMarkdown = args.path.toLowerCase().endsWith(".md");
+    // Read callers keep the historical raw classification; a WRITE caller
+    // classifies exactly as `Vault.writeNoteContent` does (`isMarkdownPath`),
+    // so a padded Markdown name resolves to itself and is refused by the
+    // primitive that owns that refusal.
+    const wantsMarkdown =
+      opts.requireMarkdownTarget === true ? isMarkdownPath(args.path) : args.path.toLowerCase().endsWith(".md");
     const markdownCandidate = wantsMarkdown ? args.path : `${args.path}.md`;
     // v4.0.0 (audit № 1, finding 1) — a write caller must never fall back
     // to a non-Markdown file: the write path would address a different
@@ -1928,6 +1962,16 @@ export async function resolveTarget(
         () => null
       );
       if (bare?.isFile) {
+        // A padded name is refused by the write primitive before it would ever
+        // address `markdownCandidate`, so this refusal must not claim that
+        // address: it reports only what the resolver established itself.
+        if (args.path !== args.path.trim()) {
+          throw new Error(
+            `Refusing to resolve "${args.path}" for a write operation — it is not a Markdown note, ` +
+              `and this request has no Markdown target. ` +
+              `Pass the exact path of the Markdown note you mean.`
+          );
+        }
         throw new Error(
           `Refusing to resolve "${args.path}" for a write operation — it is not a Markdown note. ` +
             `The write path addresses "${markdownCandidate}" instead, so writing here would read one file ` +

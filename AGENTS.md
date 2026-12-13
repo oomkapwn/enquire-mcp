@@ -13,7 +13,7 @@ Notes for AI coding agents (Cursor, Claude Code, Codex, Aider, Devin, etc.) work
 - Lint: `npm run lint` (biome — must exit 0)
 - Coverage: `npm run test:coverage` (13 per-file coverage floors enforced)
 - Audit: `npm run check:audit` (source + published-consumer dependency graphs)
-- OIA: `npm run check:oia` (state-driven drift scan — 12 checks)
+- OIA: `npm run check:oia` (state-driven drift scan — 12 checks; 21 including the 9 sub-checks that actually run)
 - Version sync: `node scripts/check-version-consistency.mjs`
 
 `release.yml` directly enumerates the 13 release-required CI checks listed below, all of which run on every PR. Branch protection enforces all 13 directly enumerated contexts (live snapshot verified 2026-10-04; the README CI rows cite the earlier 2026-08-21 snapshot of the same 13 contexts). The protected `test (22)` context runs exactly Node 22.13.0, the literal `engines.node` floor; its explicit matrix label must not change. The pinned `test-windows` hostile-filesystem and startup-interlock job is an additional named check-run enforced transitively as a blocking prerequisite of `smoke`, so a Windows failure must make `smoke` fail rather than skip. The `package-consumer` context aggregates blocking Linux, Windows, and macOS packed-install lanes; `mcpb-basic` consumes one exact Linux-built bundle on those same three systems. In the current maintainer-approved lane, the commands above run in hosted CI: do not install dependencies or run project validation on the maintainer's MacBook. Review source and diffs locally; require green candidate CI before merging and green merged-main CI before claiming completion.
@@ -46,7 +46,7 @@ src/
 └── doctor.ts           — health check (color-coded ✓/⚠/✗)
 
 scripts/
-├── oia-walk.mjs                       — state-driven drift scan (12 checks)
+├── oia-walk.mjs                       — state-driven drift scan (12 checks; 21 including sub-checks)
 ├── build-pages.mjs                    — deterministic Pages landing + TypeDoc composite
 ├── check-per-file-coverage.mjs        — per-file branch floor enforcement
 ├── check-version-consistency.mjs      — version sync across 8 surfaces

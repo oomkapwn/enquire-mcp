@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "c42e7ee029720d25da411767ee1f42da3e75daf91dedd2a0a778482bc49c8b02";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "33a22f5f75e940ef9f5aa8c45724de279cce423949a9fa5d49273f4bd542280d";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 60, sha256: "b957917e7440bad32441ac5297d8ae94763378f57214fde7bd373079ac195dd2" }
+    { count: 60, sha256: "3410aeb74408b3929d29023681305dfb42e4f6e78fd93aee1a2c3682d721992a" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -322,7 +322,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "k1-ast-invariant.test.ts",
-    { count: 4, sha256: "c3ab8b5f2c8189f2d5fdbc5135918d2171cfc0585457faebbd3656d171877166" }
+    { count: 4, sha256: "e043e879b983cdcd86d55fb094ed71115a0c4799833bb2b5941733d8e1de5d53" }
   ],
   [
     "k1-class-invariant.test.ts",
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "447da0da2ef692c15fa50453cd2259cf5077f48a9fb79925b59be9209a8634df"],
-  ["pdf OCR whitespace normalization", "447da0da2ef692c15fa50453cd2259cf5077f48a9fb79925b59be9209a8634df"],
-  ["lifecycle whitespace normalization", "e41dac3b7bdd8426af355a3603d3ab9cf4a0583b172437b7fff363639d24b763"],
-  ["release gate parenthesis unescape", "ac5b7f93449292ddf1d9de38782f63a8e2f79b7574b481da387bb73181cf0d68"],
+  ["pdf OCR quote normalization", "6d9832699580d18870007c332ecf5ce64baa668f72c40ae9a135778961669567"],
+  ["pdf OCR whitespace normalization", "6d9832699580d18870007c332ecf5ce64baa668f72c40ae9a135778961669567"],
+  ["lifecycle whitespace normalization", "d42483c17ddf77c3aa49598bae4c98cebbccf1dcffbdfaae460bdad5c5e71c82"],
+  ["release gate parenthesis unescape", "bf7d1f750f8a1257a2e6ae055fa579dd2f9066812e8e2118a7ee2d0916b9d6f8"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
@@ -1034,8 +1034,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["K-1 statement semicolon normalization", "9bb382eb2d071464957b3c6cec271cb2a843dfeeabd9225c92e4497597d839ef"],
   ["K-1 block-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
   ["K-1 line-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
-  ["K-1 module-extension normalization", "346ba6ae084af3a29a1548c2a5c16ca629e0f07587235ad27d9e8029451150d7"],
-  ["K-1 source-path separator normalization", "f8a23dc19271e4cdc2e3526a34095847556d4d4f7bfc26c7397cb834fcb392c8"],
+  ["K-1 module-extension normalization", "a2df5f21ce759e4207edd9e77a9674087fd197d5365e44bd8380ff8f3e274988"],
+  ["K-1 source-path separator normalization", "cd7d57c76d7970dec3d273a1567f32cad6366d0adca5d22fedba8d84888557b9"],
   ["line-terminator block-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["line-terminator line-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["ReDoS source-path separator normalization", "1b31e3478ce12f357ad0de08f669cdd462aef1c92b5e40ea2b7252bf483dc9bd"],

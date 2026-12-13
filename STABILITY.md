@@ -8,7 +8,7 @@ On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resou
 
 ## v4.x compatibility boundary
 
-`4.0.0` is the stable release of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`; it is published from the `v4.0.0` tag, and this section is that release's compatibility contract:
+`4.0.0` is the stable release of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`; this section is that release's compatibility contract:
 
 - The 47 tool names and argument shapes, 19 prompt names and schemas, resources, CLI flags/defaults, privacy controls, and write gates remain compatible with v3. Storage is not blanket-compatible: the exact custom-path admission boundary and HNSW layout migration are called out below.
 - Custom persistence paths now require exact case-sensitive family suffixes: `.json` for parse cache (excluding reserved `.feedback.json`/`.hnsw.meta.json` subclasses), `.fts5.db`, `.embed.db`, `.feedback.json`, and `.hnsw`. This is an intentional v4 break from v3's arbitrary custom spellings. There is no automatic migration or broad legacy eraser: stop all enquire processes, manually inspect/remove the old main and sidecars, then select a compliant path.

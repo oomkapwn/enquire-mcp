@@ -1672,7 +1672,7 @@ function coverageIsolationProblems(input: CoverageIsolationInputs): string[] {
       "META-invariant: exact structural census + NEGATIVE control coverage",
       "it",
       "every *-invariant.test.ts file has NEGATIVE control OR explicit exempt marker",
-      "60_000"
+      "180_000"
     ),
     ...registrationTimeoutProblems(
       requiredClosureSource(input.closureSources, "tests/release-integrity.test.ts"),
@@ -2845,7 +2845,7 @@ describe("Class A invariant — no test imports value from registration boilerpl
     );
     const missingProseInventoryEntry = replaceExactly(
       currentOiaSource,
-      "//   11b. NPM RC DRIFT — npm `@rc` must not trail the current main RC line.\n",
+      "//   11. RETIRED NPM CHANNEL CLAIMS — npm is no longer a distribution channel,\n",
       ""
     );
     expect(oiaMarkedCheckInventoryProblems(missingProseInventoryEntry)).toContain(
@@ -3386,18 +3386,18 @@ describe("Class A invariant — no test imports value from registration boilerpl
         "META-invariant: exact structural census + NEGATIVE control coverage",
         "it",
         "every *-invariant.test.ts file has NEGATIVE control OR explicit exempt marker",
-        "60_000"
+        "180_000"
       );
     const metaCensusTimeoutDiagnostic =
-      "tests/meta-invariant-coverage.test.ts must retain one direct it registration with timeout 60_000";
+      "tests/meta-invariant-coverage.test.ts must retain one direct it registration with timeout 180_000";
     const raisedMetaCensusTimeout = replaceExactly(
       metaSource,
-      "  }, 60_000);\n\n  // NEGATIVE control for the META-invariant itself",
-      "  }, 60_001);\n\n  // NEGATIVE control for the META-invariant itself"
+      "  }, 180_000);\n\n  // NEGATIVE control for the META-invariant itself",
+      "  }, 180_001);\n\n  // NEGATIVE control for the META-invariant itself"
     );
     const missingMetaCensusTimeout = replaceExactly(
       metaSource,
-      "  }, 60_000);\n\n  // NEGATIVE control for the META-invariant itself",
+      "  }, 180_000);\n\n  // NEGATIVE control for the META-invariant itself",
       "  });\n\n  // NEGATIVE control for the META-invariant itself"
     );
     const eagerMetaCensusPrefix = replaceExactly(
@@ -3531,16 +3531,16 @@ describe("Class A invariant — no test imports value from registration boilerpl
     expect(docsTimeoutProblems(exactDocsRegistration)).toEqual([]);
     const aliasedDocsCallee = replaceExactly(
       current.docsConsistencySource,
-      'import { describe, expect, it } from "vitest";',
-      'import { describe, expect, it as authenticIt } from "vitest";\n' +
+      'import { afterAll, beforeAll, describe, expect, it } from "vitest";',
+      'import { afterAll, beforeAll, describe, expect, it as authenticIt } from "vitest";\n' +
         "const it = (name: string, callback: () => void, _timeout: number): void => {\n" +
         "  authenticIt(name, callback, 86_400_000);\n" +
         "};"
     );
     const aliasedDocsSuite = replaceExactly(
       current.docsConsistencySource,
-      'import { describe, expect, it } from "vitest";',
-      'import { describe as authenticDescribe, expect, it } from "vitest";\n' +
+      'import { afterAll, beforeAll, describe, expect, it } from "vitest";',
+      'import { afterAll, beforeAll, describe as authenticDescribe, expect, it } from "vitest";\n' +
         "void authenticDescribe;\n" +
         "const describe = (_name: string, _callback: () => void): void => undefined;"
     );

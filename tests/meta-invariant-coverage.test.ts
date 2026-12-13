@@ -331,11 +331,11 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["jsonld.test.ts", { count: 11, sha256: "6f69b9f74c7d3aeabb217046d01bd74b2936ff673f828012a233ed93f0f83513" }],
   [
     "meta-invariant-coverage.test.ts",
-    { count: 57, sha256: "34c2af5b08634cc225c7452d2a0c2eb6e4141b63dce57d52424bf077dffe2989" }
+    { count: 57, sha256: "3b85226a429e5b6a5d8bdc5decd636bc90336709472e3d1fe8644e749a08935d" }
   ],
   [
     "no-internal-imports.test.ts",
-    { count: 79, sha256: "db2f497b342baf30892116a6a60adc4bc7b447ecfd902d141b20fe118e5efc0c" }
+    { count: 79, sha256: "1fbe3e5b9771c5b7833180a7fa839286a2834bbb4f4bc3c997a4ee225a8df823" }
   ],
   ["ocr-admission.test.ts", { count: 2, sha256: "90087510a75587d7bc1e3f94812692b128d5466f4aba05638305fa2815809faa" }],
   ["pages.test.ts", { count: 53, sha256: "995c836ee80dac86fc30cee8689867eee07dda722be07a9bdc1fe2fdf0d08792" }],
@@ -5920,6 +5920,10 @@ describe("META-invariant: exact structural census + NEGATIVE control coverage", 
   }, 720_000);
 
   it("every *-invariant.test.ts file has NEGATIVE control OR explicit exempt marker", async () => {
+    // Budget note (v4 PR A): this census walks every invariant file plus the 28-file helper census;
+    // it measures ~16s locally and exceeded the old 60s ceiling on a 2-vCPU hosted runner once the
+    // previously short-circuiting docs-consistency and release-integrity blocks ran to completion
+    // (suite test time 439s -> 823s). Keep a finite 180s breaker instead of dropping coverage.
     const focusTimeoutSource = await fs.readFile(path.join(repoRoot, FOCUS_TIMEOUT_FILENAME), "utf8");
     const focusTimeoutProblems = focusTimeoutRegistrationProblems(focusTimeoutSource);
     expect(focusTimeoutProblems, focusTimeoutProblems.join("\n")).toEqual([]);
@@ -7484,7 +7488,7 @@ describe("META-invariant: exact structural census + NEGATIVE control coverage", 
         }
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   // NEGATIVE control for the META-invariant itself (eats its own dog food).
   // Without these, the check above could trivially pass against a regex bug.

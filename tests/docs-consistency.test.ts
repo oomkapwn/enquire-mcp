@@ -550,23 +550,44 @@ function mcpbClaimRegion(markdown: string): string {
     .join("\n");
 }
 
+/** Characters that end a URL token: whitespace and the link, attribute and bracket delimiters. */
+const RELEASE_URL_TERMINATOR = /[\s)\]}"'<>`]/u;
+
 /**
  * Whether the text carries the exact release tag URL for `version`.
  *
  * An rc tag URL contains the stable tag URL as a prefix (`/releases/tag/v4.0.0-rc.9`
  * starts with `/releases/tag/v4.0.0`), so a plain substring test accepts an rc URL as
- * the stable tag. The stable tag counts only when the next character cannot continue a
- * tag or a URL: word, dot, hyphen and the URL-continuation characters (`+`, `/`, `%`,
- * `?`, `#`, `&`, `=`, `:`) are rejected, so `v4.0.0+build`, `v4.0.0/other` and the
- * percent-encoded `v4.0.0%2Drc.9` do not pass as the stable tag.
+ * the stable tag. The stable tag counts only when the URL token that carries it ends
+ * exactly at the tag: the next character must be the end of the text, whitespace or a
+ * link, attribute or bracket delimiter. Every other character can continue a URL path
+ * or a git tag name, so `-rc.9`, `+build`, `/other`, `%2Drc.9`, `,other`, `;other` and
+ * `!other` do not pass as the stable tag.
  */
 function hasExactReleaseTag(text: string, version: string): boolean {
   const needle = `/releases/tag/v${version}`;
   for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
     const next = text[at + needle.length] ?? "";
-    if (!/[\w.\-+/%?#&=:]/u.test(next)) return true;
+    if (!next || RELEASE_URL_TERMINATOR.test(next)) return true;
   }
   return false;
+}
+
+/**
+ * How many canonical repository release URLs for `version` the text carries.
+ *
+ * The generic detector accepts any host, so a surface whose release links must point at
+ * this repository counts the complete canonical URL instead; the URL token must end
+ * exactly at the tag, as in {@link hasExactReleaseTag}.
+ */
+function canonicalReleaseUrlCount(text: string, version: string): number {
+  const needle = `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${version}`;
+  let count = 0;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const next = text[at + needle.length] ?? "";
+    if (!next || RELEASE_URL_TERMINATOR.test(next)) count += 1;
+  }
+  return count;
 }
 
 /** Compare one public MCPB claim surface with the canonical manifest contract. */
@@ -3614,13 +3635,14 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     );
     expect(rcTagOnly).not.toBe(readme);
     expect(mcpbVersionProblems(rcTagOnly, packageVersion)).toContain("release tag drift");
-    // A build-metadata, path-continuation or percent-encoded suffix must not pass as the
-    // stable tag either, and the bare stable tag must still pass.
-    for (const suffix of ["+build", "/other", "%2Drc.9"]) {
+    // A build-metadata, path-continuation, percent-encoded or sub-delimiter suffix must not
+    // pass as the stable tag, and the bare stable tag must still pass.
+    for (const suffix of ["+build", "/other", "%2Drc.9", ",other", ";other", "!other"]) {
       const suffixed = `/releases/tag/v${packageVersion}${suffix}`;
       expect(hasExactReleaseTag(suffixed, packageVersion), suffixed).toBe(false);
     }
     expect(hasExactReleaseTag(`/releases/tag/v${packageVersion})`, packageVersion)).toBe(true);
+    expect(hasExactReleaseTag(`/releases/tag/v${packageVersion}`, packageVersion)).toBe(true);
     // The Full archive is named by placeholder, so its own NEGATIVE control renames the
     // placeholder instead of the version.
     expect(
@@ -3683,18 +3705,24 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const hasCanonicalRuntime = (text: string): boolean => text.includes(canonicalRuntime);
     expect(hasCanonicalRuntime(launchKit)).toBe(true);
     expect(hasCanonicalRuntime(replaceExactly(launchKit, ', "--vault", "/absolute/path/to/vault"', "", 1))).toBe(false);
-    // An rc tag URL contains the stable tag URL as a prefix, so the launch kit's release
-    // link counts only through the exact detector, and the control re-points both links
-    // at the published rc tag.
-    expect(hasExactReleaseTag(launchKit, packageVersion)).toBe(true);
-    const rcLaunchKit = replaceAllExactly(
+    // The launch kit must point at this repository's stable release, so both links are
+    // counted as complete canonical URLs; the controls re-point them at the published rc
+    // tag, drift one link only, and move both links to a foreign host.
+    const canonicalTag = `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${packageVersion}`;
+    const rcCanonicalTag = `${canonicalTag}-rc.9`;
+    expect(canonicalReleaseUrlCount(launchKit, packageVersion)).toBe(2);
+    const rcLaunchKit = replaceAllExactly(launchKit, canonicalTag, rcCanonicalTag, 2);
+    expect(rcLaunchKit).not.toBe(launchKit);
+    expect(canonicalReleaseUrlCount(rcLaunchKit, packageVersion)).toBe(0);
+    const singleDriftLaunchKit = replaceExactly(launchKit, canonicalTag, rcCanonicalTag, 2);
+    expect(canonicalReleaseUrlCount(singleDriftLaunchKit, packageVersion)).toBe(1);
+    const foreignLaunchKit = replaceAllExactly(
       launchKit,
-      `/releases/tag/v${packageVersion}`,
-      `/releases/tag/v${packageVersion}-rc.9`,
+      "https://github.com/oomkapwn/enquire-mcp/releases/tag/",
+      "https://example.invalid/repo/releases/tag/",
       2
     );
-    expect(rcLaunchKit).not.toBe(launchKit);
-    expect(hasExactReleaseTag(rcLaunchKit, packageVersion)).toBe(false);
+    expect(canonicalReleaseUrlCount(foreignLaunchKit, packageVersion)).toBe(0);
     expect(launchKit).not.toMatch(/@(?:rc|latest)\b/iu);
     expect("@oomkapwn/enquire-mcp@latest serve", "the retired dist-tag ban must match the known bad shape").toMatch(
       /@(?:rc|latest)\b/iu
@@ -3843,27 +3871,19 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         `${surface.file} MCPB contract drifted from mcpb/manifest.json`
       ).toEqual([]);
     }
-    // docs/COMPARISON.md and site/index.html carry a release link but not the full MCPB
-    // contract, so each gets its own exact stable-tag check and its own negative control.
-    expect(hasExactReleaseTag(comparisonMd, contract.version)).toBe(true);
-    const rcComparison = replaceAllExactly(
-      comparisonMd,
-      `/releases/tag/v${contract.version}`,
-      `/releases/tag/v${contract.version}-rc.9`,
-      2
-    );
+    // docs/COMPARISON.md and site/index.html carry release links but not the full MCPB
+    // contract, so each counts its canonical stable links with its own negative controls.
+    expect(canonicalReleaseUrlCount(comparisonMd, contract.version)).toBe(2);
+    const rcComparison = replaceAllExactly(comparisonMd, canonicalTag, rcCanonicalTag, 2);
     expect(rcComparison).not.toBe(comparisonMd);
-    expect(hasExactReleaseTag(rcComparison, contract.version)).toBe(false);
+    expect(canonicalReleaseUrlCount(rcComparison, contract.version)).toBe(0);
+    const singleDriftComparison = replaceExactly(comparisonMd, canonicalTag, rcCanonicalTag, 2);
+    expect(canonicalReleaseUrlCount(singleDriftComparison, contract.version)).toBe(1);
     const siteHtml = await read("site/index.html");
-    expect(hasExactReleaseTag(siteHtml, contract.version)).toBe(true);
-    const rcSite = replaceExactly(
-      siteHtml,
-      `/releases/tag/v${contract.version}"`,
-      `/releases/tag/v${contract.version}-rc.9"`,
-      1
-    );
+    expect(canonicalReleaseUrlCount(siteHtml, contract.version)).toBe(1);
+    const rcSite = replaceExactly(siteHtml, `${canonicalTag}"`, `${rcCanonicalTag}"`, 1);
     expect(rcSite).not.toBe(siteHtml);
-    expect(hasExactReleaseTag(rcSite, contract.version)).toBe(false);
+    expect(canonicalReleaseUrlCount(rcSite, contract.version)).toBe(0);
 
     const english = await read("README.md");
     const fullExpectations = { assetFilename: true, releaseTag: true } as const;

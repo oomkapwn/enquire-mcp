@@ -55,11 +55,11 @@ In the GPT builder → "Add actions":
 
 In the GPT preview, ask: *"Search my vault for notes about prompt engineering. Use the enquire action."*
 
-The action calls `obsidian_search` over MCP, and the server returns ranked hits with `per_signal` observability; how the GPT renders that response was not verified here.
+If the action invokes `obsidian_search`, the server returns ranked hits with `per_signal` observability. Client invocation and rendering were not verified.
 
 ## Why `--stateful` matters
 
-A custom GPT action may treat the MCP server as a long-lived session — reusing `Mcp-Session-Id` across calls and issuing `GET /mcp` for server-initiated notifications (configuration example, not a verified-client claim). Stateless mode (the default for security reasons) returns a fresh session per request, which such a client may read as connection failures; that behavior was not reproduced here.
+This recipe assumes a client that requires persistent MCP sessions. Legacy stateful mode supports session reuse and an SSE connection. Legacy stateless mode creates a fresh server and transport for each POST without issuing a session ID.
 
 Side benefit: stateful mode opens up server-push patterns (notifications, sampling, elicitations) that other clients can use too.
 

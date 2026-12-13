@@ -113,7 +113,7 @@ In a new conversation, ask:
 
 What happens under the hood (this is what enquire-mcp itself does; Claude Desktop is the configuration example here, not a verified client):
 
-1. The client calls the `obsidian_search` MCP tool with your query.
+1. If the client invokes `obsidian_search` with your query, the server processes it as follows:
 2. The server fuses every available ranker — BM25 (if `--persistent-index` is on), TF-IDF cosine (always on), and ML embeddings (if you've built them via `setup`) — using Reciprocal Rank Fusion with `k=60`.
 3. A wikilink graph-boost counts in-degree among the fused top-K and uses it as a tie-break after RRF (it cannot override a stronger ranker signal).
 4. Each returned hit carries `path`, `title`, `score`, `snippet`, and a `per_signal` block showing which ranker contributed at what rank — observability built into the response shape.
@@ -164,7 +164,7 @@ The hybrid JSON in [`examples/claude-desktop-hybrid.json`](../examples/claude-de
 
 ## Troubleshooting
 
-**Claude doesn't show the tools.** Fully quit Claude Desktop (Cmd-Q, not just close-window) and reopen. The MCP server is loaded once at startup; closing the window keeps the old config in memory. After reopening, look for the tools icon in the input bar — it should list `obsidian_search` and friends.
+**Claude doesn't show the tools.** Fully quit and reopen Claude Desktop to reload the configuration, then check the tools the client lists: `obsidian_search` and the rest of the enabled surface should appear. How a given client loads or caches its configuration was not verified here.
 
 **Search returns 0 results.** Confirm three things: (1) `--vault` is an **absolute** path (run `realpath` if unsure); (2) the directory actually contains `.md` files (`find /path/to/vault -name "*.md" | head` should print at least one); (3) for the preview path, the `doctor --tier basic` command printed by the same `configure` invocation exits 0. If you have privacy globs configured elsewhere, also check that `--exclude-glob` / `--read-paths` aren't accidentally hiding everything.
 

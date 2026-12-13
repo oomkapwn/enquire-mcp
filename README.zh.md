@@ -68,7 +68,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **完整的 Obsidian 知识面** | ✅ Markdown、双向链接、frontmatter、Canvas、Bases、PDF 和 OCR |
 | **处理复杂问题的智能体检索** | ✅ HyDE、子问题分解、上下文包、GraphRAG-light 和 19 个 MCP 提示词 |
 | **扩展性能而不放弃控制** | ✅ HNSW 实时更新、持久化、自适应补充和 int8 量化 |
-| **生产级可信度** | ✅ 默认只读、隐私过滤、认证 HTTP、semver 契约、2373 项测试、13 个发布门禁、8 个可校验的 GitHub Release 资产 |
+| **生产级可信度** | ✅ 默认只读、隐私过滤、认证 HTTP、semver 契约、2373 项测试、13 个发布门禁、从下一个版本起 8 个可校验的 GitHub Release 资产 |
 
 **一个仓库。你的智能体。完整检索栈。没有云端锁定。**
 

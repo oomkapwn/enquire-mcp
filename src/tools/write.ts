@@ -864,10 +864,12 @@ export async function frontmatterSet(
   //       rc.61 throws-only guard missed.)
   //   (c) an UNTERMINATED block — the note opens with `---` and never closes it, so
   //       parseFrontmatter keeps gray-matter parity: the rest of the file becomes the YAML
-  //       block and `body` comes back EMPTY. `data` is `{}` for a comment-only rest and a real
-  //       mapping otherwise, and `coerced` stays `false` either way — so neither (a) nor (b)
-  //       fires, and the edit would rewrite the file as a bare block, dropping every line
-  //       after the opening delimiter. (v4.0.0)
+  //       block and `body` comes back EMPTY. With a COMMENT-ONLY rest (`---\n# Title\n## Section\n`)
+  //       nothing throws and `coerced` stays `false`, so neither (a) nor (b) fires and the edit
+  //       would rewrite the file as a bare block, dropping every line after the opening
+  //       delimiter. A rest that is malformed or valid non-mapping YAML would trip (a) or (b)
+  //       on its own — this guard runs FIRST, so the refusal is still the unterminated one.
+  //       (v4.0.0)
   // Refuse fail-closed in ALL THREE cases. (A note with NO frontmatter parses cleanly,
   // `coerced` is false and no block is open → adding frontmatter stays allowed — the
   // legitimate add path.)

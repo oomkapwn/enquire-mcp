@@ -386,7 +386,7 @@ subcommand is omitted; a configuration without `--vault` is not working.
 - [Retrieval methodology and ablation](https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md)
 - [Security and privacy model](https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md)
 - [Release CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-- [GitHub Release — 8 reviewed assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) (created from the `v4.0.0` tag; it does not exist yet)
+- [GitHub Release — 8 reviewed assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) (created from the `v4.0.0` tag; its assets are available once that release is published)
 
 ### Copy-ready community launch
 

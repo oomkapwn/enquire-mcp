@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the `v4.0.0` tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The [`v4.0.0` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -91,7 +91,7 @@ Most alternatives solve one layer: an in-app similarity panel, a capable search 
 | **Per-signal scores + stage-by-stage explanations** | ✅ | ✕ | ✕ | ✕ |
 | **One-generation live scan → FTS → ML → HNSW + quarantine** | ✅ | ✕ | ✕ | ✕ |
 | **47 tools + 19 MCP prompts + semver-bound MCP contract** | ✅ | ✕ | ✕ | ✕ |
-| **2373 declared test registrations + 13 release gates + 8 verified GitHub Release assets (next release onward)** | ✅ | ✕ | ✕ | ✕ |
+| **2373 declared test registrations + 13 release gates + 8 GitHub Release assets (next release onward)** | ✅ | ✕ | ✕ | ✕ |
 
 <sub>✅ = the complete row is built in. ✕ = the complete combination was not documented on the reviewed public product surface; a project may implement part of the row or add it later. Review date: 2026-07-30. Exact source snapshots and row-by-row boundaries: [competitive evidence](./docs/COMPARISON.md#dated-competitive-evidence).</sub>
 
@@ -124,7 +124,7 @@ Drop into an MCP client (configuration examples below):
 
 ### Prefer a reviewable desktop bundle? Use MCPB Basic
 
-The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices, and provenance — 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the published [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb`. The bundle packages the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. Open it in that host, review the manifest, and choose the one vault directory the host may expose.
+The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), created from the `v4.0.0` tag, carries `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices, and provenance; its downloads are available once that release is published. The release published before it, [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), carries `enquire-mcp-basic-4.0.0-rc.9.mcpb`. The bundle packages the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. Open it in that host, review the manifest, and choose the one vault directory the host may expose.
 
 **Basic means deliberately small:** exactly **13 read-only tools**, **0 prompts**, and no write tools, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface. Its recommended umbrella search lazily uses in-memory TF-IDF over live Markdown; the fixed launch contract also refuses discovery of a full edition's existing embedding database or watcher guard. enquire itself initiates no outbound calls while serving; requested note content still crosses into the MCP client you connected and is governed there by that client's privacy terms.
 
@@ -230,7 +230,7 @@ Copy and run the generated `codex mcp add ... -- ...` command. The same output r
 </details>
 
 <details>
-<summary><b>OpenClaw / any other MCP client</b></summary>
+<summary><b>OpenClaw / Codex / any other MCP client</b></summary>
 
 The same `enquire-mcp serve --vault <path>` command is the configuration shape for MCP-compatible clients. See the client's own MCP-config docs for where to drop the server entry, then use any of the prompts above.
 
@@ -337,7 +337,7 @@ Plus 3 MCP resources (`obsidian://vault/info`, `obsidian://note/{path}`, `obsidi
 | **Default** | Read-only — `--enable-write` required for the 7 write tools |
 | **Least privilege** | `--disabled-tools` / `--enabled-tools` expose a minimal surface (e.g. a read-only research agent gets only `obsidian_search` + `obsidian_read_note`) |
 | **Path safety** | Realpath check on every read+write; symlinks-out-of-vault rejected |
-| **Privacy filter** | Verified at FTS5 + embed-db + chunk resource paths; fail-closed on empty allow-/deny-lists |
+| **Privacy filter** | Verified at FTS5 + embed-db + chunk resource paths; an empty or blank-only `--read-paths` allowlist refuses to start, while an `--exclude-glob` passed with zero patterns excludes nothing |
 | **HTTP transport** | v4 routes strict MCP `2026-07-28` requests and supported legacy clients through official SDK v2 handlers; malformed modern claims never downgrade. Exact-Origin admission (`403` before handling), bearer auth (constant-time SHA-256 + `timingSafeEqual`), per-token rate-limit, and strict CORS run before either protocol leg |
 | **Frontmatter** | `js-yaml@5` `load` (YAML 1.2 core schema, safe-by-default) — no code execution |
 | **Cache + index files** | Enquire best-effort reasserts `0600` on sensitive files where POSIX modes work; for a missing parent it requests mode `0700` at mkdir time subject to a more-restrictive umask, while an existing/custom parent remains operator-managed |
@@ -356,7 +356,7 @@ Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY
 
 **Need Obsidian installed?** No. Reads `.md` + `.canvas` + `.pdf` directly. Works against any Obsidian-format vault.
 
-**Will it write to my vault?** Not unless you pass `--enable-write`. All 7 write tools are gated; destructive ones support `dry_run`.
+**Will it write to my vault?** Not unless you pass `--enable-write`. All 7 write tools are gated; four of them (`obsidian_rename_note`, `obsidian_replace_in_notes`, `obsidian_archive_note`, `obsidian_frontmatter_set`) support `dry_run`, the other three do not.
 
 **Data sent anywhere?** enquire sends no telemetry and initiates no outbound HTTP during serve. It does return requested vault context to the MCP client you connect; a cloud client may process that context under its own privacy policy, and any tunnel/proxy is another trust boundary. Explicit acquisition commands—`setup`, `build-embeddings`, and `install-model`—may fetch ONNX weights from Hugging Face; a hybrid-tier `first-run --apply` orchestrates those same acquisitions, while `install-ocr-lang` fetches a Tesseract language pack. Exact policy: [SECURITY.md](./SECURITY.md#privacy-policy).
 
@@ -374,7 +374,7 @@ Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY
 
 `v2.0` hybrid retrieval (BM25+TF-IDF+embeddings via RRF) · `v2.6` remote MCP · `v2.7-2.8` PDFs blended · `v2.9` BGE reranker · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` eval harness · `v2.13` HNSW · `v2.14` stateful sessions · `v2.15` late-chunking · `v2.16` HNSW persistence · `v2.17` int8 quantization · `v3.8.0` stable · `v3.8.7` HTTP transport hardening · **`v3.9.0` stable**: OCR'd PDF watcher embed-sync, HNSW in-memory live update on file changes, R-10 adaptive HNSW refill (closes the >66% excluded under-return). · **`v3.10` stable**: forgetting-aware freshness — `age_days` + `stale` flag + opt-in `--recency-weight` re-ranking + frontmatter-aware `obsidian_search`.
 
-Channel: GitHub Releases only — every tag from the next release onward publishes 8 assets: the MCPB Basic bundle and the full distribution archive, each with its checksum, plus the content manifest, SBOM, third-party licenses and a build/release provenance record. npm publication is retired: the package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions, and MCP Registry publication is retired as well. The `v4.0.0` release does not exist yet; until it is published the published [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) carries the Basic bundle only. Full changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Forward plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Channel: GitHub Releases only — every tag from the next release onward publishes 8 assets: the MCPB Basic bundle and the full distribution archive, each with its checksum, plus the content manifest, SBOM, third-party licenses and a build/release provenance record. npm publication is retired: the package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions, and MCP Registry publication is retired as well. This candidate was prepared before the `v4.0.0` release existed; the release published before it, the [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), carries the Basic bundle only. Full changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Forward plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

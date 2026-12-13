@@ -2,9 +2,10 @@
 #
 # Why this exists. MCP directories (Glama, and via Glama the awesome-mcp-servers
 # listing) introspect a server by *building its Dockerfile* and completing an MCP
-# handshake + `tools/list` over stdio. The canonical install path stays
-# `npm install -g @oomkapwn/enquire-mcp` (see README); this image is ONLY for
-# directory introspection and quick container trials.
+# handshake + `tools/list` over stdio. The canonical install path stays the
+# `enquire-mcp-full-<version>.tgz` GitHub Release archive installed as a
+# dependency of a consumer project (see README and docs/QUICKSTART.md); this
+# image is ONLY for directory introspection and quick container trials.
 #
 # Design notes:
 #  - Builds from source so the image reflects the repo at HEAD, not a published
@@ -16,17 +17,21 @@
 #    boundary only when a heavy tool is actually CALLED, so the MCP
 #    handshake + `tools/list` work without them. The umbrella `obsidian_search`
 #    degrades to pure-JS TF-IDF; heavy retrieval (FTS5 BM25, ML embeddings, HNSW,
-#    PDF/OCR) needs those native deps — use the npm install path, which compiles
-#    them for your platform. This image is for directory introspection + trials.
+#    PDF/OCR) needs those native deps — install the Full archive into a consumer
+#    project, which compiles them for your platform. This image is for directory
+#    introspection + trials.
 #  - `serve` (the default subcommand) is read-only by default — writes require an
 #    explicit opt-in flag — so an introspection harness pointed at the baked
 #    sample vault can never mutate anything.
 #
 # Quick read-only trial (tools/list + TF-IDF search) against your own vault:
 #   docker run --rm -i -v /abs/path/to/vault:/vault enquire-mcp
-# For FULL retrieval (FTS5/embeddings/PDF/OCR), install via npm so the native
-# deps compile for your platform:
-#   npm install -g @oomkapwn/enquire-mcp && enquire-mcp setup --vault /abs/vault
+# For FULL retrieval (FTS5/embeddings/PDF/OCR), install the Full archive into a
+# consumer project so the native deps compile for your platform (the install
+# creates node_modules/.bin/enquire-mcp; unpacking the archive alone does not):
+#   npm install /absolute/path/to/enquire-mcp-full-<version>.tgz \
+#     && export PATH="$PWD/node_modules/.bin:$PATH" \
+#     && enquire-mcp setup --vault /abs/vault
 
 # ---- build stage: compile TypeScript -> dist (no locally compiled native app deps) ----
 # Official library/node multi-arch OCI index for the readable `node:22-slim`

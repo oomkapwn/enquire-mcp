@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chatThreadAppend } from "../src/tools/read.js";
-import { createNote, frontmatterSet } from "../src/tools/write.js";
+import { appendToNote, createNote, frontmatterSet } from "../src/tools/write.js";
 import { Vault } from "../src/vault.js";
 
 // FA-11 — a write path that is not the canonical path of its own file.
@@ -76,6 +76,41 @@ describe("FA-11: a write path that is not the canonical path of its own file", (
     );
     expect(failure).toContain('" Dest.md"');
     expect(failure).toContain('"Dest.md"');
+
+    // v4.0.0 (external audit № 1, finding 1) — the SAME class from a different
+    // cause. `resolveTarget` tried the BARE `path` before `path + ".md"`, so a
+    // write caller resolved `Sibling`, READ `Sibling`, and then handed `relPath`
+    // to `writeNote`, which appends `.md` to any name that does not already end
+    // in `.md`. The write therefore landed in `Sibling.md` — a DIFFERENT file —
+    // and replaced that note's own content with the transformed bytes of the
+    // non-Markdown file, while the response named `Sibling`. No concurrency was
+    // required. The wide allowlist is what makes the non-Markdown file reachable.
+    const wide = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    await fs.writeFile(path.join(root, "Sibling"), "NON-MARKDOWN-SENTINEL\n");
+    await fs.writeFile(path.join(root, "Sibling.md"), "# Sibling\n\nMARKDOWN-SENTINEL\n");
+
+    const setResult = await frontmatterSet(wide, { path: "Sibling", set: { status: "changed" } });
+    expect(setResult.path).toBe("Sibling.md");
+    const markdownAfter = await fs.readFile(path.join(root, "Sibling.md"), "utf8");
+    expect(markdownAfter).toContain("MARKDOWN-SENTINEL"); // its OWN body survived
+    expect(markdownAfter).toContain("status: changed");
+    expect(markdownAfter).not.toContain("NON-MARKDOWN-SENTINEL"); // the other file's bytes never landed here
+    expect(await fs.readFile(path.join(root, "Sibling"), "utf8")).toBe("NON-MARKDOWN-SENTINEL\n");
+
+    // The second write caller resolves the same way.
+    const appendResult = await appendToNote(wide, { path: "Sibling", content: "APPENDED" });
+    expect(appendResult.path).toBe("Sibling.md");
+    expect(await fs.readFile(path.join(root, "Sibling"), "utf8")).toBe("NON-MARKDOWN-SENTINEL\n");
+    expect(await fs.readFile(path.join(root, "Sibling.md"), "utf8")).toContain("APPENDED");
+
+    // Fail-closed half: with NO Markdown sibling, the write must refuse and must
+    // not create `Lonely.md` out of a foreign file's bytes.
+    await fs.writeFile(path.join(root, "Lonely"), "LONELY-SENTINEL\n");
+    await expect(frontmatterSet(wide, { path: "Lonely", set: { status: "changed" } })).rejects.toThrow(
+      /is not a Markdown note/u
+    );
+    expect(await fs.readFile(path.join(root, "Lonely"), "utf8")).toBe("LONELY-SENTINEL\n");
+    expect(await fileExists(path.join(root, "Lonely.md"))).toBe(false);
   });
 
   it("NEGATIVE: the write primitive refuses a padded path instead of replacing the trimmed file", async () => {
@@ -108,17 +143,32 @@ describe("FA-11: a write path that is not the canonical path of its own file", (
   it("NEGATIVE: a trailing space is refused as well — the LAST segment moves too", async () => {
     await fs.writeFile(path.join(root, "Trailing.md "), "# Trailing\n\nTRAILING-SENTINEL\n");
     await fs.writeFile(path.join(root, "Trailing.md"), "# Trimmed\n\nTRIMMED-SENTINEL\n");
-    // A name that ENDS in a space does not end in `.md`, so a `*.md` allowlist
-    // never admits it and the target would simply be "not found". The broad
-    // allowlist is what makes the trailing-space shape reachable at all —
+    // A name that ENDS in a space is not admitted by a `*.md` allowlist, so the
+    // broad allowlist is what makes the trailing-space shape reachable at all —
     // which is why the realistic case is the LEADING space, and why this
     // control says so instead of pretending both are equally easy to reach.
+    // The resolver classifies Markdown-ness exactly as the write primitive does
+    // (on the trimmed name), so this padded note resolves to ITSELF and the
+    // primitive's own refusal is the one the caller sees.
     const vault = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
     await expect(frontmatterSet(vault, { path: "Trailing.md ", set: { status: "changed" } })).rejects.toThrow(
       NOT_CANONICAL
     );
     expect(await fs.readFile(path.join(root, "Trailing.md "), "utf8")).toBe("# Trailing\n\nTRAILING-SENTINEL\n");
     expect(await fs.readFile(path.join(root, "Trailing.md"), "utf8")).toBe("# Trimmed\n\nTRIMMED-SENTINEL\n");
+
+    // A padded name that is not Markdown at all takes the other refusal, and it
+    // must not claim an address the write path never reaches: the primitive
+    // refuses a padded name before it would address `"Bare .md"`.
+    await fs.writeFile(path.join(root, "Bare "), "BARE-SENTINEL\n");
+    const bareFailure = await frontmatterSet(vault, { path: "Bare ", set: { status: "changed" } }).then(
+      () => "resolved",
+      (error: Error) => error.message
+    );
+    expect(bareFailure).toContain("is not a Markdown note");
+    expect(bareFailure).not.toContain('addresses "Bare .md"');
+    expect(await fs.readFile(path.join(root, "Bare "), "utf8")).toBe("BARE-SENTINEL\n");
+    expect(await fileExists(path.join(root, "Bare .md"))).toBe(false);
   });
 
   it("NEGATIVE: create_note refuses a padded name instead of silently creating the trimmed one", async () => {

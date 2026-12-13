@@ -24,15 +24,15 @@ authors:
     alias: "oomkapwn"
     orcid: ""
 repository-code: "https://github.com/oomkapwn/enquire-mcp"
-url: "https://www.npmjs.com/package/@oomkapwn/enquire-mcp"
+url: "https://github.com/oomkapwn/enquire-mcp/releases"
 license: MIT
 # `version` tracks the latest STABLE release line (not a pre-release train),
 # so it updates only on a stable promotion — no per-RC sync burden, and it's
 # deliberately NOT in check-version-consistency.mjs (which pins the current
 # in-flight version across the 8 build surfaces). npm is a retired, frozen
-# channel: the citation version follows the GitHub Release line.
+# channel and is not cited: the citation URL names the GitHub Release line, and
+# no `date-released` is asserted while the release itself does not exist yet.
 version: "4.0.0"
-date-released: "2026-12-13"
 keywords:
   - "MCP"
   - "Model Context Protocol"

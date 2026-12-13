@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the `v4.0.0` tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The [`v4.0.0` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -14,6 +14,7 @@
 
 *مقاسة: يضيف مُعيد ترتيب BGE ذو المُرمِّز المتقاطع **‎+15.5 NDCG@10 / +24.7 MRR** فوق الهجين الصِّرف على [استئصال من 60 استعلاماً قابل لإعادة الإنتاج](./docs/benchmarks.md) — حزمة استرجاع المعلومات الحديثة بأكملها، تستدعي markdown الذي كتبته **أنت** (مع استشهادات، قابل للتحرير)، لا تلخيصاً سحابياً أبداً.*
 
+[![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-الثقة)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -45,7 +46,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 **مرتكز على ما كتبته، لا على حقائق مستخرجة.** تستخرج معظم أنظمة ذاكرة المحادثة الحقائق من الدردشة إلى مخزن منفصل. يبدأ enquire-mcp من المعرفة التي كتبتها عمداً: ملاحظات `.md` حرفية مع الاستشهادات، لذلك يبقى الاستدعاء قابلاً للتدقيق والتحرير والنقل، لا إعادة صياغة ناقصة مخفية في قاعدة بيانات الغير. تظل مكتبة محلية هي مصدر الحقيقة، مع صفر اتصالات سحابية أثناء serve.
 
-**راسخة — وواعية بالحداثة.** استدعاء حقيقةٍ ما هو نصف المشكلة؛ ومعرفة ما إن كانت لا تزال *صحيحة* هو النصف الآخر. أظهر [معيار Memora](https://arxiv.org/abs/2604.20006) (أبريل 2026) أن أنظمة الذاكرة تفشل بانتظام في إعادة استخدام الحقائق القديمة — فتستدعي ملاحظةً عمرها عام كأنها كُتبت اليوم. ولأن ذاكرة enquire *هي* ملفات markdown الحقيقية لديك، تحمل كل نتيجة بحث `age_days` (العمر بالأيام) وعلامة `stale` (قديمة) مشتقّة من وقت آخر تعديل حيّ للملاحظة، ويمكنك تفعيل الترتيب المرجَّح بالحداثة (`--recency-weight`) لتظهر الملاحظات الأحدث أولاً. معرفتك، واعية بالحداثة — لا كتلة بلا زمن.
+**راسخة — وواعية بالحداثة.** استدعاء حقيقةٍ ما هو نصف المشكلة؛ ومعرفة ما إن كانت لا تزال *صحيحة* هو النصف الآخر. أظهر [معيار Memora](https://arxiv.org/abs/2604.20006) (أبريل 2026) أن أنظمة الذاكرة تفشل بانتظام في إعادة استخدام الحقائق القديمة — فتستدعي ملاحظةً عمرها عام كأنها كُتبت اليوم. ولأن ذاكرة enquire *هي* ملفات markdown الحقيقية لديك، تحمل كل نتيجة من `obsidian_search` ‏`age_days` (العمر بالأيام) وعلامة `stale` (قديمة) مشتقّة من وقت آخر تعديل حيّ للملاحظة، ويمكنك تفعيل الترتيب المرجَّح بالحداثة (`--recency-weight`) لتظهر الملاحظات الأحدث أولاً. معرفتك، واعية بالحداثة — لا كتلة بلا زمن.
 
 > **ما الذي يميّز enquire-mcp**:
 > 1. **محايدة تجاه المزوّدين.** ذاكرتك تعيش في ملفات `.md`. انتقل من Claude إلى Cursor — وتأتي ذاكرتك معك.
@@ -111,7 +112,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### حزمة سطح مكتب قابلة للمراجعة؟ MCPB Basic
 
-يوفّر [GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) ملف `enquire-mcp-basic-4.0.0.mcpb` مع checksum والجرد وSBOM والإشعارات وإثبات المصدر — وهو مرشَّح الإصدار 4.0.0. تصبح التنزيلات متاحة عند نشر GitHub Release المرتبط؛ وإلى ذلك الحين يوفّر [إصدار `v4.0.0-rc.9` المنشور](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) ملف `enquire-mcp-basic-4.0.0-rc.9.mcpb`. تتضمن الحزمة JavaScript الخاص بالخادم والاعتماديات العادية، وعلى مضيف MCPB المتوافق توفير Node.js 22.13 أو أحدث.
+يحمل [GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0)، المُنشأ من الوسم `v4.0.0`، ملف `enquire-mcp-basic-4.0.0.mcpb` مع checksum والجرد وSBOM والإشعارات وإثبات المصدر؛ وتصبح تنزيلاته متاحة بمجرد نشر ذلك الإصدار. أما الإصدار المنشور قبله، [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)، فيحمل ملف `enquire-mcp-basic-4.0.0-rc.9.mcpb`. تتضمن الحزمة JavaScript الخاص بالخادم والاعتماديات العادية، وعلى مضيف MCPB المتوافق توفير Node.js 22.13 أو أحدث.
 
 Basic مقيد بـ **13 أداة للقراءة فقط** و**0 موجّهات**: بلا كتابة أو فهارس دائمة أو نماذج أو PDF/OCR أو watcher. ما زال اختبار واجهة سطح المكتب الفعلية والتوقيع وموافقة المجلد والدليل بيد المشرف. لا يبدأ enquire اتصالات خارجية أثناء الخدمة، لكن نص الملاحظات المطلوب ينتقل إلى عميل MCP المتصل ويخضع لشروط خصوصيته.
 
@@ -347,7 +348,7 @@ graph LR
 | **الافتراضي** | للقراءة فقط — تتطلب أدوات الكتابة السبع `--enable-write` |
 | **أقل الامتيازات** | يُتيح `--disabled-tools` / `--enabled-tools` كشف أقل سطح ممكن (مثلاً وكيل بحث للقراءة فقط يحصل على `obsidian_search` + `obsidian_read_note` فحسب) |
 | **سلامة المسار** | فحص realpath عند كل قراءة + كتابة؛ ورفض الروابط الرمزية الخارجة عن المكتبة |
-| **مرشّح الخصوصية** | مُتحقَّق منه عند مسارات FTS5 + embed-db + موارد الـ chunk؛ يفشل مغلقاً عند قوائم سماح/حظر فارغة |
+| **مرشّح الخصوصية** | مُتحقَّق منه عند مسارات FTS5 + embed-db + موارد الـ chunk؛ قائمة السماح `--read-paths` الفارغة أو المؤلفة من أنماط فارغة فقط ترفض بدء التشغيل، بينما `--exclude-glob` بلا أنماط لا يحجب شيئاً |
 | **نقل HTTP** | مصادقة Bearer (SHA-256 بزمن ثابت + `timingSafeEqual`)، تحديد معدّل لكل token، وCORS صارم |
 | **Frontmatter** | `js-yaml@5` `load` (مخطط YAML 1.2 الأساسي، آمن افتراضياً) — لا تنفيذ للكود |
 | **ملفات الكاش + الفهرس** | عند دعم أوضاع POSIX يعيد Enquire تطبيق `0600` على الملفات الحساسة بأفضل جهد؛ يبدأ المجلد الأب الذي ينشئه Enquire بوضع `0700`، بينما يبقى المجلد الموجود/المخصّص تحت إدارة المشغّل |
@@ -371,7 +372,7 @@ graph LR
 
 **هل يلزم تثبيت Obsidian؟** لا. يقرأ `.md` + `.canvas` + `.pdf` مباشرةً. يعمل على أي مكتبة بصيغة Obsidian.
 
-**هل سيكتب في مكتبتي؟** لا، إلا إذا مرّرت `--enable-write`. أدوات الكتابة السبع كلها محكومة؛ والعمليات الإتلافية تدعم `dry_run`.
+**هل سيكتب في مكتبتي؟** لا، إلا إذا مرّرت `--enable-write`. أدوات الكتابة السبع كلها محكومة؛ أربع منها (`obsidian_rename_note`، `obsidian_replace_in_notes`، `obsidian_archive_note`، `obsidian_frontmatter_set`) تدعم `dry_run`، والثلاث الأخرى لا.
 
 **هل تُرسَل بياناتي إلى أي مكان؟** لا يرسل enquire أي بيانات قياس عن بُعد ولا يبدأ أي اتصال HTTP صادر أثناء `serve`. لكنه يعيد سياق الخزنة المطلوب إلى عميل MCP الذي توصلّه؛ وقد يعالج العميل السحابي هذا السياق وفق سياسة الخصوصية الخاصة به، ويشكّل أي نفق أو وكيل عكسي حدود ثقة أخرى. قد تجلب أوامر `setup` و`build-embeddings` و`install-model`، وكذلك `first-run --apply` للمستويات الهجينة، أوزان ONNX من Hugging Face؛ ويجلب `install-ocr-lang` حزمة لغة Tesseract.
 
@@ -379,7 +380,7 @@ graph LR
 
 **أي اللغات؟** نموذج الـembedder الافتراضي هو `paraphrase-multilingual-MiniLM-L12-v2` (أكثر من 50 لغة)، وقد تم التحقق منه من البداية إلى النهاية على خزائن ثنائية الروسية + الإنجليزية. أما reranker ذو الـcross-encoder الافتراضي فهو `rerank-bge` (English-only؛ الاسم الوحيد في الكتالوج الذي تم التحقق منه من البداية إلى النهاية)؛ وتفشل أسماء reranker متعددة اللغات حالياً في فحص توافق tokenizer الخاص بـtransformers.js. تستخدم تجزئة CJK / التايلندية / الخميرية `Intl.Segmenter`.
 
-**هل يمكن تشغيلها عن بُعد؟** نعم — يكشف `serve-http` الخادم نفسه عبر [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http). ضَع أمامه Tailscale Funnel أو Cloudflare Tunnel من أجل HTTPS. نقل MCP البعيد لعملاء مثل ويب claude.ai وChatGPT custom GPT ووضع Cursor HTTP وعملاء MCP على الجوال (أمثلة إعداد). راجع **[docs/http-transport.md](./docs/http-transport.md)**.
+**هل يمكن تشغيلها عن بُعد؟** نعم — يكشف `serve-http` الخادم نفسه عبر [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http). ضَع أمامه Tailscale Funnel أو Cloudflare Tunnel من أجل HTTPS. نقل MCP البعيد لعملاء مثل ويب claude.ai وChatGPT custom GPT ووضع Cursor HTTP وعملاء MCP على الجوال (أمثلة إعداد). راجع **[docs/http-transport.md](./docs/http-transport.md)**.
 
 </div>
 

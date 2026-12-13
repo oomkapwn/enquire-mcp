@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the `v4.0.0` tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The [`v4.0.0` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -12,6 +12,7 @@
 
 **别再每次会话都重新解释上下文。enquire-mcp 对 Markdown 与 PDF/OCR 进行混合检索；结构化工具解析 Canvas，执行 Dataview 风格的 LIST/TABLE 查询和受支持的 Obsidian Base 过滤器。你的知识由此成为带来源且可检索的记忆。一个仓库 → 一个你的智能体可以查询的 MCP 服务；Claude、Cursor、ChatGPT、Codex 和 OpenClaw 只是配置示例，并非经过验证的客户端。**
 
+[![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-信任)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -41,7 +42,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 **基于原文，而非抽取摘要。** 大多数对话记忆系统会把聊天中的事实抽取到另一个存储中。enquire-mcp 从你主动写下的知识出发：保留原始 `.md` 内容和引用，让每次召回都可审计、可编辑、可迁移，而不是藏在别人数据库里的有损改写。一个本地优先仓库始终是唯一事实来源；serve 期间零云端调用。
 
-**扎根——且具备时效感知。** 召回一个事实只是一半；知道它是否*仍然成立*才是另一半。[Memora 基准](https://arxiv.org/abs/2604.20006)（2026 年 4 月）表明，记忆系统普遍在"陈旧事实复用"上失败——把一年前的笔记当作今天写的来召回。因为 enquire 的记忆*就是*你真实的 markdown 文件，每条检索结果都带有从笔记最后修改时间推导出的 `age_days`（天数）与 `stale`（是否陈旧）标记，你还可开启时效加权排序（`--recency-weight`），让较新的笔记优先浮现。你的知识，具备时效感知——而非一团没有时间的混沌。
+**扎根——且具备时效感知。** 召回一个事实只是一半；知道它是否*仍然成立*才是另一半。[Memora 基准](https://arxiv.org/abs/2604.20006)（2026 年 4 月）表明，记忆系统普遍在"陈旧事实复用"上失败——把一年前的笔记当作今天写的来召回。因为 enquire 的记忆*就是*你真实的 markdown 文件，每条 `obsidian_search` 结果都带有从笔记最后修改时间推导出的 `age_days`（天数）与 `stale`（是否陈旧）标记，你还可开启时效加权排序（`--recency-weight`），让较新的笔记优先浮现。你的知识，具备时效感知——而非一团没有时间的混沌。
 
 > **enquire-mcp 的与众不同之处**：
 > 1. **厂商中立。** 你的记忆存在 `.md` 文件里。从 Claude 换到 Cursor——记忆随你而来。
@@ -99,7 +100,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 想要可审查的桌面包？MCPB Basic
 
-[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) 提供 `enquire-mcp-basic-4.0.0.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明——4.0.0 候选版本；链接的 GitHub Release 发布后即可下载；在此之前，已发布的 [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) 提供 `enquire-mcp-basic-4.0.0-rc.9.mcpb`。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
+[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0)（由 `v4.0.0` 标签创建）包含 `enquire-mcp-basic-4.0.0.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明；该 release 发布后即可下载。在此之前发布的 [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) 包含 `enquire-mcp-basic-4.0.0-rc.9.mcpb`。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
 
 Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、持久索引、模型、PDF/OCR 或 watcher。真实桌面 GUI、签名、目录授权和目录上架仍需维护者验证。enquire 在服务期间不会主动发起外部请求，但被请求的笔记文本会进入已连接的 MCP 客户端，并受该客户端的隐私条款约束。
 
@@ -279,7 +280,7 @@ graph LR
 | **默认** | 只读——7 个写工具需 `--enable-write` 才启用 |
 | **最小权限** | `--disabled-tools` / `--enabled-tools` 可暴露最小工具面（如只读研究智能体仅获 `obsidian_search` + `obsidian_read_note`） |
 | **路径安全** | 每次读写都做 realpath 校验；拒绝指向仓库外的符号链接 |
-| **隐私过滤** | 在 FTS5 + 向量库 + chunk 资源路径校验；空白名/黑名单时按"失败即拒绝"处理 |
+| **隐私过滤** | 在 FTS5 + 向量库 + chunk 资源路径校验；空的或仅含空白模式的 `--read-paths` 允许列表会拒绝启动，而不带任何模式的 `--exclude-glob` 不排除任何内容 |
 | **HTTP 传输** | Bearer 鉴权（常量时间 SHA-256 + `timingSafeEqual`）、按 token 限流、严格 CORS |
 | **Frontmatter** | `js-yaml@5` `load`（YAML 1.2 核心 schema，默认安全）——不执行代码 |
 | **缓存 + 索引文件** | 在 POSIX 权限可用时，Enquire 会尽力对敏感文件重新应用 `0600`；Enquire 创建的父目录初始为 `0700`，现有/自定义父目录仍由运维方管理 |
@@ -297,7 +298,7 @@ graph LR
 
 **需要安装 Obsidian 吗？** 不需要。直接读取 `.md` + `.canvas` + `.pdf`。可对任意 Obsidian 格式的仓库工作。
 
-**会写入我的仓库吗？** 除非你传 `--enable-write`，否则不会。全部 7 个写工具受控；破坏性操作支持 `dry_run`。
+**会写入我的仓库吗？** 除非你传 `--enable-write`，否则不会。全部 7 个写工具受控；其中四个（`obsidian_rename_note`、`obsidian_replace_in_notes`、`obsidian_archive_note`、`obsidian_frontmatter_set`）支持 `dry_run`，另外三个不支持。
 
 **会把数据发到哪里吗？** enquire 不发送遥测，也不会在 `serve` 期间主动发起对外 HTTP 请求。不过，请求的仓库上下文会返回给你连接的 MCP 客户端；云端客户端可能按其自身的隐私政策处理这些内容，任何隧道或反向代理也都是独立的信任边界。`setup`、`build-embeddings`、`install-model` 以及混合层级的 `first-run --apply` 可能从 Hugging Face 获取 ONNX 权重；`install-ocr-lang` 会下载 Tesseract 语言包。
 
@@ -305,7 +306,7 @@ graph LR
 
 **支持哪些语言？** 默认嵌入模型是 `paraphrase-multilingual-MiniLM-L12-v2`（50+ 语言），已在俄文 + 英文双语仓库上完成端到端验证。默认交叉编码重排器是 `rerank-bge`（English-only；目前唯一经过端到端验证的目录别名）；多语言重排器别名目前会在 transformers.js tokenizer 兼容性检查中失败。CJK / 泰文 / 高棉文分词通过 `Intl.Segmenter`。
 
-**能远程运行吗？** 可以——`serve-http` 通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) 暴露同一个服务。用 Tailscale Funnel 或 Cloudflare Tunnel 套 HTTPS。可配合 claude.ai 网页、ChatGPT 自定义 GPT、Cursor HTTP 模式、移动端 MCP 客户端等客户端的远程 MCP 传输（仅为配置示例）。见 **[docs/http-transport.md](./docs/http-transport.md)**。
+**能远程运行吗？** 可以——`serve-http` 通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http) 暴露同一个服务。用 Tailscale Funnel 或 Cloudflare Tunnel 套 HTTPS。可配合 claude.ai 网页、ChatGPT 自定义 GPT、Cursor HTTP 模式、移动端 MCP 客户端等客户端的远程 MCP 传输（仅为配置示例）。见 **[docs/http-transport.md](./docs/http-transport.md)**。
 
 ---
 

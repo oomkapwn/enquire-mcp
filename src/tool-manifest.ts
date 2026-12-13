@@ -16,7 +16,7 @@
  * a 1-line distillation of the registerTool() `description` argument —
  * the full description stays at the registration site so MCP clients
  * still see verbatim what they did pre-refactor. Count math invariant
- * (enforced by docs-consistency.test.ts): 46 total = 34 always-on read
+ * (enforced by docs-consistency.test.ts): 47 total = 35 always-on read
  * + 1 fts (opt-in via --persistent-index) + 3 diagnostic (opt-in via
  * --diagnostic-search-tools) + 7 write (opt-in via --enable-write)
  * + 1 feedback (opt-in via --feedback-weight).

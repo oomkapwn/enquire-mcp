@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "715c03d2cc8706da2f8b4e23e83eb8745836ecdd58f433bdb0d3568e4852fe4c";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "c42e7ee029720d25da411767ee1f42da3e75daf91dedd2a0a778482bc49c8b02";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 52, sha256: "5f3ef89e8618606e11b5afc399b50047fbcf6cf15d5259710817d2c5251b159b" }
+    { count: 60, sha256: "88c4a43121e6a7b92f824f61d169c547e040ca0a4068627e052e931e1cc2506f" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -322,7 +322,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "k1-ast-invariant.test.ts",
-    { count: 4, sha256: "8f4fa09a13b769ed79817b85411462d29100634dda3c160a7406bffddce1a3b2" }
+    { count: 4, sha256: "c3ab8b5f2c8189f2d5fdbc5135918d2171cfc0585457faebbd3656d171877166" }
   ],
   [
     "k1-class-invariant.test.ts",
@@ -338,7 +338,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     { count: 79, sha256: "1fbe3e5b9771c5b7833180a7fa839286a2834bbb4f4bc3c997a4ee225a8df823" }
   ],
   ["ocr-admission.test.ts", { count: 2, sha256: "90087510a75587d7bc1e3f94812692b128d5466f4aba05638305fa2815809faa" }],
-  ["pages.test.ts", { count: 53, sha256: "995c836ee80dac86fc30cee8689867eee07dda722be07a9bdc1fe2fdf0d08792" }],
+  ["pages.test.ts", { count: 53, sha256: "de35eafef7713a01bbac0b16a6b212a1c9216a047969ab4c010fc913fcbe2f47" }],
   [
     "prepare-deps-failfast.test.ts",
     { count: 1, sha256: "2a19343d6f9170babadb5554d0ec29a0dc115e05a00f71bf50216a3361b4328a" }
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
-  ["pdf OCR whitespace normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
-  ["lifecycle whitespace normalization", "e28665c3dc522153f6d9d33ecf7b0c1f6241d8a106e7e59752eb89f22aa20ddb"],
-  ["release gate parenthesis unescape", "ca77fcb068adc0681bb1f79f8e1f1cf65cf17ec8ba30983bc8ba9e5bedd6aba7"],
+  ["pdf OCR quote normalization", "bdd6fcb51dcea11d93e460835abdba579c97dad66beff1e28cb74cb9cab2e943"],
+  ["pdf OCR whitespace normalization", "bdd6fcb51dcea11d93e460835abdba579c97dad66beff1e28cb74cb9cab2e943"],
+  ["lifecycle whitespace normalization", "a2796aebc4af2c666ecf9f32634aaca4c0a5de3f90b5790dfad8e85f1b04cc92"],
+  ["release gate parenthesis unescape", "e22578defb8d939272e77522be74bd4dd2bc7dc42ba11e6aa0c1aeb9189f00c5"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
@@ -1034,8 +1034,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["K-1 statement semicolon normalization", "9bb382eb2d071464957b3c6cec271cb2a843dfeeabd9225c92e4497597d839ef"],
   ["K-1 block-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
   ["K-1 line-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
-  ["K-1 module-extension normalization", "7b9e0143ac73e132f8271081c54ee3bd21fd958a1689c706b4297f73efaf3348"],
-  ["K-1 source-path separator normalization", "73c949badb4cab6d63ed82e6c0e4ef4249df127fbc8486a6d285d403a615eee8"],
+  ["K-1 module-extension normalization", "346ba6ae084af3a29a1548c2a5c16ca629e0f07587235ad27d9e8029451150d7"],
+  ["K-1 source-path separator normalization", "f8a23dc19271e4cdc2e3526a34095847556d4d4f7bfc26c7397cb834fcb392c8"],
   ["line-terminator block-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["line-terminator line-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["ReDoS source-path separator normalization", "1b31e3478ce12f357ad0de08f669cdd462aef1c92b5e40ea2b7252bf483dc9bd"],

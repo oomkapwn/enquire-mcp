@@ -142,8 +142,8 @@ function baseQueryApiContractProblems(source: string): string[] {
 
 function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   const rc1Line = llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.1:**")) ?? "";
-  const rc7Line =
-    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.9 current persistence boundary:**")) ?? "";
+  const currentLine =
+    llms.split("\n").find((line) => line.startsWith("- **v4.0.0 current persistence boundary:**")) ?? "";
   const problems: string[] = [];
   if (!/on-disk persistence behavior remained compatible with v3 at that release/u.test(rc1Line)) {
     problems.push("llms.txt: rc.1 compatibility boundary missing");
@@ -151,14 +151,14 @@ function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   if (/exact family suffix|format 4/iu.test(rc1Line)) {
     problems.push("llms.txt: later persistence break attributed to rc.1");
   }
-  if (!/exact family suffixes/u.test(rc7Line) || !/metadata format 4/u.test(rc7Line)) {
-    problems.push("llms.txt: current rc.9 persistence boundary missing");
+  if (!/exact family suffixes/u.test(currentLine) || !/metadata format 4/u.test(currentLine)) {
+    problems.push("llms.txt: current v4.0.0 persistence boundary missing");
   }
   if (!/v4\.0\.0-rc\.1[\s\S]{0,180}kept on-disk persistence formats compatible/u.test(context)) {
     problems.push("llms-ctx.txt: rc.1 compatibility boundary missing");
   }
-  if (!/current `v4\.0\.0-rc\.9`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
-    problems.push("llms-ctx.txt: current rc.9 persistence boundary missing");
+  if (!/current `v4\.0\.0`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
+    problems.push("llms-ctx.txt: current v4.0.0 persistence boundary missing");
   }
   return problems;
 }
@@ -550,6 +550,46 @@ function mcpbClaimRegion(markdown: string): string {
     .join("\n");
 }
 
+/** Characters that end a URL token: whitespace and the link, attribute and bracket delimiters. */
+const RELEASE_URL_TERMINATOR = /[\s)\]}"'<>`]/u;
+
+/**
+ * Whether the text carries the exact release tag URL for `version`.
+ *
+ * An rc tag URL contains the stable tag URL as a prefix (`/releases/tag/v4.0.0-rc.9`
+ * starts with `/releases/tag/v4.0.0`), so a plain substring test accepts an rc URL as
+ * the stable tag. The stable tag counts only when the URL token that carries it ends
+ * exactly at the tag: the next character must be the end of the text, whitespace or a
+ * link, attribute or bracket delimiter. Every other character can continue a URL path
+ * or a git tag name, so `-rc.9`, `+build`, `/other`, `%2Drc.9`, `,other`, `;other` and
+ * `!other` do not pass as the stable tag.
+ */
+function hasExactReleaseTag(text: string, version: string): boolean {
+  const needle = `/releases/tag/v${version}`;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const next = text[at + needle.length] ?? "";
+    if (!next || RELEASE_URL_TERMINATOR.test(next)) return true;
+  }
+  return false;
+}
+
+/**
+ * How many canonical repository release URLs for `version` the text carries.
+ *
+ * The generic detector accepts any host, so a surface whose release links must point at
+ * this repository counts the complete canonical URL instead; the URL token must end
+ * exactly at the tag, as in {@link hasExactReleaseTag}.
+ */
+function canonicalReleaseUrlCount(text: string, version: string): number {
+  const needle = `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${version}`;
+  let count = 0;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const next = text[at + needle.length] ?? "";
+    if (!next || RELEASE_URL_TERMINATOR.test(next)) count += 1;
+  }
+  return count;
+}
+
 /** Compare one public MCPB claim surface with the canonical manifest contract. */
 function mcpbDocumentationProblems(
   markdown: string,
@@ -560,7 +600,7 @@ function mcpbDocumentationProblems(
   const problems: string[] = [];
   if (!region) return ["missing MCPB claim region"];
   if (!region.includes(contract.version)) problems.push("MCPB version drift");
-  if (expectations.releaseTag && !region.includes(`/releases/tag/v${contract.version}`)) {
+  if (expectations.releaseTag && !hasExactReleaseTag(region, contract.version)) {
     problems.push("MCPB release tag drift");
   }
   if (expectations.assetFilename && !region.includes(`enquire-mcp-basic-${contract.version}.mcpb`)) {
@@ -2077,9 +2117,20 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
     ).toEqual([
       "llms.txt: rc.1 compatibility boundary missing",
       "llms.txt: later persistence break attributed to rc.1",
-      "llms.txt: current rc.9 persistence boundary missing",
+      "llms.txt: current v4.0.0 persistence boundary missing",
       "llms-ctx.txt: rc.1 compatibility boundary missing",
-      "llms-ctx.txt: current rc.9 persistence boundary missing"
+      "llms-ctx.txt: current v4.0.0 persistence boundary missing"
+    ]);
+    // v4.0.0 stable: an otherwise-valid surface that still carries the retired rc.9 label must fail,
+    // so the current-boundary pin cannot silently regress to the prerelease wording.
+    expect(
+      v4HistoryAttributionProblems(
+        "- **v4.0.0-rc.1:** on-disk persistence behavior remained compatible with v3 at that release.\n- **v4.0.0-rc.9 current persistence boundary:** exact family suffixes and metadata format 4.",
+        "v4.0.0-rc.1 kept on-disk persistence formats compatible; the current `v4.0.0-rc.9` enforces exact family suffixes and metadata format 4."
+      )
+    ).toEqual([
+      "llms.txt: current v4.0.0 persistence boundary missing",
+      "llms-ctx.txt: current v4.0.0 persistence boundary missing"
     ]);
     expect(
       rollbackRecoveryAgentSurfaceProblems(
@@ -2473,7 +2524,7 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
       for (const marker of [
         "#1 OBSIDIAN MCP",
         "YOUR VAULT.",
-        "EVERY AGENT.",
+        "YOUR AGENTS.",
         "Fresh, cited AI memory. Read-only by default.",
         "Hybrid Markdown/PDF recall · Dataview/Bases tools.",
         "FRESHNESS-AWARE",
@@ -2552,7 +2603,7 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
       return problems;
     };
     expect(previewProblems(svg)).toEqual([]);
-    expect(previewProblems(replaceExactly(svg, "EVERY AGENT.", "ONE AGENT.", 1))).toContain("missing EVERY AGENT.");
+    expect(previewProblems(replaceExactly(svg, "YOUR AGENTS.", "ONE AGENT.", 1))).toContain("missing YOUR AGENTS.");
     expect(previewProblems(replaceExactly(svg, `>${actual}</text>`, `>${actual + 1}</text>`, 1))).toContain(
       `stale TESTS count ${actual + 1}`
     );
@@ -3523,7 +3574,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const packageVersion = (JSON.parse(await read("package.json")) as { version: string }).version;
     const mcpbVersionProblems = (markdown: string, version: string): string[] => {
       const problems: string[] = [];
-      if (!markdown.includes(`/releases/tag/v${version}`)) problems.push("release tag drift");
+      if (!hasExactReleaseTag(markdown, version)) problems.push("release tag drift");
       if (!markdown.includes(`enquire-mcp-basic-${version}.mcpb`)) problems.push("asset filename drift");
       // v4 PR A: the Full archive is the second acquisition path and must be
       // named on the same surfaces as the Basic bundle. The published
@@ -3535,8 +3586,10 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     expect(mcpbVersionProblems(readme, packageVersion)).toEqual([]);
     expect(mcpbVersionProblems(quickstart, packageVersion)).toEqual([]);
     // rc.7 extra-phase: acquisition docs must not advertise any of the three
-    // tagged-but-unpublished predecessors. The existing arity-6 NEGATIVE
-    // below still binds the live package.json version.
+    // tagged-but-unpublished predecessors. The arity-20 NEGATIVE below binds
+    // the live package.json version: the stable `4.0.0` string occurs 20 times
+    // in the English README, inside the current-release links and asset names
+    // and inside the retained `4.0.0-rc.9` / `4.0.0-rc.3` references.
     expect(readme).not.toContain("/releases/tag/v4.0.0-rc.4");
     expect(quickstart).not.toContain("/releases/tag/v4.0.0-rc.4");
     expect(readme).not.toContain("/releases/tag/v4.0.0-rc.5");
@@ -3568,10 +3621,28 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     for (const surface of ["STABILITY.md", "SECURITY.md", "docs/api.md", "llms.txt", "llms-ctx.txt"] as const) {
       expect(hnswFormatProblems(await read(surface), currentHnswFormat ?? "missing"), surface).toEqual([]);
     }
-    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 6), packageVersion)).toEqual([
+    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 20), packageVersion)).toEqual([
       "release tag drift",
       "asset filename drift"
     ]);
+    // An rc tag URL contains the stable tag URL as a prefix, so a surface that only
+    // carries the rc tag must still be reported as stable-tag drift.
+    const rcTagOnly = replaceAllExactly(
+      readme,
+      `/releases/tag/v${packageVersion})`,
+      `/releases/tag/v${packageVersion}-rc.9)`,
+      2
+    );
+    expect(rcTagOnly).not.toBe(readme);
+    expect(mcpbVersionProblems(rcTagOnly, packageVersion)).toContain("release tag drift");
+    // A build-metadata, path-continuation, percent-encoded or sub-delimiter suffix must not
+    // pass as the stable tag, and the bare stable tag must still pass.
+    for (const suffix of ["+build", "/other", "%2Drc.9", ",other", ";other", "!other"]) {
+      const suffixed = `/releases/tag/v${packageVersion}${suffix}`;
+      expect(hasExactReleaseTag(suffixed, packageVersion), suffixed).toBe(false);
+    }
+    expect(hasExactReleaseTag(`/releases/tag/v${packageVersion})`, packageVersion)).toBe(true);
+    expect(hasExactReleaseTag(`/releases/tag/v${packageVersion}`, packageVersion)).toBe(true);
     // The Full archive is named by placeholder, so its own NEGATIVE control renames the
     // placeholder instead of the version.
     expect(
@@ -3623,7 +3694,6 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md",
-      `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${packageVersion}`,
       "https://oomkapwn.github.io/enquire-mcp/"
     ]) {
       expect(launchKit, `launch kit missing proof/activation link ${proofLink}`).toContain(proofLink);
@@ -3635,7 +3705,24 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const hasCanonicalRuntime = (text: string): boolean => text.includes(canonicalRuntime);
     expect(hasCanonicalRuntime(launchKit)).toBe(true);
     expect(hasCanonicalRuntime(replaceExactly(launchKit, ', "--vault", "/absolute/path/to/vault"', "", 1))).toBe(false);
-    expect(launchKit).toContain(`/releases/tag/v${packageVersion}`);
+    // The launch kit must point at this repository's stable release, so both links are
+    // counted as complete canonical URLs; the controls re-point them at the published rc
+    // tag, drift one link only, and move both links to a foreign host.
+    const canonicalTag = `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${packageVersion}`;
+    const rcCanonicalTag = `${canonicalTag}-rc.9`;
+    expect(canonicalReleaseUrlCount(launchKit, packageVersion)).toBe(2);
+    const rcLaunchKit = replaceAllExactly(launchKit, canonicalTag, rcCanonicalTag, 2);
+    expect(rcLaunchKit).not.toBe(launchKit);
+    expect(canonicalReleaseUrlCount(rcLaunchKit, packageVersion)).toBe(0);
+    const singleDriftLaunchKit = replaceExactly(launchKit, canonicalTag, rcCanonicalTag, 2);
+    expect(canonicalReleaseUrlCount(singleDriftLaunchKit, packageVersion)).toBe(1);
+    const foreignLaunchKit = replaceAllExactly(
+      launchKit,
+      "https://github.com/oomkapwn/enquire-mcp/releases/tag/",
+      "https://example.invalid/repo/releases/tag/",
+      2
+    );
+    expect(canonicalReleaseUrlCount(foreignLaunchKit, packageVersion)).toBe(0);
     expect(launchKit).not.toMatch(/@(?:rc|latest)\b/iu);
     expect("@oomkapwn/enquire-mcp@latest serve", "the retired dist-tag ban must match the known bad shape").toMatch(
       /@(?:rc|latest)\b/iu
@@ -3784,14 +3871,37 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         `${surface.file} MCPB contract drifted from mcpb/manifest.json`
       ).toEqual([]);
     }
+    // docs/COMPARISON.md and site/index.html carry release links but not the full MCPB
+    // contract, so each counts its canonical stable links with its own negative controls.
+    expect(canonicalReleaseUrlCount(comparisonMd, contract.version)).toBe(2);
+    const rcComparison = replaceAllExactly(comparisonMd, canonicalTag, rcCanonicalTag, 2);
+    expect(rcComparison).not.toBe(comparisonMd);
+    expect(canonicalReleaseUrlCount(rcComparison, contract.version)).toBe(0);
+    const singleDriftComparison = replaceExactly(comparisonMd, canonicalTag, rcCanonicalTag, 2);
+    expect(canonicalReleaseUrlCount(singleDriftComparison, contract.version)).toBe(1);
+    const siteHtml = await read("site/index.html");
+    expect(canonicalReleaseUrlCount(siteHtml, contract.version)).toBe(1);
+    const rcSite = replaceExactly(siteHtml, `${canonicalTag}"`, `${rcCanonicalTag}"`, 1);
+    expect(rcSite).not.toBe(siteHtml);
+    expect(canonicalReleaseUrlCount(rcSite, contract.version)).toBe(0);
 
     const english = await read("README.md");
     const fullExpectations = { assetFilename: true, releaseTag: true } as const;
-    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 6);
+    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 20);
     expect(staleVersion).not.toBe(english);
     expect(mcpbDocumentationProblems(staleVersion, contract, fullExpectations)).toEqual(
       expect.arrayContaining(["MCPB version drift", "MCPB release tag drift", "MCPB asset filename drift"])
     );
+    // An rc tag URL contains the stable tag URL as a prefix, so a surface that only
+    // carries the rc tag must still be reported as stable-tag drift.
+    const rcTagDocs = replaceAllExactly(
+      english,
+      `/releases/tag/v${contract.version})`,
+      `/releases/tag/v${contract.version}-rc.9)`,
+      2
+    );
+    expect(rcTagDocs).not.toBe(english);
+    expect(mcpbDocumentationProblems(rcTagDocs, contract, fullExpectations)).toContain("MCPB release tag drift");
     const staleTools = replaceExactly(english, "**13 read-only tools**", "**12 read-only tools**", 1);
     expect(staleTools).not.toBe(english);
     expect(mcpbDocumentationProblems(staleTools, contract, fullExpectations)).toContain("MCPB tool count drift");

@@ -1,12 +1,13 @@
 # Why enquire-mcp is the #1 Obsidian MCP
 
-**Your vault. Every agent. Fresh, cited memory.**
+**Your vault. Your agents. Fresh, cited memory.**
 
 enquire-mcp turns the knowledge you already trust into a freshness-aware,
-cited memory and document-intelligence backend for Claude, Cursor, ChatGPT,
-Codex, OpenClaw, and every MCP-compatible agent. Hybrid retrieval covers
-Markdown and PDFs/OCR; structured tools parse Canvas, run Dataview-style
-LIST/TABLE queries, and execute supported Obsidian Base filters.
+cited memory and document-intelligence backend for MCP-compatible agents
+(Claude, Cursor, ChatGPT, Codex and OpenClaw are configuration examples).
+Hybrid retrieval covers Markdown and PDFs/OCR; structured tools parse Canvas,
+run Dataview-style LIST/TABLE queries, and execute supported Obsidian Base
+filters.
 
 > **The category leader for people who want their own knowledge to compound
 > across agents without moving it into a vendor cloud or rebuilding context
@@ -26,8 +27,8 @@ starts from your real knowledge base:
 
 - **Your Markdown stays authoritative.** Recall is verbatim, editable, and
   cited back to a note path or PDF page.
-- **Every agent gets the same memory.** The MCP interface follows you when you
-  switch models, clients, or vendors.
+- **Your connected agents get the same memory.** The MCP interface follows
+  you when you switch models, clients, or vendors.
 - **Lexical evidence plus optional meaning.** BM25 and TF-IDF require token
   overlap; multilingual embeddings add paraphrase and cross-language recall.
   Graph context and an optional BGE reranker join them in one retrieval path.
@@ -83,7 +84,7 @@ the same outcome?
 
 | Complete leadership standard | **enquire-mcp** | Smart Connections | Obsidian Hybrid Search | Typical file-wrapper MCP |
 |---|:---:|:---:|:---:|:---:|
-| **MCP-native memory shared by every agent** | ✅ | ✕ | ✅ | ✅ |
+| **MCP-native memory shared by the agents you connect** | ✅ | ✕ | ✅ | ✅ |
 | **BM25 + TF-IDF + ML + RRF + BGE + HNSW/int8** | ✅ | ✕ | ✕ | ✕ |
 | **HyDE + bounded multi-query + context packs** | ✅ | ✕ | ✕ | ✕ |
 | **Source paths + PDF pages + `age_days`/`stale` + recency ranking** | ✅ | ✕ | ✕ | ✕ |
@@ -92,7 +93,7 @@ the same outcome?
 | **Available-signal fallback + quarantine on uncertain semantic state** | ✅ | ✕ | ✕ | ✕ |
 | **Read-only default + explicit write gate + privacy filters** | ✅ | ✕ | ✕ | ✕ |
 | **47 tools + 19 MCP prompts + semver-bound MCP contract** | ✅ | ✕ | ✕ | ✕ |
-| **2373 declared test registrations + 13 release gates + 8 verified GitHub Release assets** | ✅ | ✕ | ✕ | ✕ |
+| **2373 declared test registrations + 13 release gates + 8 verified GitHub Release assets (next release onward)** | ✅ | ✕ | ✕ | ✕ |
 
 **Legend:** `✅` means the complete row is built in. `✕` means the complete
 combination was not documented on the reviewed public product surface; it does
@@ -146,7 +147,7 @@ private branches, future releases, or unadvertised behavior.
 | **Local scale controls** | HNSW, int8 vectors, persistence, live watcher updates, and adaptive refill | Dense retrieval stays practical as a real vault grows |
 | **Remote-agent readiness** | Streamable HTTP, exact-Origin admission, bearer auth, CORS, rate/session/connection bounds | The same vault can safely serve local and remote MCP clients |
 | **Safe defaults** | Read-only by default, explicit write gate, privacy filters, dry-run support | Agents receive the minimum authority they need |
-| **Release trust** | 13 release gates, 8 verified GitHub Release assets, semver contracts | Buyers can verify both behavior and package origin |
+| **Release trust** | 13 release gates, 8 verified GitHub Release assets (next release onward), semver contracts | Buyers can verify both behavior and package origin |
 
 ## Proof surface
 
@@ -161,7 +162,7 @@ These numbers are derived from the current repository and guarded by CI:
 | Supported embedder languages | **50+** |
 | Default write posture | **Off / read-only** |
 | Outbound calls initiated by enquire during serve | **Zero** |
-| Release assets | **8 per release: MCPB Basic bundle + full archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record** |
+| Release assets | **8 per release from the next tag onward: MCPB Basic bundle + full archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record** |
 
 Retrieval quality is measured separately from feature inventory. The
 [reproducible 60-query ablation](./benchmarks.md) publishes MRR, NDCG@10,
@@ -297,7 +298,7 @@ live proof surfaces instead.
 
 > The #1 Obsidian MCP for freshness-aware, cited AI memory. enquire-mcp turns
 > the Markdown and documents already in your Obsidian vault into persistent,
-> queryable context for every MCP-compatible agent. Search results preserve
+> queryable context for MCP-compatible agents. Search results preserve
 > source paths plus `age_days` and `stale` freshness signals; PDF snippets keep
 > page markers so agents can cite evidence and re-check old facts. Optional
 > local hybrid retrieval combines BM25, TF-IDF, multilingual embeddings, RRF,
@@ -313,7 +314,7 @@ live proof surfaces instead.
 **Identity and links**
 
 - Repository: https://github.com/oomkapwn/enquire-mcp
-- Release: https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9
+- Release (not published yet; created by the maintainer after this candidate merges): https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0
 - Product page: https://oomkapwn.github.io/enquire-mcp/
 - Documentation:
   https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md
@@ -385,7 +386,7 @@ subcommand is omitted; a configuration without `--vault` is not working.
 - [Retrieval methodology and ablation](https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md)
 - [Security and privacy model](https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md)
 - [Release CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-- [GitHub Release — 6 verified assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)
+- [GitHub Release — 8 reviewed assets](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) (created from the `v4.0.0` tag; it does not exist yet)
 
 ### Copy-ready community launch
 
@@ -397,9 +398,9 @@ subcommand is omitted; a configuration without `--vault` is not working.
 
 > Hi — I'm the maintainer of enquire-mcp, an independent MIT-licensed MCP
 > server and CLI for the notes and documents already in your vault. It
-> connects the same source of truth to Claude, Cursor, ChatGPT, Codex, and
-> other MCP-compatible agents instead of locking memory inside one chat
-> product.
+> connects the same source of truth to your MCP-compatible agents instead of
+> locking memory inside one chat product (Claude, Cursor, ChatGPT and Codex
+> are configuration examples).
 >
 > I built it around a simple problem: finding a relevant note is not enough.
 > An agent should also show where an answer came from and whether the source
@@ -467,7 +468,9 @@ subcommand is omitted; a configuration without `--vault` is not working.
 - Do not publish uncited cross-project quality, latency, adoption, star,
   download, or directory-traffic claims.
 - Do not use “no Local REST API required” as the headline differentiator.
-- Say “every MCP-compatible agent” when making a compatibility statement.
+- Never claim compatibility with every MCP-compatible agent: name clients only
+  as configuration examples and state that verification is CI-level only
+  (official reference SDK client, packed-consumer matrices, MCPB artifact).
 <!-- launch-kit:end -->
 
 ## Claim and evidence policy
@@ -484,7 +487,7 @@ product bugs.
 
 ---
 
-**Build memory once. Use it from every agent.**
+**Build memory once. Use it from the agents you connect.**
 
 [Get started](../README.md#-quick-start) ·
 [Run your own evaluation](./EVALUATION.md) ·

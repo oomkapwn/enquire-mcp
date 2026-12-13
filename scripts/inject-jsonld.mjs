@@ -110,7 +110,7 @@ export const FAQ_ENTRIES = [
   },
   {
     q: "Can I run it remotely?",
-    a: "Yes — `serve-http` exposes the same server over Streamable HTTP. Front it with Tailscale Funnel or Cloudflare Tunnel for HTTPS. It works with claude.ai web, ChatGPT custom GPTs, Cursor HTTP mode, and mobile MCP clients."
+    a: "Yes — `serve-http` exposes the same server over Streamable HTTP. Front it with Tailscale Funnel or Cloudflare Tunnel for HTTPS. Configuration examples include claude.ai web, ChatGPT custom GPTs, Cursor HTTP mode and mobile MCP clients; compatibility is verified at CI level only (official reference SDK client, packed-consumer matrices, MCPB artifact), not by a real-client run."
   }
 ];
 

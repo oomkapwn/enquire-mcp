@@ -160,9 +160,9 @@ Directly release-required (all run on PRs; `release.yml` blocks publication unle
 7. `version-consistency` — 8-surface version sync
 8. `docs` — TypeDoc generation
 9. `oia` — state-driven drift scan
-10. `protocol-conformance` — Linux + Windows aggregate for official client v2 across modern/legacy stdio and stateless/stateful HTTP
+10. `protocol-conformance` — Linux + Windows aggregate for official client v2 across modern/legacy stdio and stateless/stateful HTTP (official reference SDK client in CI; not a real-client verification)
 11. `package-consumer` — aggregate packed-install/type/runtime/privacy gate across Linux, Windows, and macOS
-12. `mcpb-basic` — one Linux-built Basic bundle, logical inventory/SBOM/notices, and official-client verification across Linux, Windows, and macOS
+12. `mcpb-basic` — one Linux-built Basic bundle, logical inventory/SBOM/notices, and official reference-SDK-client verification across Linux, Windows, and macOS (CI-level; not a real-client verification)
 13. `docker` — image build plus bounded CLI and `tools/list` introspection smoke
 
 Additional unprotected checks:

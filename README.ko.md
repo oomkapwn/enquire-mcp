@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -8,17 +8,17 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [Русский](./README.ru.md) · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · **한국어** · [Deutsch](./README.de.md)</sub>
 
-<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: 최신 [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — MCPB Basic 번들 또는 전체 아카이브. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: 최신 [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — 지금은 MCPB Basic 번들이 그곳에 게시되어 있고, 전체 배포 아카이브는 안정 태그부터만 제공됩니다. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 AI 메모리를 위한 #1 Obsidian MCP.
 
-**세션마다 Claude, Cursor, ChatGPT, Codex, OpenClaw에 컨텍스트를 다시 설명하는 일을 멈추세요. 당신의 Obsidian 노트가 MCP 호환 에이전트 전체에서 공유되고 검색 가능한 기억이 됩니다 — 당신의 지식, 모든 모델, 영원히 당신의 것.**
+**세션마다 컨텍스트를 다시 설명하는 일을 멈추세요. 당신의 Obsidian 노트는 당신의 MCP 에이전트를 위한 공유되고 검색 가능한 기억이 됩니다 — 에이전트들이 질의할 수 있는 단일 MCP 서버; Claude, Cursor, ChatGPT, Codex, OpenClaw는 설정 예시이며 검증된 클라이언트가 아닙니다.**
 
 *측정 결과: BGE 크로스 인코더 리랭커는 [재현 가능한 60개 쿼리 어블레이션](./docs/benchmarks.md)에서 일반 하이브리드 대비 **+15.5 NDCG@10 / +24.7 MRR**을 더합니다 — 완전한 최신 IR 스택으로, **당신이** 직접 작성한 마크다운을 다시 불러옵니다(출처 인용 가능, 편집 가능). 클라우드의 의역이 아닙니다.*
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-신뢰)
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -43,7 +43,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 해결책
 
-당신의 Obsidian Vault는 모든 MCP 호환 에이전트를 위한 **영속적이고 질의 가능한 장기 기억**이 됩니다. 한 번의 설치로 — 당신의 지식은 Claude Code, Claude Desktop, Cursor, ChatGPT 커스텀 GPT, Codex, OpenClaw, 그리고 다른 모든 MCP 클라이언트에서 즉시 접근 가능해집니다. **당신이 소유하는** 일반 마크다운 파일을 로컬에서 인덱싱하고, 완전한 최신 IR 스택으로 검색하며, 모든 세션과 모든 모델에 걸쳐 불러옵니다.
+당신의 Obsidian Vault는 당신의 MCP 에이전트가 질의할 수 있는 **영속적이고 질의 가능한 장기 기억**이 됩니다. 하나의 Vault → 연결한 에이전트들이 질의할 수 있는 단일 MCP 서버; Claude, Cursor, ChatGPT, Codex, OpenClaw는 설정 예시이며 검증된 클라이언트가 아닙니다. **당신이 소유하는** 일반 마크다운 파일을 로컬에서 인덱싱하고 완전한 최신 IR 스택으로 검색합니다.
 
 **추출된 요약이 아니라 당신이 쓴 원문에 근거합니다.** 대부분의 대화 메모리 시스템은 채팅에서 사실을 별도 저장소로 추출합니다. enquire-mcp는 당신이 의도적으로 기록한 지식에서 시작합니다. 원본 `.md`와 인용이 남아 회상을 감사하고 편집하고 이동할 수 있으며, 타인의 데이터베이스에 숨은 손실성 의역이 되지 않습니다. 로컬 우선 Vault가 계속 source of truth이고 serve 중 cloud call은 0입니다.
 
@@ -55,7 +55,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 > 3. **`serve` 중 enquire가 시작하는 외부 네트워크 호출 0건.** q8 임베딩 모델은 **당신의 머신에서** 실행되어 **당신이** 작성한 마크다운을 인덱싱합니다 — 그래서 클라우드 API 키가 아니라 명시적인 일회성 로컬 다운로드(~118 MB)입니다. 콘텐츠는 연결한 MCP 클라이언트에만 반환되며, 해당 클라이언트나 터널의 데이터 처리는 그 자체의 신뢰 경계입니다([강제됨](./SECURITY.md), 희망 사항이 아님).
 > 4. **신선도를 인식하는 회상.** 모든 결과는 노트가 얼마나 오래되었는지 보고합니다. 선택형 최신성 재순위는 에이전트가 신선한 지식을 선호하고 재검증이 필요한 오래된 사실을 표시하도록 합니다 — 망각을 인식하는 최전선이, 당신의 파일이 이미 가진 `mtime` 위에 구축됩니다.
 
-**도구 47개 · MCP 프롬프트 19개 · 단위 테스트 2373+개 · 50+ 개 언어 · v3.11.x stable · semver 결속 · MIT · GitHub Releases로만 배포.**
+**도구 47개 · MCP 프롬프트 19개 · 단위 테스트 2373+개 · 50+ 개 언어 · v4.0.x stable · semver 결속 · MIT · GitHub Releases로만 배포.**
 
 ---
 
@@ -68,7 +68,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | 리더십 기준 | enquire-mcp가 제공하는 것 |
 |---|---|
 | **정확한 단어를 넘어서는 회상** | ✅ BM25 + TF-IDF + 다국어 임베딩 → RRF 융합; 선택형 BGE 리랭킹의 실측 향상 **+15.5 NDCG@10 / +24.7 MRR** |
-| **모든 에이전트에 하나의 메모리** | ✅ Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw 및 모든 호환 클라이언트에 MCP-native access |
+| **연결한 에이전트들이 공유하는 메모리** | ✅ 연결한 에이전트를 위한 MCP-native 메모리 (Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw는 설정 예시이며 검증된 클라이언트가 아닙니다) |
 | **검증 가능한 답변** | ✅ 원문, 노트 경로, PDF 페이지 인용, 신호별 점수, freshness metadata |
 | **실제로 소유하는 지식** | ✅ plain markdown이 source of truth, 인덱스는 로컬, serve 중 cloud call 0 |
 | **Obsidian 지식 표면 전체** | ✅ Markdown, wikilink, frontmatter, Canvas, Bases, PDF, OCR |
@@ -76,7 +76,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **통제권을 잃지 않는 확장성** | ✅ HNSW live update, persistence, adaptive refill, int8 quantization |
 | **프로덕션 신뢰** | ✅ 기본 read-only, privacy filter, 인증 HTTP, semver contracts, 2373 tests, 13 release gates, 검증 가능한 GitHub Release asset 8개(다음 릴리스부터) |
 
-**하나의 Vault. 모든 에이전트. 완전한 검색 스택. 클라우드 종속 없음.**
+**하나의 Vault. 당신의 에이전트. 완전한 검색 스택. 클라우드 종속 없음.**
 
 > 전략적 포지셔닝: enquire-mcp는 기존 Obsidian Vault 위에 구축하는 [Karpathy식 LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)의 오픈소스 백엔드입니다. 지식은 축적되고 항상 출처로 추적됩니다.
 
@@ -90,7 +90,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-아무 MCP 클라이언트에나 연결하세요:
+MCP 클라이언트에 연결하세요 (아래는 설정 예시입니다):
 
 ```json
 {
@@ -105,7 +105,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 검토 가능한 데스크톱 번들이 필요하신가요? MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)는 `enquire-mcp-basic-4.0.0-rc.9.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
+[GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0)는 `enquire-mcp-basic-4.0.0.mcpb`와 checksum, inventory, SBOM, notices, provenance를 제공합니다 — 4.0.0 릴리스 후보. 링크된 GitHub Release이 게시되면 다운로드가 가능해집니다; 그때까지는 게시된 [`v4.0.0-rc.9` 릴리스](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9)가 `enquire-mcp-basic-4.0.0-rc.9.mcpb`를 제공합니다. 번들에는 서버 JavaScript와 일반 의존성이 포함되며, 호환 MCPB 호스트가 Node.js 22.13 이상을 제공해야 합니다.
 
 Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**로 제한됩니다. 쓰기, 영구 인덱스, 모델, PDF/OCR, watcher는 없습니다. 실제 데스크톱 GUI, 서명, 디렉터리 승인 및 카탈로그는 유지관리자의 검증이 남아 있습니다. enquire는 serve 중 외부 호출을 시작하지 않지만 요청된 노트 텍스트는 연결된 MCP 클라이언트로 전달되며 해당 클라이언트의 개인정보 보호 조건을 따릅니다.
 
@@ -162,7 +162,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> — MCP stdio 설정 + 에이전트 규칙</summary>
 
-[`examples/cursor-mcp.json`](./examples/cursor-mcp.json)을 `~/.cursor/mcp.json`에 넣으세요(Vault 경로 수정). `.cursorrules` 파일이나 채팅에서:
+[`examples/cursor-mcp.json`](./examples/cursor-mcp.json)을 `~/.cursor/mcp.json`에 넣으세요(실행 파일과 Vault 경로 두 placeholder를 모두 교체). `.cursorrules` 파일이나 채팅에서:
 
 > 내가 노트를 가지고 있을 법한 주제(아키텍처 결정, API 계약, 벤더 평가)와 관련된 코드를 제안하기 전에, 먼저 `obsidian_search`를 호출해. 내 Obsidian Vault를 권위 있는 컨텍스트로 취급해.
 
@@ -180,7 +180,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>OpenClaw / Codex / 그 외 모든 MCP 클라이언트</b></summary>
 
-동일한 `enquire-mcp serve --vault <path>` 명령이 모든 MCP 호환 클라이언트에서 작동합니다. 서버 항목을 어디에 넣을지는 해당 클라이언트의 MCP 설정 문서를 참고한 뒤, 위 프롬프트 중 아무거나 사용하세요.
+동일한 `enquire-mcp serve --vault <path>` 명령은 MCP 호환 클라이언트의 설정 형태입니다. 서버 항목을 어디에 넣을지는 해당 클라이언트의 MCP 설정 문서를 참고한 뒤, 위 프롬프트 중 아무거나 사용하세요.
 
 </details>
 
@@ -200,7 +200,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 🧠 사용 사례
 
-**1 — AI 에이전트를 위한 장기 기억.** 당신의 Obsidian Vault를 아무 MCP 호환 에이전트(Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw)에 넣으세요. 이제 에이전트는 당신이 작성한 모든 회의 노트, 일지 항목, 리서치 로그, 결정 문서에 대해 — 세션, 모델, 공급자를 가로질러 — 영속적이고 시맨틱한 회상을 갖습니다. 벤더 내장 메모리와 달리, 당신의 지식은 한 벤더의 클라우드에 갇히지 않습니다. 그것은 당신이 소유하고 자유롭게 이전할 수 있는 일반 마크다운에 존재합니다.
+**1 — AI 에이전트를 위한 장기 기억.** MCP 호환 에이전트를 당신의 Obsidian Vault로 향하게 하세요 (설정 예시: Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw). 이제 에이전트는 당신이 작성한 모든 회의 노트, 일지 항목, 리서치 로그, 결정 문서에 대해 — 세션, 모델, 공급자를 가로질러 — 영속적이고 시맨틱한 회상을 갖습니다. 벤더 내장 메모리와 달리, 당신의 지식은 한 벤더의 클라우드에 갇히지 않습니다. 그것은 당신이 소유하고 자유롭게 이전할 수 있는 일반 마크다운에 존재합니다.
 
 **2 — 개인 지식 베이스 / 두 번째 뇌.** 하이브리드 검색은 50+ 개 언어 중 어느 언어로든, *어떤* 표현에 대해서도 올바른 노트를 떠오르게 합니다. 2년 전의 러시아어 일지 항목에 대해 영어로 물어도 올바른 결과를 얻습니다. 위키링크 그래프 부스트는 후보 집합의 진입 차수로 동일한 RRF 점수의 동점만 해소합니다. GraphRAG-light는 주제별 커뮤니티를 떠오르게 합니다 — 당신이 만든 줄 잊고 있던 연결을 발견하세요. PDF는 `[page: N]` 인용과 함께 검색에 융합되어, 리서치 논문과 회의 녹취록이 일등급 기억이 됩니다.
 
@@ -255,7 +255,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE 크로스 인코더 (측정된 +15.5 NDCG@10) |
 | **5** | + `--use-hnsw` | + 영속 HNSW를 이용한 근사 최근접 이웃 검색 |
 | **6** | + `--include-pdfs` | + 위의 모든 것에 융합된 PDF |
-| **7** | `serve-http --bearer-token …` | + 원격 MCP (Claude.ai 웹, ChatGPT, Cursor HTTP, 모바일) |
+| **7** | `serve-http --bearer-token …` | + HTTP 기반 원격 MCP (클라이언트 설정 예시: Claude.ai 웹, ChatGPT, Cursor HTTP, 모바일) |
 
 ---
 
@@ -293,7 +293,7 @@ graph LR
 | **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. GitHub Release 게시 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
 | **커버리지** | 라인 ≥86% · 구문 ≥82% · 함수 ≥75% · 브랜치 ≥74% (게이트됨) |
 | **릴리스** | 태그마다 GitHub Release 1개 · semver · 다음 릴리스부터 릴리스당 8개 자산 공개(MCPB Basic 번들과 전체 배포 아카이브, 각각 checksum 포함, 추가로 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록) |
-| **안정성** | 안정 라인 v3.11.x는 semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
+| **안정성** | 안정 라인 v4.0.x는 4.0.0부터 semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 (이전 v3 라인은 동결된 npm 역사입니다) |
 
 전체 자세: **[SECURITY.md](./SECURITY.md)** · 안정성 표면: **[STABILITY.md](./STABILITY.md)** · 취약점: `oomkapwn@gmail.com`.
 
@@ -311,7 +311,7 @@ graph LR
 
 **언어는요?** 기본 embedder는 `paraphrase-multilingual-MiniLM-L12-v2`(50+개 언어)이며 러시아어 + 영어 이중 언어 Vault에서 엔드 투 엔드 검증되었습니다. 기본 cross-encoder reranker는 `rerank-bge`(English-only; 엔드 투 엔드 검증된 유일한 catalog alias)입니다. 다국어 reranker alias는 현재 transformers.js tokenizer 호환성 검사에 실패합니다. CJK/태국어/크메르어 토큰화에는 `Intl.Segmenter`를 사용합니다.
 
-**원격 실행이 되나요?** 예 — `serve-http`는 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http)를 통해 동일한 서버를 노출합니다. HTTPS를 위해 앞단에 Tailscale Funnel이나 Cloudflare Tunnel을 두세요. claude.ai 웹, ChatGPT 커스텀 GPT, Cursor HTTP 모드, 모바일 MCP 클라이언트에서 작동합니다. **[docs/http-transport.md](./docs/http-transport.md)**를 보세요.
+**원격 실행이 되나요?** 예 — `serve-http`는 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http)를 통해 동일한 서버를 노출합니다. HTTPS를 위해 앞단에 Tailscale Funnel이나 Cloudflare Tunnel을 두세요. claude.ai 웹, ChatGPT 커스텀 GPT, Cursor HTTP 모드, 모바일 MCP 클라이언트 같은 클라이언트를 위한 원격 MCP 전송 (설정 예시). **[docs/http-transport.md](./docs/http-transport.md)**를 보세요.
 
 ---
 

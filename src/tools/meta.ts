@@ -2644,8 +2644,7 @@ export async function openInUi(
 // orchestrate 5 separate tool calls — one tool, one context blob.
 //
 // Why MCP-native > Obsidian-only: Smart Context only works inside Obsidian.
-// This tool works in Claude Code, Cursor, Codex, anywhere — copy the result
-// into ANY chat.
+// The result is one plain-text bundle, so it can be pasted into any chat.
 
 /**
  * Arguments for {@link contextPack}.
@@ -2729,9 +2728,10 @@ export interface ContextPackResult {
  * ranking path is unchanged.
  *
  * The MCP-native answer to Smart Connections' "Send to Smart Context"
- * pattern, but works in any chat (Claude / Cursor / Codex / web UI) by
- * producing a plain-text bundle. Saves the agent from orchestrating 5
- * separate tool calls.
+ * pattern, but the bundle is plain text, so it can be pasted into a chat
+ * UI as well as returned to the MCP client you connect (Claude / Cursor /
+ * Codex are configuration examples, not verified clients). Saves the agent
+ * from orchestrating 5 separate tool calls.
  *
  * Budget enforcement: each note's body is truncated to ~50% of remaining
  * budget so room remains for backlinks + dailies; oversize bodies get a

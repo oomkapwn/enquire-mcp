@@ -1,11 +1,11 @@
 {
-  "_comment_purpose": "Basic MCP server config template for Claude Desktop. Edit the Obsidian vault path, then merge this into ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) or %AppData%\\Claude\\claude_desktop_config.json (Windows). Prefer `enquire-mcp configure --tier basic --client claude-desktop --vault <path>` for generated output.",
-  "_comment_basic": "basic — TF-IDF only, zero setup. Just point at the vault and go. Recall is fine for ~1k-note vaults; sub-200ms typical query latency.",
+  "_comment_purpose": "Basic MCP server config template for Claude Desktop. Edit the Obsidian vault path and replace /ABSOLUTE/PATH/TO/enquire-mcp with the executable from the extracted enquire-mcp-full-<version>.tgz GitHub Release archive, then merge this into ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) or %AppData%\\Claude\\claude_desktop_config.json (Windows). npm is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3), so v4.0.0 ships only as GitHub Release assets: enquire-mcp-basic-<version>.mcpb in a compatible MCPB host, or enquire-mcp-full-<version>.tgz extracted into a consumer project. Prefer `enquire-mcp configure --tier basic --client claude-desktop --vault <path>` for generated output.",
+  "_comment_basic": "basic — TF-IDF only, zero setup. Just point at the vault and go. Recall is fine for ~1k-note vaults; sub-200ms typical query latency. The command is the physical executable from the extracted Full archive, not an npx package spec: npm is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and an npx package spec cannot start v4.0.0.",
   "_comment_hybrid": "For the hybrid-live stack (BM25 + TF-IDF + ML embeddings + HNSW + reranker + PDFs/watch), see `claude-desktop-hybrid.json` next to this file.",
   "mcpServers": {
     "enquire": {
-      "command": "npx",
-      "args": ["-y", "@oomkapwn/enquire-mcp@latest", "serve", "--vault", "/ABSOLUTE/PATH/TO/YOUR/Obsidian Vault"],
+      "command": "/ABSOLUTE/PATH/TO/enquire-mcp",
+      "args": ["serve", "--vault", "/ABSOLUTE/PATH/TO/YOUR/Obsidian Vault"],
       "env": {}
     }
   }

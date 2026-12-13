@@ -1,12 +1,10 @@
 {
-  "_comment_purpose": "Cursor MCP config (stdio transport). Place at ~/.cursor/mcp.json (or your editor's MCP config location). Cursor reloads MCP servers automatically when this file changes.",
+  "_comment_purpose": "Cursor MCP config (stdio transport). Place at ~/.cursor/mcp.json (or your editor's MCP config location). Cursor reloads MCP servers automatically when this file changes. npm is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3), so v4.0.0 ships only as GitHub Release assets: enquire-mcp-basic-<version>.mcpb in a compatible MCPB host, or enquire-mcp-full-<version>.tgz extracted into a consumer project. Replace /ABSOLUTE/PATH/TO/enquire-mcp with the executable from the extracted Full archive; an npx package spec cannot start v4.0.0. Prefer `enquire-mcp configure` for generated output.",
   "_comment_docs": "https://docs.cursor.com/context/model-context-protocol",
   "mcpServers": {
     "enquire": {
-      "command": "npx",
+      "command": "/ABSOLUTE/PATH/TO/enquire-mcp",
       "args": [
-        "-y",
-        "@oomkapwn/enquire-mcp@latest",
         "serve",
         "--vault", "/ABSOLUTE/PATH/TO/YOUR/Obsidian Vault",
         "--persistent-index",

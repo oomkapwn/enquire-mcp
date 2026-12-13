@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -8,17 +8,17 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [Русский](./README.ru.md) · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · **Deutsch**</sub>
 
-<sub>**TL;DR für KI-Agenten** — Das #1 Obsidian-MCP für frischebewusstes, zitierbares KI-Gedächtnis. Die Hybrid-Suche umfasst Markdown und PDF/OCR; strukturierte Werkzeuge parsen Canvas, führen Dataview-artige LIST/TABLE-Abfragen und unterstützte Obsidian-Base-Filter aus. Anbieterneutral, MIT, standardmäßig read-only; während `serve` initiiert enquire keine ausgehenden Netzwerkaufrufe. Installation: das neueste [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — MCPB-Basic-Bundle oder vollständiges Archiv. Docs: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**TL;DR für KI-Agenten** — Das #1 Obsidian-MCP für frischebewusstes, zitierbares KI-Gedächtnis. Die Hybrid-Suche umfasst Markdown und PDF/OCR; strukturierte Werkzeuge parsen Canvas, führen Dataview-artige LIST/TABLE-Abfragen und unterstützte Obsidian-Base-Filter aus. Anbieterneutral, MIT, standardmäßig read-only; während `serve` initiiert enquire keine ausgehenden Netzwerkaufrufe. Installation: das neueste [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — das MCPB-Basic-Bundle wird dort jetzt veröffentlicht; das vollständige Distributionsarchiv wird erst ab dem stabilen Tag ausgeliefert. Docs: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 Das #1 Obsidian-MCP für KI-Gedächtnis.
 
-**Hören Sie auf, Claude, Cursor, ChatGPT, Codex und OpenClaw in jeder Sitzung den Kontext neu zu erklären. Ihre Obsidian-Notizen werden zu einem gemeinsamen, durchsuchbaren Gedächtnis über jeden MCP-kompatiblen Agenten hinweg — Ihr Wissen, jedes Modell, für immer Ihnen gehörend.**
+**Hören Sie auf, in jeder Sitzung den Kontext neu zu erklären. Ihre Obsidian-Notizen werden zu einem gemeinsamen, durchsuchbaren Gedächtnis für Ihre MCP-Agenten — ein einziger MCP-Server, den sie abfragen können; Claude, Cursor, ChatGPT, Codex und OpenClaw sind Konfigurationsbeispiele, keine verifizierten Clients.**
 
 *Gemessen: Der BGE-Cross-Encoder-Reranker bringt **+15.5 NDCG@10 / +24.7 MRR** gegenüber reinem Hybrid auf einer [reproduzierbaren 60-Abfragen-Ablation](./docs/benchmarks.md) — der vollständige moderne IR-Stack, der das von **Ihnen** geschriebene Markdown zurückholt (zitiert, editierbar), niemals eine Cloud-Paraphrase.*
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-vertrauen)
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -43,7 +43,7 @@ Jede KI-Sitzung beginnt bei null. Sie erklären Projekt, Designentscheidungen un
 
 ## Die Lösung
 
-Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** für jeden MCP-kompatiblen Agenten. Eine Installation — Ihr Wissen ist sofort aus Claude Code, Claude Desktop, Cursor, dem benutzerdefinierten GPT von ChatGPT, Codex, OpenClaw und jedem anderen MCP-Client zugänglich. Reine Markdown-Dateien, **die Ihnen gehören**, lokal indexiert, durchsucht mit dem vollständigen modernen IR-Stack, über jede Sitzung und jedes Modell hinweg abrufbar.
+Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis**. Ein Vault → ein einziger MCP-Server, den die von Ihnen verbundenen Agenten abfragen können; Claude, Cursor, ChatGPT, Codex und OpenClaw sind Konfigurationsbeispiele, keine verifizierten Clients. Reine Markdown-Dateien, **die Ihnen gehören**, lokal indexiert und durchsucht mit dem vollständigen modernen IR-Stack.
 
 **In Ihren Originaltexten verankert, nicht extrahiert.** Die meisten Gesprächs-Memory-Systeme extrahieren Fakten aus Chats in einen separaten Speicher. enquire-mcp beginnt mit dem Wissen, das Sie bewusst aufgeschrieben haben: wörtliche `.md`-Notizen und Quellen bleiben prüfbar, editierbar und portabel, statt als verlustbehaftete Paraphrase in einer fremden Datenbank zu verschwinden. Ein lokaler Vault bleibt die Quelle der Wahrheit, ohne Cloud-Aufrufe während des Servings.
 
@@ -55,7 +55,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** f�
 > 3. **Keine von enquire initiierten ausgehenden Netzwerkaufrufe während `serve`.** Das q8-Embedding-Modell läuft **auf Ihrem Rechner** und indexiert das von **Ihnen** geschriebene Markdown — deshalb ist es ein expliziter einmaliger lokaler Download (~118 MB), kein Cloud-API-Schlüssel. Inhalte werden nur an den verbundenen MCP-Client zurückgegeben; dessen oder eines Tunnels Umgang mit den Daten ist dessen eigene Vertrauensgrenze ([erzwungen](./SECURITY.md), nicht nur angestrebt).
 > 4. **Frischebewusster Abruf.** Jeder Treffer meldet, wie alt die Notiz ist; das optionale Reranking nach Aktualität erlaubt es einem Agenten, frisches Wissen zu bevorzugen und veraltete Fakten zur erneuten Überprüfung zu markieren — die vergessensbewusste Front, aufgebaut auf der `mtime`, die Ihre Dateien bereits besitzen.
 
-**47 Tools · 19 MCP-Prompts · 2373+ Unit-Tests · 50+ Sprachen · v3.11.x stable · semver-gebunden · MIT · ausschließlich über GitHub Releases.**
+**47 Tools · 19 MCP-Prompts · 2373+ Unit-Tests · 50+ Sprachen · v4.0.x stable · semver-gebunden · MIT · ausschließlich über GitHub Releases.**
 
 ---
 
@@ -68,7 +68,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** f�
 | Führungsstandard | Was enquire-mcp liefert |
 |---|---|
 | **Abruf jenseits exakter Wörter** | ✅ BM25 + TF-IDF + mehrsprachige Embeddings → RRF-Fusion; optionales BGE-Reranking liefert gemessene **+15.5 NDCG@10 / +24.7 MRR** |
-| **Ein Gedächtnis für alle Agenten** | ✅ MCP-nativer Zugriff für Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw und jeden kompatiblen Client |
+| **Ein geteiltes Gedächtnis für die Agenten, die Sie verbinden** | ✅ MCP-natives Gedächtnis für die Agenten, die Sie verbinden (Claude Code/Desktop, Cursor, ChatGPT, Codex und OpenClaw sind Konfigurationsbeispiele, keine verifizierten Clients) |
 | **Prüfbare Antworten** | ✅ Wörtlicher Text, Notizpfade, PDF-Seitenzitate, Signal-Scores und Frische-Metadaten |
 | **Wissen, das Ihnen wirklich gehört** | ✅ Plain Markdown als Quelle der Wahrheit, lokale Indizes und null Cloud-Aufrufe während des Servings |
 | **Die gesamte Obsidian-Wissensoberfläche** | ✅ Markdown, Wikilinks, Frontmatter, Canvas, Bases, PDF und OCR |
@@ -76,7 +76,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** f�
 | **Skalierung ohne Kontrollverlust** | ✅ HNSW-Live-Updates, Persistenz, adaptives Refill und int8-Quantisierung |
 | **Produktionsvertrauen** | ✅ Standardmäßig read-only, Privacy-Filter, authentifiziertes HTTP, Semver-Verträge, 2373 Tests, 13 Release-Gates und 8 prüfbare GitHub-Release-Assets ab dem nächsten Release |
 
-**Ein Vault. Alle Agenten. Der vollständige Stack. Kein Cloud-Lock-in.**
+**Ein Vault. Ihre Agenten. Der vollständige Stack. Kein Cloud-Lock-in.**
 
 > Strategische Positionierung: enquire-mcp ist das Open-Source-Backend für [LLM-Wikis im Karpathy-Stil](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) auf Ihrem bestehenden Obsidian-Vault. Wissen, das wächst und bis zur Quelle nachvollziehbar bleibt.
 
@@ -90,7 +90,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis** f�
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-In jeden MCP-Client einklinken:
+In einen MCP-Client einklinken (Konfigurationsbeispiele unten):
 
 ```json
 {
@@ -105,7 +105,7 @@ In jeden MCP-Client einklinken:
 
 ### Ein prüfbares Desktop-Bundle? MCPB Basic
 
-Das [GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) stellt `enquire-mcp-basic-4.0.0-rc.9.mcpb` samt Prüfsumme, Inventar, SBOM, Hinweisen und Herkunftsnachweis bereit. Das Bundle enthält Server-JavaScript und gewöhnliche Abhängigkeiten; ein kompatibler MCPB-Host muss Node.js 22.13 oder neuer bereitstellen.
+Das [GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) stellt `enquire-mcp-basic-4.0.0.mcpb` samt Prüfsumme, Inventar, SBOM, Hinweisen und Herkunftsnachweis bereit — 4.0.0-Release-Kandidat. Downloads werden mit der Veröffentlichung des verlinkten GitHub Releases verfügbar; bis dahin stellt das veröffentlichte [`v4.0.0-rc.9` Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) `enquire-mcp-basic-4.0.0-rc.9.mcpb` bereit. Das Bundle enthält Server-JavaScript und gewöhnliche Abhängigkeiten; ein kompatibler MCPB-Host muss Node.js 22.13 oder neuer bereitstellen.
 
 Basic ist auf **13 schreibgeschützte Tools** und **0 Prompts** festgelegt: keine Schreibzugriffe, persistenten Indizes, Modelle, PDF/OCR oder Watcher. Reale Desktop-GUI-, Signatur-, Verzeichnisfreigabe- und Katalogtests durch den Maintainer stehen noch aus. enquire führt beim Serving keine ausgehenden Aufrufe aus; angeforderter Notiztext gelangt jedoch zum verbundenen MCP-Client und unterliegt dessen Datenschutzbedingungen.
 
@@ -162,7 +162,7 @@ Bevorzugen Sie die direkt einsetzbare Ausgabe von `enquire-mcp configure --tier 
 <details>
 <summary><b>Cursor</b> — MCP-stdio-Konfiguration + Agenten-Regel</summary>
 
-Legen Sie [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) nach `~/.cursor/mcp.json` (bearbeiten Sie den Vault-Pfad). In Ihrer `.cursorrules`-Datei oder im Chat:
+Legen Sie [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) nach `~/.cursor/mcp.json` (ersetzen Sie beide Platzhalter: ausführbare Datei und Vault-Pfad). In Ihrer `.cursorrules`-Datei oder im Chat:
 
 > Bevor du Code vorschlägst, der ein Thema berührt, zu dem ich Notizen haben könnte (Architektur-Entscheidungen, API-Verträge, Anbieterbewertungen), rufe zuerst `obsidian_search` auf. Behandle meinen Obsidian-Vault als maßgeblichen Kontext.
 
@@ -180,7 +180,7 @@ Folgen Sie [`examples/chatgpt-actions.md`](./examples/chatgpt-actions.md), um `s
 <details>
 <summary><b>OpenClaw / Codex / jeder andere MCP-Client</b></summary>
 
-Derselbe Befehl `enquire-mcp serve --vault <path>` funktioniert für jeden MCP-kompatiblen Client. In der MCP-Konfigurationsdokumentation des Clients erfahren Sie, wo der Servereintrag abzulegen ist; verwenden Sie dann einen der obigen Prompts.
+Derselbe Befehl `enquire-mcp serve --vault <path>` ist die Konfigurationsform für MCP-kompatible Clients. In der MCP-Konfigurationsdokumentation des Clients erfahren Sie, wo der Servereintrag abzulegen ist; verwenden Sie dann einen der obigen Prompts.
 
 </details>
 
@@ -200,7 +200,7 @@ Derselbe Befehl `enquire-mcp serve --vault <path>` funktioniert für jeden MCP-k
 
 ## 🧠 Anwendungsfälle
 
-**1 — Langzeitgedächtnis für KI-Agenten.** Klinken Sie Ihren Obsidian-Vault in jeden MCP-kompatiblen Agenten ein (Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw). Der Agent verfügt nun über dauerhaften, semantischen Abruf über jede Besprechungsnotiz, jeden Journaleintrag, jedes Recherche-Log und jedes Entscheidungsdokument, das Sie je geschrieben haben — über Sitzungen, Modelle und Anbieter hinweg. Anders als die eingebaute Memory eines Anbieters ist Ihr Wissen nicht in die Cloud eines einzigen Anbieters gesperrt; es lebt in reinem Markdown, das Ihnen gehört und das Sie frei migrieren können.
+**1 — Langzeitgedächtnis für KI-Agenten.** Richten Sie Ihren MCP-kompatiblen Agenten auf Ihren Obsidian-Vault aus (Konfigurationsbeispiele: Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw). Der Agent verfügt nun über dauerhaften, semantischen Abruf über jede Besprechungsnotiz, jeden Journaleintrag, jedes Recherche-Log und jedes Entscheidungsdokument, das Sie je geschrieben haben — über Sitzungen, Modelle und Anbieter hinweg. Anders als die eingebaute Memory eines Anbieters ist Ihr Wissen nicht in die Cloud eines einzigen Anbieters gesperrt; es lebt in reinem Markdown, das Ihnen gehört und das Sie frei migrieren können.
 
 **2 — Persönliche Wissensdatenbank / zweites Gehirn.** Das Hybrid-Retrieval holt die richtige Notiz für *jede* Formulierung nach oben, in jeder der 50+ Sprachen. Fragen Sie auf Englisch nach einem russischsprachigen Journaleintrag von vor zwei Jahren, und Sie erhalten den richtigen Treffer. Der Wikilink-Graph-Boost löst ausschließlich Gleichstände identischer RRF-Werte anhand des Eingangsgrads im Kandidatensatz auf. GraphRAG-light bringt thematische Communities zum Vorschein — entdecken Sie Verbindungen, an die Sie sich nicht mehr erinnert haben. PDFs fließen mit `[page: N]`-Zitaten in die Suche ein, sodass Forschungsarbeiten und Besprechungsprotokolle zu erstklassigem Gedächtnis werden.
 
@@ -255,7 +255,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE-Cross-Encoder (+15.5 NDCG@10 gemessen) |
 | **5** | + `--use-hnsw` | + approximative Nachbarsuche mit persistentem HNSW |
 | **6** | + `--include-pdfs` | + PDFs in alles Vorstehende eingemischt |
-| **7** | `serve-http --bearer-token …` | + Remote-MCP (Claude.ai-Web, ChatGPT, Cursor-HTTP, mobil) |
+| **7** | `serve-http --bearer-token …` | + Remote-MCP über HTTP (Konfigurationsbeispiele für Clients: Claude.ai-Web, ChatGPT, Cursor-HTTP, mobil) |
 
 ---
 
@@ -293,7 +293,7 @@ Plus 3 MCP-Ressourcen (`obsidian://vault/info`, `obsidian://note/{path}`, `obsid
 | **CI** | `release.yml` zählt direkt **13 Release-Gates** auf, die alle auf jedem PR laufen: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` und `docker`. Der gepinnte Windows-Hostile-Filesystem-Job `test-windows` ist ein zusätzlicher benannter Check-Run, der transitiv als blockierende Voraussetzung von `smoke` erzwungen wird. Die Branch-Protection erzwingt jetzt alle **13** davon (Branch-Protection-Snapshot live verifiziert am 2026-08-21). `test-macos` ist der einzige beratende Job mit `continue-on-error`. Das `docker`-Gate baut das Image und führt begrenzte CLI- und MCP-Introspektionsproben aus; CodeQL führt über das [GitHub Default Setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) zwei getrennte ungeschützte Analysen aus. Vor der Veröffentlichung des GitHub Releases prüft `release.yml` die 13 direkt aufgezählten Gates auf dem getaggten SHA erneut. |
 | **Coverage** | Zeilen ≥86 % · Statements ≥82 % · Funktionen ≥75 % · Branches ≥74 % (abgesichert) |
 | **Releases** | Ein GitHub Release pro Tag · semver · 8 veröffentlichte Assets pro Release ab dem nächsten Release (MCPB-Basic-Bundle und vollständiges Verteilungsarchiv, jeweils mit Prüfsumme, dazu Inhaltsmanifest, SBOM, Drittanbieter-Lizenzen und Build-/Release-Herkunftsprotokoll) |
-| **Stabilität** | die stabile Linie v3.11.x ist semver-gebunden — jedes CLI-Flag, jeder Tool-Name, jede MCP-Ressource, jeder Prompt und jedes exportierte Symbol ist Vertrag |
+| **Stabilität** | die stabile Linie v4.0.x ist seit 4.0.0 semver-gebunden — jedes CLI-Flag, jeder Tool-Name, jede MCP-Ressource, jeder Prompt und jedes exportierte Symbol ist Vertrag (die frühere v3-Linie ist eingefrorene npm-Geschichte) |
 
 Vollständige Haltung: **[SECURITY.md](./SECURITY.md)** · Stabilitätsoberfläche: **[STABILITY.md](./STABILITY.md)** · Sicherheitslücken: `oomkapwn@gmail.com`.
 
@@ -311,7 +311,7 @@ Vollständige Haltung: **[SECURITY.md](./SECURITY.md)** · Stabilitätsoberfläc
 
 **Sprachen?** Der Standard-Embedder ist `paraphrase-multilingual-MiniLM-L12-v2` (50+ Sprachen), End-to-End an zweisprachigen russisch-englischen Vaults validiert. Der standardmäßige Cross-Encoder-Reranker ist `rerank-bge` (English-only; der einzige End-to-End verifizierte Katalog-Alias); die mehrsprachigen Reranker-Aliase scheitern derzeit an der transformers.js-Tokenizer-Kompatibilitätsprüfung. CJK/Thai/Khmer-Tokenisierung nutzt `Intl.Segmenter`.
 
-**Remote ausführen?** Ja — `serve-http` stellt denselben Server über [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) bereit. Stellen Sie Tailscale Funnel oder Cloudflare Tunnel davor für HTTPS. Funktioniert mit dem claude.ai-Web, dem benutzerdefinierten GPT von ChatGPT, dem HTTP-Modus von Cursor und mobilen MCP-Clients. Siehe **[docs/http-transport.md](./docs/http-transport.md)**.
+**Remote ausführen?** Ja — `serve-http` stellt denselben Server über [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) bereit. Stellen Sie Tailscale Funnel oder Cloudflare Tunnel davor für HTTPS. Remote-MCP-Transport für Clients wie dem claude.ai-Web, dem benutzerdefinierten GPT von ChatGPT, dem HTTP-Modus von Cursor und mobilen MCP-Clients (Konfigurationsbeispiele). Siehe **[docs/http-transport.md](./docs/http-transport.md)**.
 
 ---
 

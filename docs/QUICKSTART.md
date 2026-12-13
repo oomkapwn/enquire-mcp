@@ -1,31 +1,31 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 # Quickstart — enquire-mcp in 5 minutes
 
-From one GitHub Release to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside Claude Desktop (or any MCP client). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
+From one GitHub Release to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside an MCP client (Claude Desktop is the configuration example used below). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
 
-> **What "memory layer" means here.** Unlike vendor-specific chat memory (Claude Memory, ChatGPT Memory, Cursor memory) that locks your knowledge into one provider's cloud, enquire-mcp turns any directory of `.md` files into queryable, semantically-searchable memory accessible from every MCP-compatible agent. The knowledge is yours, in plain markdown, portable forever.
+> **What "memory layer" means here.** Unlike vendor-specific chat memory (Claude Memory, ChatGPT Memory, Cursor memory) that locks your knowledge into one provider's cloud, enquire-mcp turns any directory of `.md` files into queryable, semantically-searchable memory that an MCP-compatible agent can query. The knowledge is yours, in plain markdown, portable forever.
 
 ## What you'll get
 
 - **Hybrid search** across every `.md` in your vault — BM25 + TF-IDF fuse two exact-token lexical signals via Reciprocal Rank Fusion (Cormack et al, 2009). Build the optional embedding index when you need synonym, paraphrase, or cross-language recall.
 - **Top-K ranked notes with snippets** — each result returns the matching note path, a ~120-char snippet around the hit, and per-signal scores so you see why it ranked.
 - **No Obsidian app required** — any directory with `.md` files works. Obsidian doesn't even need to be installed.
-- **Works in every MCP client** — Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT, Codex, OpenClaw, mobile MCP clients. One server, one config snippet per client.
+- **Configured for MCP clients** — Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT, Codex, OpenClaw and mobile MCP clients are configuration examples; compatibility is verified at CI level only (official reference SDK client, packed-consumer matrices, MCPB artifact), not by a real-client run. One server, one config snippet per client.
 
 ## Prerequisites
 
 - **Node 22.13+ required** (since v3.12.0-rc.22 the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control). On Node 20 the package manager reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
 - **An Obsidian vault folder** — any directory containing `.md` files. If you don't have one, `mkdir ~/TestVault && echo "# Hello" > ~/TestVault/note.md` is enough to follow this guide.
-- **An MCP client** — one of: Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex, OpenClaw, or any other MCP-compatible client.
+- **An MCP client** — for example Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex or OpenClaw; another MCP-compatible client is configured the same way and was not verified.
 
 ## Step 1 — Download the release from GitHub
 
 Every release from the next tag onward publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
 
-**Basic — MCPB bundle.** The [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
+**Basic — MCPB bundle.** The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. That release does not exist yet: until it is published, the [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
 
-1. Download `enquire-mcp-basic-4.0.0-rc.9.mcpb` and its `.sha256` file.
+1. Download the Basic bundle of the release you picked (`enquire-mcp-basic-4.0.0.mcpb` once the stable release exists, `enquire-mcp-basic-4.0.0-rc.9.mcpb` until then) and its `.sha256` file.
 2. Verify the downloaded bundle against that checksum.
 3. Open the `.mcpb` in your compatible host, review its manifest, and choose the one vault directory it may access.
 4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the archive-based configuration in Steps 2–3.
@@ -34,7 +34,7 @@ The manifest exposes exactly these 13 read-only tools: `obsidian_list_notes`, `o
 
 For inspection, the release workflow requires build/release provenance, a deterministic logical-content inventory, a CycloneDX SBOM, and a third-party license/notice inventory before publication. The `.mcpb` byte stream itself is not reproducible because the pinned upstream packer records pack-time metadata. The bundle initiates no outbound calls while serving; note content requested by the connected MCP client leaves enquire's local process boundary and is then governed by that client's privacy terms. Real desktop GUI installation, signing, directory approval, and any public directory listing remain maintainer-gated acceptance work.
 
-**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the next tag onward; the published `v4.0.0-rc.9` release carries the Basic bundle only. Install it as a dependency of a separate consumer project — the path the `package-consumer` CI gate verifies on Linux, Windows and macOS. Do not unpack the archive and run an install inside its `package/` directory: the package's root `prepare` hook deletes `dist` and rebuilds it with a dev-only compiler that a production install does not provide.
+**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the `v4.0.0` tag onward; the `v4.0.0` release does not exist yet, and the published [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) carries the Basic bundle only. Install it as a dependency of a separate consumer project — the path the `package-consumer` CI gate verifies on Linux, Windows and macOS. Do not unpack the archive and run an install inside its `package/` directory: the package's root `prepare` hook deletes `dist` and rebuilds it with a dev-only compiler that a production install does not provide.
 
 ```bash
 mkdir enquire-mcp-full && cd enquire-mcp-full
@@ -44,7 +44,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp --version
 ```
 
-Expected output: exactly the version of the archive you installed. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
+Expected output: exactly the version of the archive you installed. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` from the npm registry is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
 
 For a client-specific install action, run `enquire-mcp configure --client <name> --vault /absolute/path`. The preview prints a native review URI only where the client officially accepts an arbitrary local definition (VS Code), a copy-and-run command where the client exposes one (Claude Code and Codex), and an explicit **copy-only** label where public one-click routes are limited to Marketplace/Registry entries. Every mode includes the exact generated config as the fallback.
 
@@ -64,7 +64,7 @@ enquire-mcp first-run --tier basic --client claude-desktop --vault /absolute/pat
 
 Expected output: the generated config followed by a `READY for basic` checklist with the vault path and watcher-startup interlock both `OK`. Optional hybrid/PDF/OCR capabilities may show `WARN`; they do not block the basic live-scan tier. The underlying `doctor --tier basic` reads vault/index/cache state but does not write SQLite contents/schema or create SQLite sidecars (ordinary reads may update OS access-time metadata). A stranded interlock is required-fail because every server start would refuse it; stop all enquire processes, clear it through strict recovery, and rebuild with the same model, quantization, late-chunk, privacy and PDF settings before retrying. A READY verdict covers structural/runtime prerequisites only: it does not certify index freshness, complete PDF coverage, watcher delivery, OCR language packs, or model artifact integrity/inference loadability.
 
-For machine-readable diagnostics, run `enquire-mcp doctor --tier basic --vault /absolute/path/to/your/vault --json`; each check includes `required`, and active/large/unstable SQLite sources report `unverified` rather than “missing.” If you stay on the current stable channel, skip this preview-only step and continue with the zero-setup config in Step 3.
+For machine-readable diagnostics, run `enquire-mcp doctor --tier basic --vault /absolute/path/to/your/vault --json`; each check includes `required`, and active/large/unstable SQLite sources report `unverified` rather than “missing.” If you prefer zero setup, skip this step and continue with the config in Step 3.
 
 ## Step 3 — Wire into Claude Desktop (60 seconds)
 
@@ -111,14 +111,14 @@ In a new conversation, ask:
 
 > Search my vault for everything about RAG
 
-What Claude does under the hood:
+What happens under the hood (this is what enquire-mcp itself does; Claude Desktop is the configuration example here, not a verified client):
 
-1. It calls the `obsidian_search` MCP tool with your query.
+1. If the client invokes `obsidian_search` with your query, the server processes it as follows:
 2. The server fuses every available ranker — BM25 (if `--persistent-index` is on), TF-IDF cosine (always on), and ML embeddings (if you've built them via `setup`) — using Reciprocal Rank Fusion with `k=60`.
 3. A wikilink graph-boost counts in-degree among the fused top-K and uses it as a tie-break after RRF (it cannot override a stronger ranker signal).
 4. Each returned hit carries `path`, `title`, `score`, `snippet`, and a `per_signal` block showing which ranker contributed at what rank — observability built into the response shape.
 
-You'll see Claude's tool-call indicator fire, then a list of matching notes with paths, snippets, and a short synthesis. The raw tool response shape looks roughly like:
+The server returns ranked hits with paths, snippets and per-signal scores; whether a client shows a tool-call indicator or adds its own synthesis is that client's behavior and was not verified here. The raw tool response shape looks roughly like:
 
 ```json
 {
@@ -164,7 +164,7 @@ The hybrid JSON in [`examples/claude-desktop-hybrid.json`](../examples/claude-de
 
 ## Troubleshooting
 
-**Claude doesn't show the tools.** Fully quit Claude Desktop (Cmd-Q, not just close-window) and reopen. The MCP server is loaded once at startup; closing the window keeps the old config in memory. After reopening, look for the tools icon in the input bar — it should list `obsidian_search` and friends.
+**Claude doesn't show the tools.** Fully quit and reopen Claude Desktop to reload the configuration, then check the tools the client lists: `obsidian_search` and the rest of the enabled surface should appear. How a given client loads or caches its configuration was not verified here.
 
 **Search returns 0 results.** Confirm three things: (1) `--vault` is an **absolute** path (run `realpath` if unsure); (2) the directory actually contains `.md` files (`find /path/to/vault -name "*.md" | head` should print at least one); (3) for the preview path, the `doctor --tier basic` command printed by the same `configure` invocation exits 0. If you have privacy globs configured elsewhere, also check that `--exclude-glob` / `--read-paths` aren't accidentally hiding everything.
 

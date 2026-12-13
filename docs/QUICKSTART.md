@@ -34,16 +34,17 @@ The manifest exposes exactly these 13 read-only tools: `obsidian_list_notes`, `o
 
 For inspection, the release workflow requires build/release provenance, a deterministic logical-content inventory, a CycloneDX SBOM, and a third-party license/notice inventory before publication. The `.mcpb` byte stream itself is not reproducible because the pinned upstream packer records pack-time metadata. The bundle initiates no outbound calls while serving; note content requested by the connected MCP client leaves enquire's local process boundary and is then governed by that client's privacy terms. Real desktop GUI installation, signing, directory approval, and any public directory listing remain maintainer-gated acceptance work.
 
-**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the next tag onward; the published `v4.0.0-rc.9` release carries the Basic bundle only. Unpack it and install its dependencies with pnpm from the public registry:
+**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the next tag onward; the published `v4.0.0-rc.9` release carries the Basic bundle only. Install it as a dependency of a separate consumer project — the path the `package-consumer` CI gate verifies on Linux, Windows and macOS. Do not unpack the archive and run an install inside its `package/` directory: the package's root `prepare` hook deletes `dist` and rebuilds it with a dev-only compiler that a production install does not provide.
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz
-cd package && pnpm install --prod
-pnpm link --global
+mkdir enquire-mcp-full && cd enquire-mcp-full
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp --version
 ```
 
-Expected output: exactly the version of the archive you unpacked. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
+Expected output: exactly the version of the archive you installed. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
 
 For a client-specific install action, run `enquire-mcp configure --client <name> --vault /absolute/path`. The preview prints a native review URI only where the client officially accepts an arbitrary local definition (VS Code), a copy-and-run command where the client exposes one (Claude Code and Codex), and an explicit **copy-only** label where public one-click routes are limited to Marketplace/Registry entries. Every mode includes the exact generated config as the fallback.
 
@@ -167,7 +168,7 @@ The hybrid JSON in [`examples/claude-desktop-hybrid.json`](../examples/claude-de
 
 **Search returns 0 results.** Confirm three things: (1) `--vault` is an **absolute** path (run `realpath` if unsure); (2) the directory actually contains `.md` files (`find /path/to/vault -name "*.md" | head` should print at least one); (3) for the preview path, the `doctor --tier basic` command printed by the same `configure` invocation exits 0. If you have privacy globs configured elsewhere, also check that `--exclude-glob` / `--read-paths` aren't accidentally hiding everything.
 
-**`enquire-mcp: command not found`.** The directory that holds the `enquire-mcp` executable is not on your `PATH`. Add it — for the unpacked full archive that is the `node_modules/.bin` directory of the archive, or the global link created by `pnpm link --global` — or point the client config at the absolute executable path (see Step 3).
+**`enquire-mcp: command not found`.** The directory that holds the `enquire-mcp` executable is not on your `PATH`. Add it — for the consumer project that holds the Full archive that is its `node_modules/.bin` directory — or point the client config at the absolute executable path (see Step 3).
 
 **`ENOENT` or `unsupported engine` on install.** You're on Node < 22.13. Run `node --version` to confirm, then upgrade (e.g. via `nvm install 22 && nvm use 22`). enquire-mcp's required `test (22)` and `smoke` jobs run at exactly 22.13.0, matching `engines.node >=22.13.0`; `test (24)` is the newer-major control. For non-PDF Node 20 users, pin to v3.7.12.
 

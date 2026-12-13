@@ -625,9 +625,7 @@ describe("privileged workflow invariants", () => {
     // 6. An MCP Registry publish step comes back.
     expect(
       releaseWorkflowProblems(
-        insertStep(
-          "        run: mcp-publisher login github-oidc --registry=https://registry.modelcontextprotocol.io\n"
-        )
+        insertStep("        run: mcp-publisher login github-oidc --registry=https://registry.modelcontextprotocol.io\n")
       )
     ).toContain("release-external-mcp-registry");
   });
@@ -697,13 +695,11 @@ describe("privileged workflow invariants", () => {
         replaceOnce(release, "    needs:\n      - verify\n", "    needs:\n      - verify\n      - npm_publish\n")
       )
     ).toContain("release-publication-order");
+    expect(releaseWorkflowProblems(replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, ""))).toContain(
+      "release-channel-boundary"
+    );
     expect(
-      releaseWorkflowProblems(replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, ""))
-    ).toContain("release-channel-boundary");
-    expect(
-      releaseWorkflowProblems(
-        replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, "    if: \${{ always() }}\n")
-      )
+      releaseWorkflowProblems(replaceOnce(release, `    if: ${GITHUB_RELEASE_GUARD}\n`, `    if: \${{ always() }}\n`))
     ).toContain("release-channel-boundary");
     // GATE-04: a jobs list that returns to argv, and a stdin payload whose stream length is no
     // longer checked, must both be reported.

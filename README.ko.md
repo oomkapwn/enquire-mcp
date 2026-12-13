@@ -86,7 +86,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -114,9 +114,10 @@ Basic은 정확히 **13개의 읽기 전용 도구**와 **0개의 프롬프트**
 **완전한 하이브리드 성능을 원하시나요?** 하이브리드 사전 점검을 마친 뒤 서버를 시작하세요:
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -292,7 +293,7 @@ graph LR
 | **CI** | `release.yml`은 **릴리스 gate 13개**를 직접 나열하며 모든 PR에서 전부 실행합니다(`lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, `docker`). 고정된 Windows hostile-filesystem job `test-windows`는 추가로 이름이 있는 check-run이며 `smoke`의 차단 전제조건으로 전이적으로 강제됩니다. 현재 브랜치 보호는 **13개 모두**를 강제합니다(브랜치 보호 스냅샷은 2026-08-21 실시간 확인). `test-macos`는 `continue-on-error`가 있는 유일한 권고 job입니다. `docker` gate는 image를 build하고 bounded CLI 및 MCP introspection probe를 실행합니다. CodeQL은 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-with-code-scanning/configuring-default-setup)을 통해 별도의 미보호 분석 2개를 실행합니다. GitHub Release 게시 전에 `release.yml`이 태깅된 SHA에서 직접 나열한 13개 gate를 다시 확인합니다. |
 | **커버리지** | 라인 ≥86% · 구문 ≥82% · 함수 ≥75% · 브랜치 ≥74% (게이트됨) |
 | **릴리스** | 태그마다 GitHub Release 1개 · semver · 다음 릴리스부터 릴리스당 8개 자산 공개(MCPB Basic 번들과 전체 배포 아카이브, 각각 checksum 포함, 추가로 content manifest, SBOM, 서드파티 라이선스, 빌드/릴리스 출처 기록) |
-| **안정성** | v3.0+ semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
+| **안정성** | 안정 라인 v3.11.x는 semver 결속 — 모든 CLI 플래그, 도구 이름, MCP 리소스, 프롬프트, 내보낸 심볼이 계약입니다 |
 
 전체 자세: **[SECURITY.md](./SECURITY.md)** · 안정성 표면: **[STABILITY.md](./STABILITY.md)** · 취약점: `oomkapwn@gmail.com`.
 

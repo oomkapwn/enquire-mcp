@@ -86,7 +86,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -122,9 +122,10 @@ Basic مقيد بـ **13 أداة للقراءة فقط** و**0 موجّهات**
 </div>
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -354,7 +355,7 @@ graph LR
 | **CI** | يسرد `release.yml` مباشرة **13 بوابة للإصدار** وتعمل كلها في كل PR: `lint` و`test (22)` و`test (24)` و`smoke` و`audit` و`coverage` و`version-consistency` و`docs` و`oia` و`protocol-conformance` و`package-consumer` و`mcpb-basic` و`docker`. إن job ‏Windows hostile-filesystem المثبت `test-windows` هو check-run إضافي مسمى يُفرض انتقالياً كمتطلب حاجب لـ`smoke`. تفرض حماية الفرع الآن البوابات **13** كلها (لقطة حماية الفرع متحقق منها مباشرة في 2026-08-21). ‏`test-macos` هو الـ job الإرشادي الوحيد الذي يحمل `continue-on-error`. يبني gate ‏`docker` الصورة وينفذ فحصَي CLI وMCP المحدودين؛ ويشغّل CodeQL تحليلين منفصلين غير محميين عبر [إعداد GitHub الافتراضي](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). قبل نشر GitHub Release يعيد `release.yml` التحقق من البوابات الثلاث عشرة التي يسردها مباشرة على SHA الموسوم. |
 | **التغطية** | الأسطر ≥86% · العبارات ≥82% · الدوال ≥75% · الفروع ≥74% (محكومة) |
 | **البناء والإصدار** | إصدار GitHub Release واحد لكل tag · semver · 8 أصول منشورة لكل إصدار ابتداءً من الإصدار القادم (حزمة MCPB Basic وأرشيف التوزيع الكامل، مع checksum لكلٍّ منهما، إضافة إلى content manifest وSBOM وتراخيص الأطراف الثالثة وسجل مصدر البناء/الإصدار) |
-| **الاستقرار** | الإصدار v3.0+ مُقيَّد بالـ semver — كل flag CLI واسم أداة ومورد MCP وموجِّه ورمز مُصدَّر هو عقد |
+| **الاستقرار** | الخط المستقر v3.11.x مُقيَّد بالـ semver — كل flag CLI واسم أداة ومورد MCP وموجِّه ورمز مُصدَّر هو عقد |
 
 <div dir="rtl" align="right">
 

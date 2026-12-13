@@ -105,7 +105,7 @@ Most alternatives solve one layer: an in-app similarity panel, a capable search 
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -144,9 +144,10 @@ The output is honest about each client's install boundary: **VS Code gets its of
 **Want full hybrid power?** Complete the hybrid preflight, then serve:
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>

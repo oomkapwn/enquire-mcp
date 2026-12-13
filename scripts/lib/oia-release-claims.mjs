@@ -217,7 +217,9 @@ export function inspectReleaseDistributionWorkflow(workflowValue) {
   const workflowPermissions = asRecord(workflow.permissions);
   if (workflowPermissions?.["id-token"] === "write") {
     idTokenWriteJobCount += 1;
-    problems.push("release workflow must not grant workflow-level id-token: write (no OIDC publication authority remains)");
+    problems.push(
+      "release workflow must not grant workflow-level id-token: write (no OIDC publication authority remains)"
+    );
   }
 
   for (const [jobName, value] of Object.entries(jobs)) {

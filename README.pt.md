@@ -84,7 +84,7 @@ Seu vault do Obsidian se torna **memória de longo prazo persistente e consultá
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -112,9 +112,10 @@ Basic fica restrito a **13 ferramentas somente leitura** e **0 prompts**: sem es
 **Quer todo o poder híbrido?** Conclua o preflight híbrido e depois inicie o servidor:
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -290,7 +291,7 @@ Mais 3 recursos MCP (`obsidian://vault/info`, `obsidian://note/{path}`, `obsidia
 | **CI** | O `release.yml` enumera diretamente **13 gates de release**, todos executados em cada PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` e `docker`. O job Windows hostile-filesystem fixado `test-windows` é um check-run nomeado adicional, exigido transitivamente como pré-requisito bloqueante de `smoke`. A branch protection agora exige todos os **13** (snapshot verificado ao vivo em 2026-08-21). `test-macos` é o único job consultivo com `continue-on-error`. O gate `docker` constrói a imagem e executa probes limitados de CLI e introspecção MCP; o CodeQL executa duas análises separadas e não protegidas via [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Antes da publicação no GitHub Release, o `release.yml` reverifica os 13 gates que enumera diretamente no SHA marcado. |
 | **Cobertura** | Linhas ≥86% · statements ≥82% · funções ≥75% · branches ≥74% (com gate) |
 | **Releases** | Um GitHub Release por tag · semver · 8 ativos publicados por release a partir do próximo release (pacote MCPB Basic e arquivo de distribuição completo, cada um com seu checksum, mais manifesto de conteúdo, SBOM, licenças de terceiros e registro de proveniência de build/lançamento) |
-| **Estabilidade** | v3.0+ vinculado a semver — cada flag de CLI, nome de ferramenta, recurso MCP, prompt e símbolo exportado é contrato |
+| **Estabilidade** | a linha estável v3.11.x está vinculada a semver — cada flag de CLI, nome de ferramenta, recurso MCP, prompt e símbolo exportado é contrato |
 
 Postura completa: **[SECURITY.md](./SECURITY.md)** · Superfície de estabilidade: **[STABILITY.md](./STABILITY.md)** · Vulnerabilidades: `oomkapwn@gmail.com`.
 

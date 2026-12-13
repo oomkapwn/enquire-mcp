@@ -547,14 +547,14 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(splitMatcherDrift).not.toBe(matrixSource);
     const splitMatcherObservation = observeCandidate(splitMatcherDrift);
     expect(splitMatcherObservation.problems).toContain(
-      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0"
+      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0; observed "
     );
     const splitMatcherProblems = auditWithCoarseWitnessesRepinned(splitMatcherDrift, splitMatcherObservation);
     expect(splitMatcherProblems).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/current matrix (?:source|slice) witness mismatch/)])
     );
     expect(splitMatcherProblems).toContain(
-      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0"
+      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0; observed "
     );
 
     const splitInvocationDrift = replaceExactly(
@@ -565,14 +565,14 @@ describe("release mutation schema-v3 transition authority", () => {
     expect(splitInvocationDrift).not.toBe(matrixSource);
     const splitInvocationObservation = observeCandidate(splitInvocationDrift);
     expect(splitInvocationObservation.problems).toContain(
-      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0"
+      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0; observed "
     );
     const splitInvocationProblems = auditWithCoarseWitnessesRepinned(splitInvocationDrift, splitInvocationObservation);
     expect(splitInvocationProblems).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/current matrix (?:source|slice) witness mismatch/)])
     );
     expect(splitInvocationProblems).toContain(
-      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0"
+      "current target release.m582 case witness f0589fc81ef309f34760347e7e4d020c921026eaee8b0b78c6e3c3c48f3d6f0b must identify one exact root-bound case node; found 0; observed "
     );
 
     const equivalentOriginDrift = replaceExactly(

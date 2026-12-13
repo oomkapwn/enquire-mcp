@@ -16,8 +16,22 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";import {
-  assertChannelVersionAdvance, assertMcpbAssetVersion, assertReleaseTagMatchesVersion, auditReleaseBodyFile, candidateRunIds, createReleaseBodyFile, evaluateConvergentCount, evaluateMcpbCandidateRun, evaluateMcpbReleaseState, evaluateReleaseChecks, extractReleaseBody, flattenPaginatedArrays, flattenPaginatedField, REQUIRED_RELEASE_CHECKS
+import { describe, expect, it } from "vitest";
+import {
+  assertChannelVersionAdvance,
+  assertMcpbAssetVersion,
+  assertReleaseTagMatchesVersion,
+  auditReleaseBodyFile,
+  candidateRunIds,
+  createReleaseBodyFile,
+  evaluateConvergentCount,
+  evaluateMcpbCandidateRun,
+  evaluateMcpbReleaseState,
+  evaluateReleaseChecks,
+  extractReleaseBody,
+  flattenPaginatedArrays,
+  flattenPaginatedField,
+  REQUIRED_RELEASE_CHECKS
 } from "../scripts/check-release-integrity.mjs";
 // @ts-expect-error — .mjs safety helpers have no declaration file; the release invariant exercises their pure contract.
 import {
@@ -70,8 +84,8 @@ import {
   SPLIT_VERIFY_STEP_NAMES
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "4d7503749ed9eed2882ac8539b19d7d7337d03ef6c88dacc8178a20aab833354";
-const SPLIT_PROJECTION_SHA256 = "6783eb3c80064fa4ecbb30d247e124c26ef95c0f7e8d454bdb532e3ad8b1c486";
+const SPLIT_FIXTURE_SHA256 = "b1c4a46830d751af4ca5b1221beffc705636198cfb755b63247c5173c04c1a5a";
+const SPLIT_PROJECTION_SHA256 = "396abf6335c6c06c2cbf496832a1f4d7333538410c1c3d2dfbd438425f35840e";
 const NPM_CI_CONTRACT_FIXTURE_SHA256 = "69e5f13bde5a016cde09e8037b6c6d3e225cca8c217912f0e6a07db8e44eaad7";
 
 interface WorkflowJob {
@@ -123,7 +137,7 @@ const GH_READ_HELPER_COUNT = 5;
 const GH_READ_API_CALL_COUNT = 41;
 const RELEASE_DEADLINE_ENV_BINDING_COUNT = 2;
 const RELEASE_FIXTURE_PROXY_UNSET_COUNT = 6;
-const RELEASE_HARDENED_SHELL_COUNT = 8;
+const RELEASE_HARDENED_SHELL_COUNT = 9;
 const RELEASE_SECRET_GITHUB_TOKEN_COUNT = 6;
 const RELEASE_SINGLETON_DECODER_COUNT = 2;
 const MCP_REGISTRY_STEP_NAME = "Publish exact stable manifest to MCP Registry with OIDC";
@@ -540,7 +554,7 @@ const RELEASE_TRANSACTION_EXPECTED_PROBLEM_RUNS: ReadonlyArray<readonly [problem
  * Pin the exact detector identity selected for every legacy GitHub Release transaction mutation.
  *
  * @param source - Complete release-integrity test source.
- * @returns Stable diagnostics; empty only for 76 direct literal records, one exact assertion loop, and
+ * @returns Stable diagnostics; empty only for 69 direct literal records, one exact assertion loop, and
  * its canonical detector binding.
  */
 function releaseTransactionExpectationIdentityProblems(source: string): string[] {
@@ -6137,11 +6151,7 @@ function releasePollProblems(workflow: string): string[] {
   // The npm-free release keeps exactly two jobs: `verify` assembles the handoff and `github_release`
   // publishes it. No npm publication and no MCP Registry job exists in that topology.
   const npmFreeRelease =
-    legacyPublish === null &&
-    npmPublish === null &&
-    mcpRegistry === null &&
-    verify !== null &&
-    githubRelease !== null;
+    legacyPublish === null && npmPublish === null && mcpRegistry === null && verify !== null && githubRelease !== null;
   const splitTopology = npmFreeRelease || splitRelease;
   const permissions = yamlRecord(document?.permissions) ?? {};
   const authorityPermissions = yamlRecord((splitTopology ? verify : legacyPublish)?.permissions) ?? {};
@@ -6494,12 +6504,11 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   }
   const releaseBodyStep = namedStep(steps, "Materialize bounded GitHub Release body");
   const releaseBodyRun = runBody(releaseBodyStep);
-  const preflightStep = namedStep(
-    steps,
+  const preflightStepName =
     splitJobs?.npmPublish === undefined && splitJobs !== null
       ? "Preflight existing GitHub release and every release asset"
-      : "Preflight existing GitHub release and every Basic asset before npm"
-  );
+      : "Preflight existing GitHub release and every Basic asset before npm";
+  const preflightStep = namedStep(steps, preflightStepName);
   const preflight = runBody(preflightStep);
   const prepareStep = namedStep(steps, "Prepare draft GitHub Release");
   const prepare = runBody(prepareStep);
@@ -6667,9 +6676,21 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     steps,
     "Publish exact npm tarball with Trusted Publishing or verify rerun"
   );
+  // The GitHub-only topology carries exactly six token-bearing shells (three in `verify`, three in
+  // `github_release`); only the handoff download never materializes a fresh GH config directory, so
+  // five of their bodies carry it and no npm publisher step may exist at all. A workflow that still
+  // publishes to npm or the MCP Registry keeps the ten-step inventory, six fresh configs and the npm
+  // lowercase pin block.
+  const splitPublishesToNpm =
+    splitJobs !== null && (splitJobs.npmPublish !== undefined || splitJobs.mcpRegistry !== undefined);
+  const expectedSplitTokenStepCount = splitPublishesToNpm ? 10 : 6;
+  const expectedFreshGithubConfigCount = splitPublishesToNpm ? 6 : 5;
+  const npmPublisherPinIsExact = splitPublishesToNpm
+    ? runBody(npmTrustedPublishingStep).includes(NPM_LOWERCASE_PIN_BLOCK)
+    : npmTrustedPublishingStep === undefined;
   const splitSecretStepEnvIsSealed =
     splitJobs !== null &&
-    splitTokenSteps.length === 10 &&
+    splitTokenSteps.length === expectedSplitTokenStepCount &&
     !workflow.includes("secrets.") &&
     checkoutSteps.length === 1 &&
     yamlRecord(checkout?.with)?.ref === `\${{ github.ref }}` &&
@@ -6692,8 +6713,8 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     splitTokenBodies.every(
       (stepBody) => stepBody.startsWith("set -euo pipefail\n") && stepBody.includes(LOWERCASE_PROXY_UNSET)
     ) &&
-    mutationMatchCount(splitTokenBodies.join("\n"), freshGithubConfig) === 6 &&
-    runBody(npmTrustedPublishingStep).includes(NPM_LOWERCASE_PIN_BLOCK);
+    mutationMatchCount(splitTokenBodies.join("\n"), freshGithubConfig) === expectedFreshGithubConfigCount &&
+    npmPublisherPinIsExact;
   if (splitJobs === null ? !legacySecretStepEnvIsSealed : !splitSecretStepEnvIsSealed) {
     problems.push(
       "token-bearing shells must clear inherited shell, loader, network, CA, Node, and GitHub config injection"
@@ -6764,14 +6785,18 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   const deterministicRecordsIndex = steps.findIndex(
     (step) => step.name === "Prepare deterministic Basic release records"
   );
-  const preflightStepIndex = steps.findIndex(
-    (step) => step.name === "Preflight existing GitHub release and every Basic asset before npm"
-  );
+  const preflightStepIndex = steps.findIndex((step) => step.name === preflightStepName);
   const npmPublicationIndex = steps.findIndex(
     (step) =>
       step.name === "Publish exact npm tarball with Trusted Publishing or verify rerun" ||
       step.name === "Publish with provenance or verify an exact prior publication"
   );
+  // The GitHub-only topology must not carry an npm publication step at all; every topology that still
+  // publishes to npm must run it after the deterministic preflight.
+  const npmPublicationOrderIsExact =
+    splitJobs !== null && !splitPublishesToNpm
+      ? npmPublicationIndex < 0
+      : npmPublicationIndex > preflightStepIndex;
   const releaseBodyEnvPins = {
     MCPB_RELEASE_BODY_PATH: `\${{ steps.release_body.outputs.path }}`,
     MCPB_RELEASE_BODY_SHA256: `\${{ steps.release_body.outputs.sha256 }}`,
@@ -6819,7 +6844,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     deterministicRecordsIndex >= 0 &&
     releaseBodyStepIndex > deterministicRecordsIndex &&
     preflightStepIndex > releaseBodyStepIndex &&
-    npmPublicationIndex > preflightStepIndex &&
+    npmPublicationOrderIsExact &&
     releaseBodyRun.startsWith("set -euo pipefail\nbuiltin umask 077\n") &&
     mutationMatchCount(releaseBodyRun, "release-body-create") === 1 &&
     releaseBodyRun.includes('release-body-create "$VERSION" "$RELEASE_BODY_PATH" < CHANGELOG.md') &&
@@ -7768,6 +7793,26 @@ function legacyMcpbContractProblems(inputs: {
     }) &&
     createHash("sha256").update(canonicalRemoteTagIdentityBody, "utf8").digest("hex") ===
       "1c4171ada2237d39b1bcbd02a23ce69a6db4ed3843421d865ebb8795b7bdba76";
+  const uploadStep = namedStep(releaseSteps, "Upload Basic MCPB asset, checksum, and provenance");
+  const uploadWrapper = runBody(uploadStep);
+  const uploadEnv = yamlRecord(uploadStep?.env);
+  const expectedReleaseTransactionFixture = normalizedReleaseTransactionFixture(inputs.releaseTransaction);
+  const releaseTransactionHasCanonicalLf =
+    inputs.releaseTransaction.endsWith("\n") && !inputs.releaseTransaction.endsWith("\n\n");
+  const releaseTransactionSnapshot = releaseTransactionHasCanonicalLf ? inputs.releaseTransaction.slice(0, -1) : "";
+  const releaseTransactionHash = createHash("sha256").update(releaseTransactionSnapshot, "utf8").digest("hex");
+  const releaseTransactionIsPinned =
+    releaseTransactionHasCanonicalLf &&
+    inputs.releaseTransaction.startsWith(`set -euo pipefail\n${LOWERCASE_PROXY_UNSET}\n`) &&
+    !inputs.releaseTransaction.includes("${{") &&
+    !inputs.releaseTransaction.includes("GH_TOKEN=") &&
+    !inputs.releaseTransaction.includes("GITHUB_ENV") &&
+    releaseTransactionFixture === expectedReleaseTransactionFixture &&
+    uploadWrapper === releaseTransactionWrapper(releaseTransactionHash) &&
+    uploadEnv?.MCPB_RELEASE_REPOSITORY === `\${{ github.repository }}` &&
+    uploadEnv?.MCPB_RELEASE_CHANNEL === `\${{ steps.dist_tag.outputs.tag }}` &&
+    uploadEnv?.MCPB_RELEASE_WORKFLOW_SHA === `\${{ github.workflow_sha }}` &&
+    uploadWrapper.length <= GITHUB_RUN_CHARACTER_LIMIT;
   if (
     !releaseTransactionIsPinned ||
     inputs.release.includes("npm run mcpb:build") ||
@@ -8242,9 +8287,7 @@ function mcpbSplitReleaseProblems(inputs: {
     !releaseWorkflow.includes("--draft") ||
     releaseWorkflow.includes(SPLIT_RELEASE_DIRECTIVE_PATH) ||
     SPLIT_FORBIDDEN_PUBLICATION_MARKERS.some((marker) => releaseWorkflow.includes(marker)) ||
-    allReleaseSteps.some((step) =>
-      SPLIT_FORBIDDEN_PUBLICATION_MARKERS.some((marker) => runBody(step).includes(marker))
-    )
+    allReleaseSteps.some((step) => SPLIT_FORBIDDEN_PUBLICATION_MARKERS.some((marker) => runBody(step).includes(marker)))
   ) {
     return fail("registry-release");
   }
@@ -8288,7 +8331,6 @@ function assertMcpRegistryTrackedManifestContract(serverSource: string, packageS
   for (const packageEntry of server.packages as Array<Record<string, unknown>>) {
     expect(packageEntry.version).toBe(pkg.version);
   }
-
 }
 
 describe("release identity and exact required-job gate", () => {
@@ -9481,7 +9523,7 @@ done`;
       "      - name: Materialize bounded GitHub Release body"
     );
     const releaseBodyPreflightStart = releaseBodyWorkflow.indexOf(
-      "      - name: Preflight existing GitHub release and every Basic asset before npm",
+      "      - name: Preflight existing GitHub release and every release asset",
       releaseBodyProducerStart
     );
     expect(releaseBodyProducerStart).toBeGreaterThanOrEqual(0);
@@ -9493,14 +9535,14 @@ done`;
       releaseBodyWorkflow.slice(releaseBodyPreflightStart);
     const releaseBodyWorkflowWithoutProducer =
       releaseBodyWorkflow.slice(0, releaseBodyProducerStart) + releaseBodyWorkflow.slice(releaseBodyPreflightStart);
+    const preflightStartWithoutProducer = releaseBodyWorkflowWithoutProducer.indexOf(
+      "      - name: Preflight existing GitHub release and every release asset"
+    );
     const lateReleaseBodyProducerStart = releaseBodyWorkflowWithoutProducer.indexOf(
       "      - name: Prepare draft GitHub Release"
     );
-    const npmPublicationStart = releaseBodyWorkflowWithoutProducer.indexOf(
-      "      - name: Publish exact npm tarball with Trusted Publishing or verify rerun"
-    );
-    expect(npmPublicationStart).toBeGreaterThan(releaseBodyProducerStart);
-    expect(lateReleaseBodyProducerStart).toBeGreaterThan(npmPublicationStart);
+    expect(preflightStartWithoutProducer).toBeGreaterThanOrEqual(0);
+    expect(lateReleaseBodyProducerStart).toBeGreaterThan(preflightStartWithoutProducer);
     const lateReleaseBodyProducer =
       releaseBodyWorkflowWithoutProducer.slice(0, lateReleaseBodyProducerStart) +
       releaseBodyProducerBlock +
@@ -12384,10 +12426,10 @@ done`;
       ),
       replaceExactly(
         mcpbInputs.release,
-        '          node scripts/npm-package-artifact.mjs verify \\\n' +
+        "          node scripts/npm-package-artifact.mjs verify \\\n" +
           '            npm-package/npm-package-manifest.json "$FULL_ASSET" \\\n' +
           '            "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"',
-        '          node scripts/npm-package-artifact.mjs verify \\\n' +
+        "          node scripts/npm-package-artifact.mjs verify \\\n" +
           '            npm-package/attacker-manifest.json "$FULL_ASSET" \\\n' +
           '            "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"'
       ),
@@ -14329,7 +14371,7 @@ done`;
     ).toContain(
       "release must reuse exact CI-gated MCPB bytes, re-verify them, and attach transparency records with checkout provenance"
     );
-    
+
     expect(
       mcpbContractProblems({
         ...mcpbInputs,

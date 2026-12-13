@@ -335,7 +335,7 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   },
   "release.m667": {
     caseNodeSha256: "d4ab24adba66307a373666d3ec737c564cab1ba2ddca7a45339be12eb9e48dfc",
-    logicalProjectionSha256: "ec4ee601ff1a197c085e70332e8702fcf38d188542464a9f5e0621b0d641cb1a",
+    logicalProjectionSha256: "62ad60d47e4239ef3769469eee0e1e977618f7b848d18683b0de57b6e39733d3",
     nodeSha256: "fd23a9714bc5e9d08d94a21e533d17906029f665def08e928b93e254ea67c9ba"
   },
   "release.m673": {
@@ -370,7 +370,7 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   },
   "release.m679": {
     caseNodeSha256: "a46e159b0101b43a177f97b61c51d64886b719ca0d2f1e7831a56c3c6d8820a7",
-    logicalProjectionSha256: "ed102b7064700fdf3bf8cd0f27c6ab15dcfaf5f185b1d0f79de22b3009a179e4",
+    logicalProjectionSha256: "2a0e7221c4886b4204d6415f254d4778c1557eafb11599bb20a2da07f9dcf8df",
     nodeSha256: "fd23a9714bc5e9d08d94a21e533d17906029f665def08e928b93e254ea67c9ba"
   },
   "release.m680": {
@@ -752,8 +752,8 @@ export const RELEASE_MUTATION_V3_UNCHANGED_OLD_IDS: readonly string[] = Object.f
 ]);
 
 /** Exhaustive 255-entry historical identity class removed from the current graph. */
-export const RELEASE_MUTATION_V3_RETIRED_IDENTITIES: readonly ReleaseMutationRetiredIdentityPlanEntry[] =
-  Object.freeze([
+export const RELEASE_MUTATION_V3_RETIRED_IDENTITIES: readonly ReleaseMutationRetiredIdentityPlanEntry[] = Object.freeze(
+  [
     {
       id: "release.m001",
       reason: "the identity text source no longer exists in the release workflow"
@@ -1806,7 +1806,8 @@ export const RELEASE_MUTATION_V3_RETIRED_IDENTITIES: readonly ReleaseMutationRet
       id: "release.m464",
       reason: "the npm publication and MCP Registry steps no longer exist in the release workflow"
     }
-  ]);
+  ]
+);
 
 const SPLIT_RELEASE_CONTRACT_PROBLEM =
   "split release jobs must preserve exact handoff, authority, publication, and stable-only registry semantics";
@@ -2148,7 +2149,7 @@ export const RELEASE_MUTATION_V3_NEW_IDENTITIES: readonly ReleaseMutationNewIden
   ),
   splitReleaseIdentity(
     "release.m703",
-    "54e72654c84f62b2356b153202cfc15ccfc9df6bc0cab21ba9be1299e596f224",
+    "fcb6683c1ccdd56b1e3c3b8f5cb99a589bd6d1be688526d0b4db982ebf5772a9",
     "Full release archive gained an unbound canonical manifest negative root"
   ),
   splitReleaseIdentity(

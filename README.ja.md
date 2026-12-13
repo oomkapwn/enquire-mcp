@@ -80,7 +80,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -108,9 +108,10 @@ Basic は **13 個の読み取り専用ツール**と **0 プロンプト**に�
 **完全なハイブリッドの威力が欲しい？** ハイブリッドの事前確認を完了してから起動します：
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -286,7 +287,7 @@ graph LR
 | **CI** | `release.yml` は **13 個のリリース gate** を直接列挙し、各 PR ですべて実行します（`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic`、`docker`）。固定された Windows hostile-filesystem job `test-windows` は追加の名前付き check-run で、`smoke` のブロッキング前提条件として推移的に強制されます。ブランチ保護は現在 **13 個すべて**を強制します（ブランチ保護スナップショットは 2026-08-21 にライブ確認）。`test-macos` は `continue-on-error` を持つ唯一のアドバイザリ job です。`docker` gate は image を build し、bounded CLI と MCP introspection probe を実行します。CodeQL は [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) により 2 つの独立した未保護分析を実行します。GitHub Release の公開前に `release.yml` がタグ付き SHA 上で直接列挙した 13 個の gate を再検証します。 |
 | **カバレッジ** | 行 ≥86% · ステートメント ≥82% · 関数 ≥75% · 分岐 ≥74%（ゲート付き） |
 | **リリース** | タグごとに GitHub Release 1 件 · semver · 次のリリース以降、各リリースで 8 つのアセットを公開（MCPB Basic バンドルと完全配布アーカイブ、それぞれに checksum、加えて content manifest、SBOM、第三者ライセンス、ビルド/リリースの来歴記録） |
-| **安定性** | v3.0+ semver 準拠 —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約 |
+| **安定性** | 安定版ライン v3.11.x は semver 準拠 —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約 |
 
 完全なスタンス：**[SECURITY.md](./SECURITY.md)** · 安定性サーフェス：**[STABILITY.md](./STABILITY.md)** · 脆弱性：`oomkapwn@gmail.com`。
 

@@ -45,7 +45,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:e882e1a1df7376efff6464b63fa3cb561af6d03a635bf709ddb310b71d73faab",
-        "to": "sha256:33c06030f44883050fb4bd0fd143f05c78441569f5c7dd3fed3495e72cfc44b8"
+        "to": "sha256:fd99f17c9d43205b703c5b5e8409c64289236f6420dbb79218dd195ff338ce64"
       }
     },
     {
@@ -199,7 +199,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:840565f130b057f31e4fb94be8d49065eb9c7f5e26a8af25c24dbd44e270e9e5"
+        "to": "sha256:528019e80adac07abc49b19e005259def77fa4e771a275d02c8101ba0f500220"
       }
     },
     {
@@ -210,7 +210,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:001f653fdea304f167faeeb80fc9c512053a964a236b831bbadf0afc1fa2f4e0",
-        "to": "sha256:02cb131760792c72868d08ba355bdfb5e335e007b77436b99b5a0e23c2bc1ec2"
+        "to": "sha256:c16026bef07b16b9745c372303d56cb718f1e069ad18a6ca60db22c3a65175d8"
       }
     }
   ],
@@ -1137,7 +1137,7 @@
       "reason": "release visibility wait mutation now uses the current fifteen-occurrence cardinality",
       "witness": {
         "from": "sha256:77710d37ccd8445db2c9be86e9747aee336beea2d0f5ec91e491393bda7a0272",
-        "to": "sha256:8956410ed61285313be8323efe9ce90a13bc57c47ce1292c8730ffb5669f6b41"
+        "to": "sha256:61f1950d1921ac15af258c7d5a04224ed6d222514c630bf7e4118e12283fd920"
       }
     },
     {
@@ -1200,7 +1200,7 @@
       "reason": "GitHub release transaction mutation now uses the current fifteen-occurrence cardinality",
       "witness": {
         "from": "sha256:be83ea167030d89c8a5603985d50e1694916a4f5ad2d39c62ba1dec9a8ded9d7",
-        "to": "sha256:98810d6c38d6d7d335a868d46461587299b16435dee105657d9c76600f75f426"
+        "to": "sha256:4b2b3c8719712ae9519b27e37036ed92c31f8aa4c9eb0e1e3b4aab2c0b22db37"
       }
     },
     {
@@ -2857,7 +2857,7 @@
     {
       "id": "release.m703",
       "reason": "Full release archive gained an unbound canonical manifest negative root",
-      "witness": "sha256:56fdac72ca848abe4080a07df9d269438a107bf30aa22167df4817e03c16fb18"
+      "witness": "sha256:31a04359d2124b75a33f88487d3be9aa02cde3d3ddd0eb45e814ae2fce134b7d"
     },
     {
       "id": "release.m704",
@@ -2876,8 +2876,8 @@
     }
   ],
   "current": {
-    "matrixSourceSha256": "ba6aa1e032802da15397c8e5d55b6ffd1472c6ecde4409f6e8462bfa3a5a2402",
-    "matrixSliceSha256": "67cbedef2818490c64c1f6284467b6d03fda64bfc5d55ea4b071342103773de0",
+    "matrixSourceSha256": "d053d175c5ac05beb92716c234e2a9b75a273d0e9d9f61831a32c1d771c2f5fa",
+    "matrixSliceSha256": "34f97756030b35689e2ba72b5cde1150b9bfb0f330dcbb2975ced30c0cc502b4",
     "legacyCount": 330,
     "declarativeCount": 0,
     "sourceCount": 27,

@@ -80,7 +80,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ```bash
 # Basic — open the MCPB Basic bundle from the GitHub Release in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive from the same GitHub Release, then install its dependencies
+# Full — install the full distribution archive from the same GitHub Release into a separate project
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -108,9 +108,10 @@ Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、�
 **想要完整的混合检索能力？** 完成混合模式预检后再启动：
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz   # full distribution archive from the GitHub Release
-cd package && pnpm install --prod           # dependencies are installed from the public registry
-pnpm link --global                          # makes the `enquire-mcp` CLI resolvable
+mkdir enquire-mcp-full && cd enquire-mcp-full        # separate consumer project, not the unpacked archive
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz   # archive + its registry dependencies
+export PATH="$PWD/node_modules/.bin:$PATH"           # makes the `enquire-mcp` CLI resolvable in this shell
 enquire-mcp --version
 # recommended: preview first, then explicitly apply the same package-coherent plan
 enquire-mcp first-run --tier hybrid --client claude-desktop --vault <path>
@@ -286,7 +287,7 @@ graph LR
 | **CI** | `release.yml` 直接列出 **13 项发布门禁**，且每个 PR 都会运行：`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic` 和 `docker`。固定的 Windows hostile-filesystem job `test-windows` 是一个额外的具名 check-run，并作为 `smoke` 的阻断性前置条件被间接强制。当前分支保护已强制全部 **13 项**（分支保护快照在线核验于 2026-08-21）。`test-macos` 是唯一带 `continue-on-error` 的指导性 job。`docker` 门禁会构建镜像并执行有界的 CLI 与 MCP 自省探测；CodeQL 通过 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) 运行两项独立且未受保护的分析。发布 GitHub Release 前，`release.yml` 会在带 tag 的 SHA 上重新核验其直接列出的全部 13 项门禁。 |
 | **覆盖率** | 行 ≥86% · 语句 ≥82% · 函数 ≥75% · 分支 ≥74%（已设门禁） |
 | **构建发布** | 每个 tag 发布一个 GitHub Release · 语义化版本 · 从下一个版本起，每个版本发布 8 个资产（MCPB Basic 捆绑包与完整分发归档，各自带 checksum，另有 content manifest、SBOM、第三方许可证清单和构建/发布来源记录） |
-| **稳定性** | v3.0+ 语义化版本约束——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约 |
+| **稳定性** | 稳定版线 v3.11.x 受语义化版本约束——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约 |
 
 完整安全模型见 **[SECURITY.md](./SECURITY.md)** · 稳定性边界见 **[STABILITY.md](./STABILITY.md)** · 漏洞反馈：`oomkapwn@gmail.com`。
 

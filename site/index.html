@@ -278,7 +278,7 @@
           </div>
           <div class="proof-note">
             <span class="proof-note-mark" aria-hidden="true">✓</span>
-            <p><strong>Verified release assets.</strong> Every GitHub Release publishes 8 assets — the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record.</p>
+            <p><strong>Verified release assets.</strong> Every GitHub Release from the next tag onward publishes 8 assets — the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record. The already-published <code>v4.0.0-rc.9</code> release predates that workflow and carries the 6 Basic assets only.</p>
             <a href="https://github.com/oomkapwn/enquire-mcp/releases">Get the release</a>
           </div>
         </div>
@@ -338,29 +338,29 @@
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude" data-panel="claude">
-              <p>Install and connect Claude Code in two commands:</p>
-              <pre><code id="command-claude"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
-<span class="prompt">$</span> claude mcp add obsidian -- enquire-mcp serve --vault /absolute/path/to/vault</code></pre>
+              <p>Install, then copy-and-run the generated <code>claude mcp add</code> command:</p>
+              <pre><code id="command-claude"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
+<span class="prompt">$</span> enquire-mcp configure --client claude-code --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-claude">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-vscode" aria-labelledby="tab-vscode" data-panel="vscode" hidden>
               <p>Generate VS Code’s official native review-and-install URI:</p>
-              <pre><code id="command-vscode"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
+              <pre><code id="command-vscode"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --client vscode --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-vscode">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" data-panel="codex" hidden>
               <p>Generate the exact <code>codex mcp add</code> command and TOML fallback:</p>
-              <pre><code id="command-codex"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
+              <pre><code id="command-codex"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --client codex --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-codex">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" data-panel="other" hidden>
               <p>Print reviewed config for Claude Desktop, Cursor, Windsurf, HTTP, or every client:</p>
-              <pre><code id="command-other"><span class="prompt">$</span> tar -xzf enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; cd package &amp;&amp; pnpm install --prod
+              <pre><code id="command-other"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-other">Copy commands</button>
             </div>

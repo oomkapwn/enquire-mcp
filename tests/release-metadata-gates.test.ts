@@ -350,7 +350,7 @@ describe("release metadata schema gates", () => {
       npmPackagePipelineProblems({
         ...pipelineInputs,
         release: insertReleaseStep(
-          "        env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: node scripts/publish.mjs\n"
+          `        env:\n          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}\n        run: node scripts/publish.mjs\n`
         )
       })
     ).toContain("release must not read a publish secret");

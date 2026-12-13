@@ -20,10 +20,11 @@ From a GitHub Release:
 
 ```bash
 # Basic — open enquire-mcp-basic-<version>.mcpb in a compatible MCPB host (Node.js 22.13+)
-# Full — unpack the full distribution archive and install its dependencies
-tar -xzf enquire-mcp-full-<version>.tgz
-cd package && pnpm install --prod
-pnpm link --global
+# Full — install the full distribution archive into a separate consumer project
+mkdir enquire-mcp-full && cd enquire-mcp-full
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp serve --vault <path>
 ```
 

@@ -249,9 +249,10 @@ freshness, document coverage, agent workflows, privacy controls, and a
 production release discipline—install enquire-mcp.
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz
-cd package && pnpm install --prod
-pnpm link --global
+mkdir enquire-mcp-full && cd enquire-mcp-full
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
@@ -331,9 +332,10 @@ live proof surfaces instead.
 For a guided, review-before-save client configuration:
 
 ```bash
-tar -xzf enquire-mcp-full-<version>.tgz
-cd package && pnpm install --prod
-pnpm link --global
+mkdir enquire-mcp-full && cd enquire-mcp-full
+npm init -y
+npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"
 ```
 
@@ -423,9 +425,10 @@ subcommand is omitted; a configuration without `--vault` is not working.
 > A minimal setup is:
 >
 > ```bash
-> tar -xzf enquire-mcp-full-<version>.tgz
-> cd package && pnpm install --prod
-> pnpm link --global
+> mkdir enquire-mcp-full && cd enquire-mcp-full
+> npm init -y
+> npm install /absolute/path/to/enquire-mcp-full-<version>.tgz
+> export PATH="$PWD/node_modules/.bin:$PATH"
 > enquire-mcp configure --client claude-desktop --vault "/absolute/path/to/vault"
 > ```
 >

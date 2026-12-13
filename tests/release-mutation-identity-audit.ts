@@ -336,8 +336,8 @@ const MATRIX_TITLE = "keeps release.yml wired to the shared evaluator and an exa
 const SOURCE_COMMIT = "8420e2fca3ed0dac994859a9e9a30b933d5ddf9e";
 const MATRIX_SOURCE_SHA256 = "3fa0b67411e2fc0f4d7c6bce6075ba91eb25edc19a210b5c2f8dd408def6e18b";
 const MATRIX_SLICE_SHA256 = "caca0093c744df9f6c6cdd0e8200fd8df45052e784297079887ea48686c5e07f";
-const CURRENT_HYBRID_SOURCE_SHA256 = "ba6aa1e032802da15397c8e5d55b6ffd1472c6ecde4409f6e8462bfa3a5a2402";
-const CURRENT_HYBRID_MATRIX_SLICE_SHA256 = "67cbedef2818490c64c1f6284467b6d03fda64bfc5d55ea4b071342103773de0";
+const CURRENT_HYBRID_SOURCE_SHA256 = "d053d175c5ac05beb92716c234e2a9b75a273d0e9d9f61831a32c1d771c2f5fa";
+const CURRENT_HYBRID_MATRIX_SLICE_SHA256 = "34f97756030b35689e2ba72b5cde1150b9bfb0f330dcbb2975ced30c0cc502b4";
 const IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
 const MUTATION_MATCH_COUNT_NODE_SHA256 = "5e57cd7a2f1dd60cc4bda3b10c4a7e906f7e5b9604902eff5e54f20bd0c8f49d";
 interface ReleaseOraclePinSet {
@@ -2222,8 +2222,7 @@ function expandDeclarativeExecutionEvents(
 
   // A retired declarative layer contributes no cases and no execution events, so its schedule is
   // vacuously complete. The reviewed expansion semantics below keep the non-empty shape honest.
-  const scheduleComplete =
-    cases.length === 0 ? cursor === 0 : state === "complete" && cursor === cases.length;
+  const scheduleComplete = cases.length === 0 ? cursor === 0 : state === "complete" && cursor === cases.length;
   if (problems.length === 0 && !scheduleComplete) {
     problems.push(
       `release mutation hybrid declarative execution schedule must terminate complete at cursor ${cases.length}; ` +

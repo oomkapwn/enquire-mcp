@@ -707,7 +707,9 @@ function hybridOnboardingProblems(
   for (const flag of requiredServeFlags) {
     if (!serveLine.includes(flag)) problems.push(`serve missing ${flag}`);
   }
-  if (markdown.includes(`npx -y @oomkapwn/enquire-mcp@${previewVersion} setup`)) {
+  // v4 PR A: npm is no longer a distribution channel, so no npx form of the package may appear in
+  // the onboarding sequence — with or without a version suffix.
+  if (markdown.includes("npx -y @oomkapwn/enquire-mcp")) {
     problems.push("npx-only preflight can drift physical cache roots");
   }
   return problems;
@@ -3796,7 +3798,9 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const stalePrompts = replaceExactly(english, "**0 prompts**", "**1 prompt**", 1);
     expect(stalePrompts).not.toBe(english);
     expect(mcpbDocumentationProblems(stalePrompts, contract, fullExpectations)).toContain("MCPB prompt count drift");
-    const staleNode = replaceExactly(english, "Node.js 22.13", "Node.js 22.12", 1);
+    // v4 PR A: the quick-start comment and the Basic paragraph both name the Node floor, and the
+    // detector reads every MCPB-mentioning region, so the control must drift both occurrences.
+    const staleNode = replaceAllExactly(english, "Node.js 22.13", "Node.js 22.12", 2);
     expect(staleNode).not.toBe(english);
     expect(mcpbDocumentationProblems(staleNode, contract, fullExpectations)).toContain("MCPB Node floor drift");
     const staleStatus = replaceExactly(english, "MCPB Basic", "Planned MCPB Basic static checkpoint", 1);
@@ -4325,7 +4329,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
             "      - name: Authenticate\n" +
               "        run: echo authenticated\n" +
               "        env:\n" +
-              "          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n" +
+              `          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}\n` +
               "      - name: Download and verify exact release handoff\n"
           ),
           problem: /jobs\.github_release must not reference repository secrets/u
@@ -4334,8 +4338,8 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
           label: "broken verify -> github_release gate",
           source: replaceExactly(
             releaseWorkflow,
-            "    if: ${{ !cancelled() && needs.verify.result == 'success' }}",
-            "    if: ${{ !cancelled() }}"
+            `    if: \${{ !cancelled() && needs.verify.result == 'success' }}`,
+            `    if: \${{ !cancelled() }}`
           ),
           problem: /jobs\.github_release must run only after a successful verify job/u
         }
@@ -4631,7 +4635,8 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const stale =
       "enquire-mcp setup --vault <path>\n" +
       "enquire-mcp serve --vault <path> --persistent-index\n" +
-      "enquire-mcp doctor --vault <path>\n";
+      "enquire-mcp doctor --vault <path>\n" +
+      "npx -y @oomkapwn/enquire-mcp@4.0.0-rc.9 setup\n";
     const problems = hybridOnboardingProblems(stale, DEFAULT_RERANKER_ALIAS, hybridFlags);
     expect(problems).toContain("missing reranker cache");
     expect(problems).toContain("missing tiered doctor");
@@ -4643,6 +4648,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     expect(problems).toContain("hybrid commands out of order");
     expect(problems).toContain("serve missing --enable-reranker");
     expect(problems).toContain("serve missing --use-hnsw");
+    expect(problems).toContain("npx-only preflight can drift physical cache roots");
   });
 
   it("package.json description reranker-model count matches RERANKER_MODELS catalog", async () => {

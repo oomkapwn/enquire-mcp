@@ -601,7 +601,6 @@ jobs:
           ")
           echo "tag=$CHANNEL" >> "$GITHUB_OUTPUT"
           echo "Publishing $VERSION on the GitHub $CHANNEL channel"
-          fi
       - name: Prepare deterministic Basic release records
         env:
           BUILD_CI_RUN_ID: ${{ steps.mcpb_candidate.outputs.build_run_id }}
@@ -657,6 +656,7 @@ jobs:
             writeFileSync(output, `${JSON.stringify(provenance, null, 2)}\n`);
           '
       - name: Prepare deterministic Full release archive
+        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
         env:
           BUILD_CI_RUN_ID: ${{ steps.mcpb_candidate.outputs.build_run_id }}
           NPM_BUILD_RUN_ATTEMPT: ${{ steps.mcpb_candidate.outputs.npm_build_run_attempt }}

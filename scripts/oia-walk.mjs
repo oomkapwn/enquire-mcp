@@ -435,7 +435,7 @@ walk("scripts", ".sh", (file) => {
         file,
         i + 1,
         line.trim().slice(0, 140),
-        "The release workflow publishes only GitHub Release assets and emits no signed build provenance, so a current-state signed-provenance or SLSA-level claim is unenforced. Remove it, or frame it as history (for example \"npm-published versions up to v4.0.0-rc.3 carried …\")."
+        'The release workflow publishes only GitHub Release assets and emits no signed build provenance, so a current-state signed-provenance or SLSA-level claim is unenforced. Remove it, or frame it as history (for example "npm-published versions up to v4.0.0-rc.3 carried …").'
       );
     }
   }
@@ -1333,7 +1333,7 @@ for (const docFile of DOCS_FILES_TO_SCAN) {
     ["publish-docs.yml#build", "476bc2a8aea0d3def4c805b616058ba0c4aea7f9d940e73a5d9da4b5b977cfba"],
     ["regenerate-lock.yml#regenerate", "5a7a0a09a89ee7c03d193825c673e1da4092c6f798850cdbd33abd7bf909571d"],
     ["release.yml#verify", "952c91c0f61cb1fcc51dd1d509408e60edf09154f9cce58398eb25a3a4618e0f"],
-    ["release.yml#github_release", "d69f1a4914329d4a64e4e78ca1d46240f6206f573e65e58ece1a8153cd0c2c72"],
+    ["release.yml#github_release", "d69f1a4914329d4a64e4e78ca1d46240f6206f573e65e58ece1a8153cd0c2c72"]
   ]);
   const expectedPreauditDigests = new Map([
     ["ci.yml#audit", "4df5b579cbd641a18492f14c12acf4c35174769e8646f1ed6de027eca130e9a3"],

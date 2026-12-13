@@ -35,7 +35,10 @@ const EXTERNAL_PUBLICATION_PROHIBITIONS = [
   },
   { pattern: /id-token:\s*write/u, problem: "release must not grant the OIDC id-token" },
   { pattern: /\bsecrets\./u, problem: "release must not read a publish secret" },
-  { pattern: /mcp-publisher|registry\.modelcontextprotocol\.io/u, problem: "release must not publish to the MCP Registry" }
+  {
+    pattern: /mcp-publisher|registry\.modelcontextprotocol\.io/u,
+    problem: "release must not publish to the MCP Registry"
+  }
 ];
 
 function record(value) {

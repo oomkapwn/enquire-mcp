@@ -119,20 +119,24 @@ export const SPLIT_RELEASE_ASSET_ASSIGNMENT_BODY = releaseAssetAssignment("", " 
  * The published Full archive is the canonical Linux archive bytes, and the manifest receipt
  * proves source SHA, run id, run attempt, digests and the packed inventory for it.
  */
-export const SPLIT_FULL_ARCHIVE_MANIFEST_BINDING = Object.freeze([
-  'cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"',
-  'node scripts/npm-package-artifact.mjs verify \\',
-  '  npm-package/npm-package-manifest.json "$FULL_ASSET" \\',
-  '  "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"'
-].join("\n"));
+export const SPLIT_FULL_ARCHIVE_MANIFEST_BINDING = Object.freeze(
+  [
+    'cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"',
+    "node scripts/npm-package-artifact.mjs verify \\",
+    '  npm-package/npm-package-manifest.json "$FULL_ASSET" \\',
+    '  "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"'
+  ].join("\n")
+);
 
 /** Exact canonical-manifest binding in raw workflow bytes. */
-export const SPLIT_FULL_ARCHIVE_MANIFEST_BINDING_BYTES = Object.freeze([
-  '          cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"',
-  '          node scripts/npm-package-artifact.mjs verify \\',
-  '            npm-package/npm-package-manifest.json "$FULL_ASSET" \\',
-  '            "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"'
-].join("\n"));
+export const SPLIT_FULL_ARCHIVE_MANIFEST_BINDING_BYTES = Object.freeze(
+  [
+    '          cp -- npm-package/enquire-mcp-npm.tgz "$FULL_ASSET"',
+    "          node scripts/npm-package-artifact.mjs verify \\",
+    '            npm-package/npm-package-manifest.json "$FULL_ASSET" \\',
+    '            "$SOURCE_SHA" "$BUILD_CI_RUN_ID" "$NPM_BUILD_RUN_ATTEMPT"'
+  ].join("\n")
+);
 
 /** Exact dependency edge of the GitHub Release job onto the verify job. */
 export const SPLIT_GITHUB_RELEASE_NEEDS = Object.freeze(["verify"]);
@@ -157,7 +161,7 @@ export const SPLIT_CONTRACT_SHA256 = Object.freeze({
   npmArtifactSource: "673b0c2ad935b052f348c7a63e8c1b464dd944520ebcfc62a238b5b4f29df0a8",
   entrypointSource: "31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b",
   githubTransactionSource: "5b6be503262df87fdff9c6534763cadd8b794ec74ef8d1eea76aabfa0a447103",
-  verifySteps: "2fabe8707b00d9e63a0a84162d49ae9a1ef7977a111d958b7ffe8bed7579e2ba",
+  verifySteps: "59a2c0a1d0d9db0d6920fe9c9b0f63465629c3d1ff05a43076427e193f870fb6",
   handoffAssembly: "7b7c814ed22e912b17a378312246f621339fc7768e8ce31dd514f6482ab3af3c",
   handoffDownload: "86f1e4d643035bfbeb2d7eb5554c45e31e9416ba72ef2152428731046c532832",
   githubPrepareRun: "7b616432321933651c08e5bbafec8613bcbb35fe0c497cc244f503b9772ceebe",

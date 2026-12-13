@@ -142,8 +142,8 @@ function baseQueryApiContractProblems(source: string): string[] {
 
 function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   const rc1Line = llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.1:**")) ?? "";
-  const rc7Line =
-    llms.split("\n").find((line) => line.startsWith("- **v4.0.0-rc.9 current persistence boundary:**")) ?? "";
+  const currentLine =
+    llms.split("\n").find((line) => line.startsWith("- **v4.0.0 current persistence boundary:**")) ?? "";
   const problems: string[] = [];
   if (!/on-disk persistence behavior remained compatible with v3 at that release/u.test(rc1Line)) {
     problems.push("llms.txt: rc.1 compatibility boundary missing");
@@ -151,14 +151,14 @@ function v4HistoryAttributionProblems(llms: string, context: string): string[] {
   if (/exact family suffix|format 4/iu.test(rc1Line)) {
     problems.push("llms.txt: later persistence break attributed to rc.1");
   }
-  if (!/exact family suffixes/u.test(rc7Line) || !/metadata format 4/u.test(rc7Line)) {
-    problems.push("llms.txt: current rc.9 persistence boundary missing");
+  if (!/exact family suffixes/u.test(currentLine) || !/metadata format 4/u.test(currentLine)) {
+    problems.push("llms.txt: current v4.0.0 persistence boundary missing");
   }
   if (!/v4\.0\.0-rc\.1[\s\S]{0,180}kept on-disk persistence formats compatible/u.test(context)) {
     problems.push("llms-ctx.txt: rc.1 compatibility boundary missing");
   }
-  if (!/current `v4\.0\.0-rc\.9`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
-    problems.push("llms-ctx.txt: current rc.9 persistence boundary missing");
+  if (!/current `v4\.0\.0`[\s\S]{0,300}exact family suffixes[\s\S]{0,180}metadata format 4/u.test(context)) {
+    problems.push("llms-ctx.txt: current v4.0.0 persistence boundary missing");
   }
   return problems;
 }
@@ -2077,9 +2077,20 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
     ).toEqual([
       "llms.txt: rc.1 compatibility boundary missing",
       "llms.txt: later persistence break attributed to rc.1",
-      "llms.txt: current rc.9 persistence boundary missing",
+      "llms.txt: current v4.0.0 persistence boundary missing",
       "llms-ctx.txt: rc.1 compatibility boundary missing",
-      "llms-ctx.txt: current rc.9 persistence boundary missing"
+      "llms-ctx.txt: current v4.0.0 persistence boundary missing"
+    ]);
+    // v4.0.0 stable: an otherwise-valid surface that still carries the retired rc.9 label must fail,
+    // so the current-boundary pin cannot silently regress to the prerelease wording.
+    expect(
+      v4HistoryAttributionProblems(
+        "- **v4.0.0-rc.1:** on-disk persistence behavior remained compatible with v3 at that release.\n- **v4.0.0-rc.9 current persistence boundary:** exact family suffixes and metadata format 4.",
+        "v4.0.0-rc.1 kept on-disk persistence formats compatible; the current `v4.0.0-rc.9` enforces exact family suffixes and metadata format 4."
+      )
+    ).toEqual([
+      "llms.txt: current v4.0.0 persistence boundary missing",
+      "llms-ctx.txt: current v4.0.0 persistence boundary missing"
     ]);
     expect(
       rollbackRecoveryAgentSurfaceProblems(
@@ -2473,7 +2484,7 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
       for (const marker of [
         "#1 OBSIDIAN MCP",
         "YOUR VAULT.",
-        "EVERY AGENT.",
+        "YOUR AGENTS.",
         "Fresh, cited AI memory. Read-only by default.",
         "Hybrid Markdown/PDF recall · Dataview/Bases tools.",
         "FRESHNESS-AWARE",
@@ -2552,7 +2563,7 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
       return problems;
     };
     expect(previewProblems(svg)).toEqual([]);
-    expect(previewProblems(replaceExactly(svg, "EVERY AGENT.", "ONE AGENT.", 1))).toContain("missing EVERY AGENT.");
+    expect(previewProblems(replaceExactly(svg, "YOUR AGENTS.", "ONE AGENT.", 1))).toContain("missing YOUR AGENTS.");
     expect(previewProblems(replaceExactly(svg, `>${actual}</text>`, `>${actual + 1}</text>`, 1))).toContain(
       `stale TESTS count ${actual + 1}`
     );
@@ -3535,8 +3546,10 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     expect(mcpbVersionProblems(readme, packageVersion)).toEqual([]);
     expect(mcpbVersionProblems(quickstart, packageVersion)).toEqual([]);
     // rc.7 extra-phase: acquisition docs must not advertise any of the three
-    // tagged-but-unpublished predecessors. The existing arity-6 NEGATIVE
-    // below still binds the live package.json version.
+    // tagged-but-unpublished predecessors. The arity-20 NEGATIVE below binds
+    // the live package.json version: the stable `4.0.0` string occurs 20 times
+    // in the English README, inside the current-release links and asset names
+    // and inside the retained `4.0.0-rc.9` / `4.0.0-rc.3` references.
     expect(readme).not.toContain("/releases/tag/v4.0.0-rc.4");
     expect(quickstart).not.toContain("/releases/tag/v4.0.0-rc.4");
     expect(readme).not.toContain("/releases/tag/v4.0.0-rc.5");
@@ -3568,7 +3581,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     for (const surface of ["STABILITY.md", "SECURITY.md", "docs/api.md", "llms.txt", "llms-ctx.txt"] as const) {
       expect(hnswFormatProblems(await read(surface), currentHnswFormat ?? "missing"), surface).toEqual([]);
     }
-    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 6), packageVersion)).toEqual([
+    expect(mcpbVersionProblems(replaceAllExactly(readme, packageVersion, "0.0.0-stale", 20), packageVersion)).toEqual([
       "release tag drift",
       "asset filename drift"
     ]);
@@ -3787,7 +3800,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
 
     const english = await read("README.md");
     const fullExpectations = { assetFilename: true, releaseTag: true } as const;
-    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 6);
+    const staleVersion = replaceAllExactly(english, contract.version, "0.0.0-stale", 20);
     expect(staleVersion).not.toBe(english);
     expect(mcpbDocumentationProblems(staleVersion, contract, fullExpectations)).toEqual(
       expect.arrayContaining(["MCPB version drift", "MCPB release tag drift", "MCPB asset filename drift"])

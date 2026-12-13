@@ -1,6 +1,6 @@
 # enquire-mcp — Roadmap
 
-> Public roadmap for **enquire-mcp**, the #1 Obsidian MCP for freshness-aware, cited AI memory backed by your own vault. Updated 2026-12-11 (`v4.0.0-rc.9`: the release candidate of the MCPB Basic bundle first introduced in `v4.0.0-rc.2` on the published `v4.0.0-rc.1` official-SDK-v2 foundation, behind a fail-closed 13-gate remote publication chain; the stable line remains v3.11.x).
+> Public roadmap for **enquire-mcp**, the #1 Obsidian MCP for freshness-aware, cited AI memory backed by your own vault. Updated 2026-12-13 (`v4.0.0`: the stable release of the MCPB Basic bundle first introduced in `v4.0.0-rc.2` on the published `v4.0.0-rc.1` official-SDK-v2 foundation, behind a fail-closed 13-gate remote publication chain; the stable line is v4.0.x).
 >
 > **North Star:** be — and confidently *stay* — the best project in its spheres (Obsidian MCP; local-first AI-memory layer) on **technology** and **reliability**. "Confidently" means every claim we make is one an external auditor or a privacy-conscious user can verify against the code.
 
@@ -8,7 +8,7 @@ This is the *public* roadmap. Per-release detail lives in [`CHANGELOG.md`](./CHA
 
 ---
 
-## Where we are (v3.11.x stable)
+## Where we are (v4.0.x stable)
 
 Already shipped and differentiating:
 
@@ -19,9 +19,9 @@ Already shipped and differentiating:
 - **Structured Obsidian documents** — Canvas parsing, Dataview-style LIST/TABLE queries, and supported Base-filter execution (no Obsidian process needed).
 - **PDFs blended into search** with `[page: N]` citations + Tesseract OCR for scanned docs.
 - **Forgetting-aware freshness** (v3.10) — every search hit carries `age_days` + a `stale` flag from the note's live mtime, the `obsidian_stale_notes` tool surfaces aged notes, and opt-in recency re-ranking (`--recency-weight` / `--stale-days`, default off) lets agents prefer fresher knowledge. This directly addresses stale-fact reuse; the 2026-07-24 pinned direct-peer sources do not document an equivalent retrieval control.
-- **Process maturity** — 2373 tests and 13 release-required CI checks (all 13 currently branch-protected; live snapshot verified 2026-10-04). The v4 line defines official-client protocol conformance, a three-OS packed-consumer aggregate, an MCPB Basic gate that consumes one exact Linux-built candidate on Linux, Windows, and macOS, and a Docker build/introspection gate before release. A pinned Windows hostile-filesystem and startup-interlock prerequisite fails the protected `smoke` context closed; the project also carries a semver-bound public surface, 12 state-driven OIA drift checks, and structural invariants. Signed npm build provenance (SLSA Build L2) was earned while npm publication was active; npm publication is now retired (npm publication retired — frozen history, no further versions), so no SLSA level is claimed any more.
+- **Process maturity** — 2373 tests and 13 release-required CI checks (all 13 currently branch-protected; live snapshot verified 2026-10-04). The v4 line defines official-client protocol conformance (official reference SDK client in CI; not a real-client verification), a three-OS packed-consumer aggregate, an MCPB Basic gate that consumes one exact Linux-built candidate on Linux, Windows, and macOS, and a Docker build/introspection gate before release. A pinned Windows hostile-filesystem and startup-interlock prerequisite fails the protected `smoke` context closed; the project also carries a semver-bound public surface, 12 state-driven OIA drift checks, and structural invariants. Signed npm build provenance (SLSA Build L2) was earned while npm publication was active; npm publication is now retired (npm publication retired — frozen history, no further versions), so no SLSA level is claimed any more.
 
-The **v4.0.0 preview** keeps those v3 activation, watcher-generation and mainstream local-filesystem hardlink guarantees while moving the public transports to official MCP SDK v2. Era-aware stdio and strict modern HTTP (`2026-07-28`) coexist with supported legacy clients from one registration factory; malformed modern claims never downgrade. Aggregate write tracking keeps shared persistence behind active modern/stdio work, and the new remote gates are defined to exercise the official client plus the packed public package across Linux, Windows and macOS. The single intentional programmatic break is the nominal SDK type returned by `buildMcpServer()`; tool/prompt/resource, CLI, privacy, write-gate and storage behavior remain compatible. The stable line remains v3.11.x pending the explicit stable-promotion decision; npm publication is retired and the npm package is frozen history.
+The **v4.0.0 stable line** keeps those v3 activation, watcher-generation and mainstream local-filesystem hardlink guarantees while moving the public transports to official MCP SDK v2. Era-aware stdio and strict modern HTTP (`2026-07-28`) coexist with supported legacy clients from one registration factory; malformed modern claims never downgrade. Aggregate write tracking keeps shared persistence behind active modern/stdio work, and the new remote gates are defined to exercise the official client plus the packed public package across Linux, Windows and macOS. The single intentional programmatic break is the nominal SDK type returned by `buildMcpServer()`; tool/prompt/resource, CLI, privacy, write-gate and storage behavior remain compatible. The stable line is v4.0.x (v3.11.x was the previous stable line); npm publication is retired and the npm package is frozen history.
 
 ## Current continuation — audit follow-ups
 
@@ -137,9 +137,10 @@ The capability gap is won; this closes the *visibility* gap. (Several items belo
 ## Tier 4 — Major contract and safe distribution
 
 - [x] **MCP 2026-07-28 + TypeScript SDK v2 (`4.0.0-rc.1`)** — the published major foundation has official modern/legacy handlers, no-downgrade routing, write-drain parity, and remote protocol-conformance and packed-consumer gates. This is the semver-major migration: inventory protocol/SDK changes, preserve the stable v3 contract where possible, publish an explicit compatibility matrix, and validate every release gate remotely. A hand-built “modern MCP” shim on SDK v1 is explicitly rejected.
-- [x] **First MCPB Basic bundle (`v4.0.0-rc.2`)** — exact v0.3 manifest pin, explicit vault selection, fixed 13-tool read-only allowlist, zero prompts, a Node.js 22.13+ host floor, no native/optional hybrid dependencies, logical content inventory, CycloneDX SBOM, third-party notices, and one CI-built candidate consumed through the official client on macOS, Windows, and Linux.
+- [x] **First MCPB Basic bundle (`v4.0.0-rc.2`)** — exact v0.3 manifest pin, explicit vault selection, fixed 13-tool read-only allowlist, zero prompts, a Node.js 22.13+ host floor, no native/optional hybrid dependencies, logical content inventory, CycloneDX SBOM, third-party notices, and one CI-built candidate consumed through the official client on macOS, Windows, and Linux (CI-level, official reference SDK client; not a real-client verification).
 - [x] **Fail-closed remote publication gate** — the exact final main/tag identity must pass every protocol, packed-package, MCPB Basic, and Docker lane plus the complete 13-context release gate before GitHub Release publication. Cross-platform runtime success is claimed only by those exact remote results; desktop GUI behavior is not.
-- [ ] **Maintainer UI acceptance and directory decision** — manually review
+- [ ] **Maintainer UI acceptance and directory decision** — not performed
+  for 4.0.0, which ships without real-client evidence; manually review
   installation/removal in a real compatible desktop host, then decide whether
   to submit the bundle to any public directory. Remote consumer evidence does
   not claim desktop UI acceptance, signing, or directory approval.

@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -10,11 +10,11 @@
 
 ### 🏆 AI मेमोरी के लिए #1 Obsidian MCP।
 
-**हर सत्र में संदर्भ दोबारा समझाना बंद करें। enquire-mcp Markdown और PDF/OCR पर hybrid search करता है; इसके structured tools Canvas को parse करते हैं, Dataview-style LIST/TABLE queries चलाते हैं और समर्थित Obsidian Base फ़िल्टर निष्पादित करते हैं। आपका ज्ञान हर MCP-संगत एजेंट के लिए cited, खोजने-योग्य memory बनता है।**
+**हर सत्र में संदर्भ दोबारा समझाना बंद करें। enquire-mcp Markdown और PDF/OCR पर hybrid search करता है; इसके structured tools Canvas को parse करते हैं, Dataview-style LIST/TABLE queries चलाते हैं और समर्थित Obsidian Base फ़िल्टर निष्पादित करते हैं। आपका ज्ञान cited, खोजने-योग्य memory बनता है। एक vault → एक ऐसा MCP सर्वर जिसे आपके एजेंट क्वेरी कर सकते हैं; Claude, Cursor, ChatGPT, Codex और OpenClaw कॉन्फ़िगरेशन उदाहरण हैं, सत्यापित क्लाइंट नहीं।**
 
 *मापा गया: BGE cross-encoder reranker एक [पुनरुत्पादनीय 60-क्वेरी ablation](./docs/benchmarks.md) पर सादे हाइब्रिड की तुलना में **+15.5 NDCG@10 / +24.7 MRR** जोड़ता है — पूरा आधुनिक IR स्टैक, जो उसी markdown को याद करता है जो **आपने** लिखी (उद्धृत, संपादन-योग्य), कभी कोई क्लाउड पैराफ़्रेज़ नहीं।*
 
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -39,7 +39,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## समाधान
 
-आपका Obsidian vault किसी भी MCP-संगत एजेंट के लिए **स्थायी, क्वेरी-योग्य दीर्घकालिक स्मृति** बन जाता है। एक बार इंस्टॉल करें — आपका ज्ञान तुरंत Claude Code, Claude Desktop, Cursor, ChatGPT कस्टम GPT, Codex, OpenClaw, और हर दूसरे MCP क्लाइंट से सुलभ हो जाता है। सादे markdown फ़ाइलें **जो आपकी अपनी हैं**, स्थानीय रूप से अनुक्रमित, पूरे आधुनिक IR स्टैक के साथ खोजी जाती हैं, और हर सत्र व हर मॉडल में याद की जाती हैं।
+आपका Obsidian vault आपके MCP एजेंट्स द्वारा क्वेरी की जा सकने वाली **स्थायी, क्वेरी-योग्य दीर्घकालिक स्मृति** बन जाता है। एक बार इंस्टॉल करें — आपका ज्ञान तुरंत Claude Code, Claude Desktop, Cursor, ChatGPT कस्टम GPT, Codex, OpenClaw और अन्य MCP क्लाइंट से सुलभ हो जाता है (ये कॉन्फ़िगरेशन उदाहरण हैं, सत्यापित क्लाइंट नहीं)। सादे markdown फ़ाइलें **जो आपकी अपनी हैं**, स्थानीय रूप से अनुक्रमित, पूरे आधुनिक IR स्टैक के साथ खोजी जाती हैं, और हर सत्र व हर मॉडल में याद की जाती हैं।
 
 **आपके लिखे ज्ञान पर आधारित, चैट से निकाला हुआ नहीं।** अधिकांश संवाद-मेमोरी प्रणालियाँ चैट से तथ्यों को निकालकर अलग स्टोर में रखती हैं। enquire-mcp उस ज्ञान से शुरू होता है जिसे आपने जानबूझकर लिखा: मूल `.md` नोट्स और उद्धरण सुरक्षित रहते हैं, इसलिए recall ऑडिट योग्य, संपादन योग्य और पोर्टेबल है—किसी और के डेटाबेस में छिपा हुआ अधूरा सार नहीं। एक local-first vault ही source of truth रहता है और serve के दौरान कोई cloud call नहीं होती।
 
@@ -51,7 +51,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 > 3. **`serve` के दौरान enquire द्वारा शुरू की गई outbound network calls शून्य।** q8 embedding मॉडल **आपकी मशीन पर** चलता है और उसी markdown को अनुक्रमित करता है जो **आपने** लिखी — इसीलिए यह एक स्पष्ट, एक-बार का स्थानीय डाउनलोड (~118 MB) है, न कि कोई क्लाउड API key। सामग्री केवल आपके जोड़े हुए MCP client को लौटाई जाती है; उस client या tunnel की data handling उसकी अपनी trust boundary है ([प्रवर्तित](./SECURITY.md), केवल आकांक्षात्मक नहीं)।
 > 4. **ताज़गी-सजग recall।** हर परिणाम बताता है कि नोट कितना पुराना है; वैकल्पिक recency re-ranking एजेंट को ताज़ा ज्ञान को प्राथमिकता देने और बासी तथ्यों को पुनः-सत्यापन हेतु चिह्नित करने देता है — भूलने-के-प्रति-सजग सीमांत, जो आपकी फ़ाइलों में पहले से मौजूद `mtime` पर बना है।
 
-**47 टूल · 19 MCP प्रॉम्प्ट · 2373+ यूनिट टेस्ट · 50+ भाषाएँ · v3.11.x स्थिर · semver-बाध्य · MIT · केवल GitHub Releases से वितरण।**
+**47 टूल · 19 MCP प्रॉम्प्ट · 2373+ यूनिट टेस्ट · 50+ भाषाएँ · v4.0.x स्थिर · semver-बाध्य · MIT · केवल GitHub Releases से वितरण।**
 
 ---
 
@@ -72,7 +72,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **नियंत्रण छोड़े बिना scale** | ✅ HNSW live updates, persistence, adaptive refill और int8 quantization |
 | **Production trust** | ✅ read-only default, privacy filters, authenticated HTTP, semver contracts, 2373 tests, 13 release gates और 8 सत्यापन योग्य GitHub Release assets (अगली रिलीज़ से) |
 
-**एक vault। हर agent। पूरा retrieval stack। कोई cloud lock-in नहीं।**
+**एक vault। आपके agents। पूरा retrieval stack। कोई cloud lock-in नहीं।**
 
 > रणनीतिक स्थिति: enquire-mcp आपके मौजूदा Obsidian vault पर [Karpathy-style LLM Wikis](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) का open-source backend है—ऐसा ज्ञान जो बढ़ता है और स्रोत तक traceable रहता है।
 
@@ -86,7 +86,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-किसी भी MCP क्लाइंट में जोड़ें:
+किसी MCP क्लाइंट में जोड़ें (नीचे कॉन्फ़िगरेशन उदाहरण दिए गए हैं):
 
 ```json
 {
@@ -101,7 +101,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### समीक्षा योग्य डेस्कटॉप बंडल चाहिए? MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) में `enquire-mcp-basic-4.0.0-rc.9.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ उपलब्ध है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
+[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) में `enquire-mcp-basic-4.0.0.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ उपलब्ध है — यह 4.0.0 का रिलीज़ कैंडिडेट है। लिंक किया गया GitHub Release प्रकाशित होने पर डाउनलोड उपलब्ध होगा; तब तक प्रकाशित [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) `enquire-mcp-basic-4.0.0-rc.9.mcpb` देता है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
 
 Basic में ठीक **13 read-only tools** और **0 prompts** हैं: कोई write, persistent index, model, PDF/OCR या watcher नहीं। वास्तविक desktop GUI, signing, directory approval और catalog की maintainer validation अभी बाकी है। serve करते समय enquire कोई outbound call शुरू नहीं करता, लेकिन मांगा गया note text जुड़े MCP client तक जाता है और उसकी privacy terms के अधीन होता है।
 
@@ -176,7 +176,7 @@ bearer auth के साथ टनल के माध्यम से `serve-h
 <details>
 <summary><b>OpenClaw / Codex / कोई अन्य MCP क्लाइंट</b></summary>
 
-वही `enquire-mcp serve --vault <path>` कमांड किसी भी MCP-संगत क्लाइंट के लिए काम करती है। सर्वर एंट्री कहाँ डालनी है, यह जानने के लिए क्लाइंट के अपने MCP-कॉन्फ़िग दस्तावेज़ देखें, फिर ऊपर दिए गए किसी भी प्रॉम्प्ट का उपयोग करें।
+वही `enquire-mcp serve --vault <path>` कमांड MCP-संगत क्लाइंटों के लिए कॉन्फ़िगरेशन का रूप है। सर्वर एंट्री कहाँ डालनी है, यह जानने के लिए क्लाइंट के अपने MCP-कॉन्फ़िग दस्तावेज़ देखें, फिर ऊपर दिए गए किसी भी प्रॉम्प्ट का उपयोग करें।
 
 </details>
 
@@ -196,7 +196,7 @@ bearer auth के साथ टनल के माध्यम से `serve-h
 
 ## 🧠 उपयोग के मामले
 
-**1 — AI एजेंट्स के लिए दीर्घकालिक स्मृति।** अपने Obsidian vault को किसी भी MCP-संगत एजेंट (Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw) में जोड़ें। एजेंट के पास अब आपके लिखे हर मीटिंग नोट, जर्नल प्रविष्टि, शोध लॉग और निर्णय दस्तावेज़ पर टिकाऊ, सिमेंटिक recall होता है — सत्रों, मॉडलों और प्रदाताओं के पार। किसी vendor की built-in memory के विपरीत, आपका ज्ञान किसी एक विक्रेता के क्लाउड में बंद नहीं होता; यह सादे markdown में रहता है जो आपका अपना है और जिसे आप स्वतंत्र रूप से माइग्रेट कर सकते हैं।
+**1 — AI एजेंट्स के लिए दीर्घकालिक स्मृति।** अपने MCP-संगत एजेंट को अपने Obsidian vault की ओर इशारा कराएँ (कॉन्फ़िगरेशन उदाहरण: Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw)। एजेंट के पास अब आपके लिखे हर मीटिंग नोट, जर्नल प्रविष्टि, शोध लॉग और निर्णय दस्तावेज़ पर टिकाऊ, सिमेंटिक recall होता है — सत्रों, मॉडलों और प्रदाताओं के पार। किसी vendor की built-in memory के विपरीत, आपका ज्ञान किसी एक विक्रेता के क्लाउड में बंद नहीं होता; यह सादे markdown में रहता है जो आपका अपना है और जिसे आप स्वतंत्र रूप से माइग्रेट कर सकते हैं।
 
 **2 — व्यक्तिगत ज्ञान-आधार / दूसरा दिमाग।** हाइब्रिड retrieval *किसी भी* शब्द-रचना के लिए, 50+ भाषाओं में से किसी में भी, सही नोट सामने लाता है। दो साल पुरानी रूसी-भाषा जर्नल प्रविष्टि के बारे में अंग्रेज़ी में पूछें, सही हिट पाएँ। Wikilink ग्राफ़-बूस्ट केवल बराबर RRF scores के बीच candidate-set wikilink in-degree से tie-break करता है। GraphRAG-light विषयगत समुदायों को सामने लाता है — उन संबंधों की खोज करें जिन्हें बनाना आप भूल गए थे। PDF `[page: N]` उद्धरणों के साथ खोज में घुल-मिल जाते हैं ताकि शोध-पत्र और मीटिंग ट्रांसक्रिप्ट प्रथम-श्रेणी स्मृति बन जाएँ।
 
@@ -253,7 +253,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE cross-encoder (मापा गया +15.5 NDCG@10) |
 | **5** | + `--use-hnsw` | + persisted HNSW के साथ approximate nearest-neighbor retrieval |
 | **6** | + `--include-pdfs` | + उपरोक्त सभी में घुले PDF |
-| **7** | `serve-http --bearer-token …` | + रिमोट MCP (Claude.ai वेब, ChatGPT, Cursor HTTP, मोबाइल) |
+| **7** | `serve-http --bearer-token …` | + HTTP पर रिमोट MCP (क्लाइंट कॉन्फ़िगरेशन उदाहरण: Claude.ai वेब, ChatGPT, Cursor HTTP, मोबाइल) |
 
 ---
 
@@ -291,7 +291,7 @@ graph LR
 | **CI** | `release.yml` सीधे **13 release gates** सूचीबद्ध करता है, और हर PR पर ये सभी चलते हैं: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, और `docker`। Pinned Windows hostile-filesystem job `test-windows` एक अतिरिक्त named check-run है, जिसे `smoke` की blocking prerequisite के रूप में transitively लागू किया जाता है। Branch protection अब सभी **13** को लागू करता है (branch-protection snapshot 2026-08-21 को live-verified)। `test-macos` `continue-on-error` वाला एकमात्र सलाहकारी job है। `docker` gate image बनाता है और bounded CLI तथा MCP introspection probes चलाता है; CodeQL [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) के जरिए दो अलग unprotected analysis चलाता है। GitHub Release प्रकाशित करने से पहले `release.yml` tagged SHA पर सीधे सूचीबद्ध सभी 13 gates की फिर जाँच करता है। |
 | **कवरेज** | लाइनें ≥86% · statements ≥82% · functions ≥75% · branches ≥74% (gated) |
 | **रिलीज़** | हर tag पर एक GitHub Release · semver · अगली रिलीज़ से हर रिलीज़ में 8 प्रकाशित assets (MCPB Basic बंडल और पूर्ण वितरण आर्काइव, दोनों अपने checksum के साथ, साथ में content manifest, SBOM, third-party licenses और build/release provenance record) |
-| **स्थिरता** | स्थिर पंक्ति v3.11.x semver-बाध्य है — हर CLI flag, टूल नाम, MCP resource, prompt, निर्यातित symbol एक अनुबंध है |
+| **स्थिरता** | 4.0.0 से v4.0.x semver-बाध्य स्थिर पंक्ति है — हर CLI flag, टूल नाम, MCP resource, prompt, निर्यातित symbol एक अनुबंध है; v3.11 पिछली स्थिर पंक्ति थी और अब यह जमा हुआ (frozen) npm इतिहास है |
 
 पूर्ण सुरक्षा-रुख: **[SECURITY.md](./SECURITY.md)** · स्थिरता सतह: **[STABILITY.md](./STABILITY.md)** · भेद्यताएँ: `oomkapwn@gmail.com`।
 
@@ -309,7 +309,7 @@ graph LR
 
 **भाषाएँ?** डिफ़ॉल्ट embedder `paraphrase-multilingual-MiniLM-L12-v2` (50+ भाषाएँ) है, जिसे रूसी + अंग्रेज़ी bilingual vaults पर end-to-end सत्यापित किया गया है। डिफ़ॉल्ट cross-encoder reranker `rerank-bge` (English-only; end-to-end सत्यापित एकमात्र catalog alias) है; multilingual reranker aliases अभी transformers.js tokenizer compatibility check में विफल होते हैं। CJK / थाई / खमेर tokenization के लिए `Intl.Segmenter` उपयोग होता है।
 
-**रिमोट चला सकते हैं?** हाँ — `serve-http` उसी सर्वर को [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) पर उजागर करता है। HTTPS के लिए Tailscale Funnel या Cloudflare Tunnel के पीछे रखें। claude.ai वेब, ChatGPT कस्टम GPT, Cursor HTTP मोड, मोबाइल MCP क्लाइंट के साथ काम करता है। देखें **[docs/http-transport.md](./docs/http-transport.md)**।
+**रिमोट चला सकते हैं?** हाँ — `serve-http` उसी सर्वर को [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) पर उजागर करता है। HTTPS के लिए Tailscale Funnel या Cloudflare Tunnel के पीछे रखें। रिमोट MCP ट्रांसपोर्ट — claude.ai वेब, ChatGPT कस्टम GPT, Cursor HTTP मोड और मोबाइल MCP क्लाइंट जैसे क्लाइंटों के लिए (कॉन्फ़िगरेशन उदाहरण)। देखें **[docs/http-transport.md](./docs/http-transport.md)**।
 
 ---
 

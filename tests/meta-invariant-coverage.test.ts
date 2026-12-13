@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 52, sha256: "5f3ef89e8618606e11b5afc399b50047fbcf6cf15d5259710817d2c5251b159b" }
+    { count: 52, sha256: "a4e4bb1ebbdf9a4d39aca86a8404957ec587330a0183d9c30a9bd1872341689a" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -338,7 +338,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     { count: 79, sha256: "1fbe3e5b9771c5b7833180a7fa839286a2834bbb4f4bc3c997a4ee225a8df823" }
   ],
   ["ocr-admission.test.ts", { count: 2, sha256: "90087510a75587d7bc1e3f94812692b128d5466f4aba05638305fa2815809faa" }],
-  ["pages.test.ts", { count: 53, sha256: "995c836ee80dac86fc30cee8689867eee07dda722be07a9bdc1fe2fdf0d08792" }],
+  ["pages.test.ts", { count: 53, sha256: "de35eafef7713a01bbac0b16a6b212a1c9216a047969ab4c010fc913fcbe2f47" }],
   [
     "prepare-deps-failfast.test.ts",
     { count: 1, sha256: "2a19343d6f9170babadb5554d0ec29a0dc115e05a00f71bf50216a3361b4328a" }
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
-  ["pdf OCR whitespace normalization", "406b7d57f5b21a3f928f0d0337ab698ceb313aa90c4a98dfd1891c0a8802c0ec"],
-  ["lifecycle whitespace normalization", "e28665c3dc522153f6d9d33ecf7b0c1f6241d8a106e7e59752eb89f22aa20ddb"],
-  ["release gate parenthesis unescape", "ca77fcb068adc0681bb1f79f8e1f1cf65cf17ec8ba30983bc8ba9e5bedd6aba7"],
+  ["pdf OCR quote normalization", "e70c127442fd05b8bcb6df88bfb255def694fdad61036284caaee45ebec925b4"],
+  ["pdf OCR whitespace normalization", "e70c127442fd05b8bcb6df88bfb255def694fdad61036284caaee45ebec925b4"],
+  ["lifecycle whitespace normalization", "985c10bc92ab07fcce1f628537bc43b6979097b93d15d9d90b63cfed6306893f"],
+  ["release gate parenthesis unescape", "f9f3d08904f1b2e341b7cb1c37cd0d6997ca3ef40cb704c706946aebf72c5117"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],

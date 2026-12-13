@@ -1,8 +1,9 @@
 // HTTP transport for enquire-mcp.
 //
 // v2.6.0 — remote-MCP support. Runs the MCP server over Streamable HTTP
-// (the protocol claude.ai web, ChatGPT, mobile clients, and Cursor's HTTP
-// mode all use). Four layers in front of the SDK transport:
+// (the protocol remote MCP clients such as claude.ai web, ChatGPT, mobile
+// clients and Cursor's HTTP mode use; configuration examples, not a
+// verified-client claim). Four layers in front of the SDK transport:
 //
 //   1. Origin admission — a present Origin must exactly match an explicit
 //      --cors-origin entry or the request fails with 403 before any route,
@@ -154,8 +155,9 @@ export interface HttpServeOptions extends ServeOptions {
    * sessions are keyed by the `Mcp-Session-Id` header, each session has
    * its own `McpServer` + `NodeStreamableHTTPServerTransport` pair, and
    * server-initiated notifications stream over a long-lived `GET /mcp`
-   * SSE connection. Required for ChatGPT custom GPT actions and other
-   * clients that expect persistent state across requests. Off by default
+   * SSE connection. Required by the ChatGPT custom GPT action shape and other
+   * clients that expect persistent state across requests (configuration
+   * example, not a verified-client claim). Off by default
    * (stateless mode is the right choice for short-running tools and
    * minimizes attack surface).
    */

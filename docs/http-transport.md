@@ -1,6 +1,6 @@
 # HTTP transport (remote MCP) — `enquire-mcp serve-http`
 
-> Available since v2.6.0. [Streamable HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) — the protocol Claude.ai web, ChatGPT, Cursor's HTTP mode, and most mobile MCP clients use to talk to a remote server. **v4 serves modern MCP `2026-07-28` and supported legacy 2025-era clients from the same tool/prompt/resource factory.** Modern HTTP is per-request; `--stateful` preserves sticky sessions and SSE/DELETE lifecycle for legacy clients that require them. See [Operational notes](#operational-notes) for the stateful-mode flag matrix.
+> Available since v2.6.0. [Streamable HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) — the protocol remote MCP clients such as claude.ai web, ChatGPT, Cursor's HTTP mode and most mobile MCP clients use to talk to a remote server (configuration examples, not a verification claim). **v4 serves modern MCP `2026-07-28` and supported legacy 2025-era clients from the same tool/prompt/resource factory.** Modern HTTP is per-request; `--stateful` preserves sticky sessions and SSE/DELETE lifecycle for legacy clients that require them. See [Operational notes](#operational-notes) for the stateful-mode flag matrix.
 
 The default `serve` subcommand runs over **stdio** — fast, secure, but local-only. `serve-http` runs the same server (same tools, same vault, same indexes) over **HTTP**, so an agent can reach it from a browser tab, a phone, or another machine.
 

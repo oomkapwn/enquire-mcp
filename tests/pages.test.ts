@@ -136,7 +136,7 @@ describe("GitHub Pages artifact", () => {
     expect(landing).toContain(`<span>Built from <code>${pkg.version}</code> · local-first · vendor-neutral</span>`);
     expect(landing).toContain('id="install"');
     expect(landing).toContain('id="compare"');
-    expect(landing).toContain("Your vault.<br>Every agent.<br><em>Fresh, cited memory.</em>");
+    expect(landing).toContain("Your vault.<br>Your agents.<br><em>Fresh, cited memory.</em>");
     expect(landing).toContain("Complete leadership standard");
     expect(landing).toContain("Reviewed 2026-07-30");
     expect(landing).toContain("<strong>19</strong><span>MCP prompts</span>");

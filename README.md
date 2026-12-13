@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -12,17 +12,17 @@
 
 ### 🏆 The #1 Obsidian MCP for freshness-aware, cited AI memory.
 
-<h2>Your vault. Every agent. Fresh, cited memory.</h2>
+<h2>Your vault. Your agents. Fresh, cited memory.</h2>
 
 **Turn the notes and documents you already own into durable agent memory that keeps its sources, exposes its age, and helps agents re-check stale facts — without locking context inside one model vendor.**
 
-**Markdown + PDF/OCR → local hybrid retrieval → paths, pages, age, and signal scores. Canvas + Dataview + Bases → precise structured tools. One vault → Claude, Cursor, ChatGPT, Codex, OpenClaw, and every MCP agent.**
+**Markdown + PDF/OCR → local hybrid retrieval → paths, pages, age, and signal scores. Canvas + Dataview + Bases → precise structured tools. One vault → one MCP server your agents can query; Claude, Cursor, ChatGPT, Codex and OpenClaw are configuration examples, not verified clients.**
 
 *Proof, not vibes: local BGE reranking adds **+15.5 NDCG@10 / +24.7 MRR** over plain hybrid on the [reproducible 60-query ablation](./docs/benchmarks.md).*
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
 [![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-trust)
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -53,7 +53,7 @@ Every new chat drops project history, decisions, research, and hard-won context.
 
 ## enquire-mcp turns Obsidian into the memory database for your agents
 
-One install turns your existing vault into a **persistent, queryable knowledge database** for any MCP-compatible agent. It indexes locally, retrieves across formats, ranks by lexical + semantic + graph evidence, and returns the source context an agent can cite. The original files remain readable and editable without enquire-mcp.
+One install turns your existing vault into a **persistent, queryable knowledge database** your MCP agents can query. It indexes locally, retrieves across formats, ranks by lexical + semantic + graph evidence, and returns the source context an agent can cite. The original files remain readable and editable without enquire-mcp.
 
 **Memory you own.** Most conversation-memory products extract facts from chats into a separate store. enquire-mcp starts from the knowledge you deliberately kept: Markdown, frontmatter, wikilinks, PDFs, Canvas, and Bases. Recall is grounded in source material rather than a hidden paraphrase.
 
@@ -69,7 +69,7 @@ One install turns your existing vault into a **persistent, queryable knowledge d
 > 5. **A clear data boundary.** enquire initiates zero outbound calls during serve and sends no telemetry. It returns requested context only to the MCP client you connect; that client's own privacy terms govern any later cloud processing. See the exact [privacy policy](./SECURITY.md#privacy-policy).
 > 6. **Vendor-neutral memory.** Your source knowledge remains in portable files. Switch agents or model providers without rebuilding a proprietary memory silo.
 
-**47 tools · 19 MCP prompts · 2373 declared test registrations · 50+ languages · v3.11.x stable + v4 SDK-v2 preview · semver-bound · MIT · GitHub Releases only.**
+**47 tools · 19 MCP prompts · 2373 declared test registrations · 50+ languages · v4.0.x stable · semver-bound · MIT · GitHub Releases only.**
 
 ---
 
@@ -109,7 +109,7 @@ Most alternatives solve one layer: an in-app similarity panel, a capable search 
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-Drop into any MCP client:
+Drop into an MCP client (configuration examples below):
 
 ```json
 {
@@ -124,7 +124,7 @@ Drop into any MCP client:
 
 ### Prefer a reviewable desktop bundle? Use MCPB Basic
 
-The [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` together with its checksum, inventory, SBOM, notices, and provenance. The bundle packages the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. Open it in that host, review the manifest, and choose the one vault directory the host may expose.
+The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices, and provenance — 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the published [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb`. The bundle packages the server JavaScript and ordinary JavaScript dependencies; a compatible MCPB host must supply Node.js 22.13 or newer. Open it in that host, review the manifest, and choose the one vault directory the host may expose.
 
 **Basic means deliberately small:** exactly **13 read-only tools**, **0 prompts**, and no write tools, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface. Its recommended umbrella search lazily uses in-memory TF-IDF over live Markdown; the fixed launch contract also refuses discovery of a full edition's existing embedding database or watcher guard. enquire itself initiates no outbound calls while serving; requested note content still crosses into the MCP client you connected and is governed there by that client's privacy terms.
 
@@ -232,7 +232,7 @@ Copy and run the generated `codex mcp add ... -- ...` command. The same output r
 <details>
 <summary><b>OpenClaw / any other MCP client</b></summary>
 
-Same `enquire-mcp serve --vault <path>` command works for any MCP-compatible client. See the client's own MCP-config docs for where to drop the server entry, then use any of the prompts above.
+The same `enquire-mcp serve --vault <path>` command is the configuration shape for MCP-compatible clients. See the client's own MCP-config docs for where to drop the server entry, then use any of the prompts above.
 
 </details>
 
@@ -252,7 +252,7 @@ Same `enquire-mcp serve --vault <path>` command works for any MCP-compatible cli
 
 ## 🧠 Use cases
 
-**1 — Long-term memory for AI agents.** Drop your Obsidian vault into any MCP-compatible agent (Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw). The agent now has durable, semantic recall over every meeting note, journal entry, research log, and decision doc you've ever written — across sessions, models, and providers. Your knowledge isn't locked into one vendor's memory layer; it lives in plain markdown you own and can migrate freely.
+**1 — Long-term memory for AI agents.** Point your MCP-compatible agent at your Obsidian vault (configuration examples: Claude Code, Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw). The agent now has durable, semantic recall over every meeting note, journal entry, research log, and decision doc you've ever written — across sessions, models, and providers. Your knowledge isn't locked into one vendor's memory layer; it lives in plain markdown you own and can migrate freely.
 
 **2 — Personal knowledge base / second brain.** Hybrid retrieval surfaces the right note for *any* phrasing, in any of 50+ languages. Ask in English about a Russian-language journal entry from 2 years ago, get the right hit. Wikilink graph-boost only breaks equal RRF-score ties using in-degree within the candidate set. GraphRAG-light surfaces topical communities — discover connections you forgot you made. PDFs blend into search with `[page: N]` citations so research papers and meeting transcripts become first-class memory.
 
@@ -307,7 +307,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE cross-encoder (+15.5 NDCG@10 measured) |
 | **5** | + `--use-hnsw` | + approximate nearest-neighbor retrieval with persisted HNSW |
 | **6** | + `--include-pdfs` | + PDFs blended into all of the above |
-| **7** | `serve-http --bearer-token …` | + remote MCP (Claude.ai web, ChatGPT, Cursor HTTP, mobile) |
+| **7** | `serve-http --bearer-token …` | + remote MCP over HTTP (client configuration examples: Claude.ai web, ChatGPT, Cursor HTTP, mobile) |
 
 ---
 
@@ -346,7 +346,7 @@ Plus 3 MCP resources (`obsidian://vault/info`, `obsidian://note/{path}`, `obsidi
 | **CI** | `release.yml` directly enumerates **13 release gate contexts**, all run on every PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic`, and `docker`. The pinned `test-windows` hostile-filesystem and startup-interlock job is an additional named check-run enforced transitively as a blocking prerequisite of `smoke`; `protocol-conformance` aggregates blocking Linux + Windows official-client lanes, `package-consumer` aggregates blocking Linux, Windows, and macOS packed-install lanes, and `mcpb-basic` verifies one exact Linux-built bundle on all three OSes. Branch protection now enforces all **13** contexts (live-verified 2026-08-21 for the branch-protection snapshot). `test-macos` is the only `continue-on-error` advisory job. The `docker` gate builds the image and completes bounded CLI plus MCP introspection probes; CodeQL runs two separate unprotected analyses via [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Before the GitHub Release is published, `release.yml` re-verifies all 13 directly listed gates on the tagged SHA. |
 | **Coverage** | Lines ≥86% · statements ≥82% · functions ≥75% · branches ≥74% (gated) |
 | **Releases** | GitHub Release per tag · semver · 8 published assets per release (MCPB Basic bundle + full archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record) |
-| **Stability** | v3.11.x stable remains the semver-bound stable line. The `v4.0.0-rc.9` preview preserves tool/prompt/resource, CLI, privacy and write-gate behavior while intentionally changing `buildMcpServer()`'s nominal SDK type, requiring exact family suffixes for custom persistence paths, and migrating HNSW persistence to immutable generations plus a meta-last digest pointer; see [STABILITY.md](./STABILITY.md) |
+| **Stability** | v4.0.x is the semver-bound stable line from 4.0.0 onward; the 3.11.x line was the previous stable line and is frozen npm history. The `v4.0.0` release preserves tool/prompt/resource, CLI, privacy and write-gate behavior while intentionally changing `buildMcpServer()`'s nominal SDK type, requiring exact family suffixes for custom persistence paths, and migrating HNSW persistence to immutable generations plus a meta-last digest pointer; see [STABILITY.md](./STABILITY.md) |
 
 Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY.md](./SECURITY.md)** · Stability surface: **[STABILITY.md](./STABILITY.md)** · Vulns: `oomkapwn@gmail.com`.
 
@@ -364,7 +364,7 @@ Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY
 
 **Languages?** The default embedder is `paraphrase-multilingual-MiniLM-L12-v2` (50+ languages), validated end-to-end on Russian + English bilingual vaults. The default cross-encoder reranker is `rerank-bge` (English-only; the only catalog alias verified end-to-end); multilingual reranker aliases currently fail their transformers.js tokenizer compatibility check. CJK/Thai/Khmer tokenization uses `Intl.Segmenter`.
 
-**Run remotely?** Yes — `serve-http` exposes the same server over [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). In the v4 preview, strict modern `2026-07-28` traffic and supported legacy clients use separate official SDK v2 paths backed by one registered surface; malformed or unsupported modern claims never fall back to legacy. Front with Tailscale Funnel or Cloudflare Tunnel for HTTPS. Works with claude.ai web, ChatGPT custom GPT, Cursor HTTP mode, and mobile MCP clients. See **[docs/http-transport.md](./docs/http-transport.md)**.
+**Run remotely?** Yes — `serve-http` exposes the same server over [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). In v4.0.0, strict modern `2026-07-28` traffic and supported legacy clients use separate official SDK v2 paths backed by one registered surface; malformed or unsupported modern claims never fall back to legacy. Front with Tailscale Funnel or Cloudflare Tunnel for HTTPS. Remote-MCP transport for clients such as claude.ai web, ChatGPT custom GPT, Cursor HTTP mode and mobile MCP clients (configuration examples). See **[docs/http-transport.md](./docs/http-transport.md)**.
 
 ---
 
@@ -374,7 +374,7 @@ Full posture and **[privacy policy](./SECURITY.md#privacy-policy)**: **[SECURITY
 
 `v2.0` hybrid retrieval (BM25+TF-IDF+embeddings via RRF) · `v2.6` remote MCP · `v2.7-2.8` PDFs blended · `v2.9` BGE reranker · `v2.10` OCR · `v2.11` doctor + setup · `v2.12` eval harness · `v2.13` HNSW · `v2.14` stateful sessions · `v2.15` late-chunking · `v2.16` HNSW persistence · `v2.17` int8 quantization · `v3.8.0` stable · `v3.8.7` HTTP transport hardening · **`v3.9.0` stable**: OCR'd PDF watcher embed-sync, HNSW in-memory live update on file changes, R-10 adaptive HNSW refill (closes the >66% excluded under-return). · **`v3.10` stable**: forgetting-aware freshness — `age_days` + `stale` flag + opt-in `--recency-weight` re-ranking + frontmatter-aware `obsidian_search`.
 
-Channel: GitHub Releases only — every tag from the next release onward publishes 8 assets: the MCPB Basic bundle and the full distribution archive, each with its checksum, plus the content manifest, SBOM, third-party licenses and a build/release provenance record. npm publication is retired: the package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions, and MCP Registry publication is retired as well. The published `v4.0.0-rc.9` GitHub Release carries the Basic bundle only; the full distribution archive ships from the next release. Full changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Forward plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
+Channel: GitHub Releases only — every tag from the next release onward publishes 8 assets: the MCPB Basic bundle and the full distribution archive, each with its checksum, plus the content manifest, SBOM, third-party licenses and a build/release provenance record. npm publication is retired: the package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions, and MCP Registry publication is retired as well. The `v4.0.0` release does not exist yet; until it is published the published [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) carries the Basic bundle only. Full changelog: **[CHANGELOG.md](./CHANGELOG.md)** · Forward plan: **[ROADMAP.md](https://github.com/oomkapwn/enquire-mcp/blob/main/ROADMAP.md)**.
 
 ---
 

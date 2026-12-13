@@ -1,31 +1,31 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 # Quickstart — enquire-mcp in 5 minutes
 
-From one GitHub Release to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside Claude Desktop (or any MCP client). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
+From one GitHub Release to a working **long-term memory layer for your AI agents**, backed by your Obsidian vault, inside an MCP client (Claude Desktop is the configuration example used below). One happy path. Concrete commands, expected output, troubleshooting at the bottom.
 
-> **What "memory layer" means here.** Unlike vendor-specific chat memory (Claude Memory, ChatGPT Memory, Cursor memory) that locks your knowledge into one provider's cloud, enquire-mcp turns any directory of `.md` files into queryable, semantically-searchable memory accessible from every MCP-compatible agent. The knowledge is yours, in plain markdown, portable forever.
+> **What "memory layer" means here.** Unlike vendor-specific chat memory (Claude Memory, ChatGPT Memory, Cursor memory) that locks your knowledge into one provider's cloud, enquire-mcp turns any directory of `.md` files into queryable, semantically-searchable memory that an MCP-compatible agent can query. The knowledge is yours, in plain markdown, portable forever.
 
 ## What you'll get
 
 - **Hybrid search** across every `.md` in your vault — BM25 + TF-IDF fuse two exact-token lexical signals via Reciprocal Rank Fusion (Cormack et al, 2009). Build the optional embedding index when you need synonym, paraphrase, or cross-language recall.
 - **Top-K ranked notes with snippets** — each result returns the matching note path, a ~120-char snippet around the hit, and per-signal scores so you see why it ranked.
 - **No Obsidian app required** — any directory with `.md` files works. Obsidian doesn't even need to be installed.
-- **Works in every MCP client** — Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT, Codex, OpenClaw, mobile MCP clients. One server, one config snippet per client.
+- **Configured for MCP clients** — Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT, Codex, OpenClaw and mobile MCP clients are configuration examples; compatibility is verified at CI level only (official reference SDK client, packed-consumer matrices, MCPB artifact), not by a real-client run. One server, one config snippet per client.
 
 ## Prerequisites
 
 - **Node 22.13+ required** (since v3.12.0-rc.22 the required `test (22)` and `smoke` jobs run on the literal `engines.node` floor, exactly 22.13.0, with strict engine checks; `test (24)` retains the newer-major control). On Node 20 the package manager reports `EBADENGINE` / an unsupported engine and the runtime is unsupported; if you must stay on Node 20, pin to v3.7.12 or earlier.
 - **An Obsidian vault folder** — any directory containing `.md` files. If you don't have one, `mkdir ~/TestVault && echo "# Hello" > ~/TestVault/note.md` is enough to follow this guide.
-- **An MCP client** — one of: Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex, OpenClaw, or any other MCP-compatible client.
+- **An MCP client** — for example Claude Desktop, Claude Code, Cursor, ChatGPT custom GPT (with remote MCP), Codex or OpenClaw; another MCP-compatible client is configured the same way and was not verified.
 
 ## Step 1 — Download the release from GitHub
 
 Every release from the next tag onward publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
 
-**Basic — MCPB bundle.** The [`v4.0.0-rc.9` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
+**Basic — MCPB bundle.** The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
 
-1. Download `enquire-mcp-basic-4.0.0-rc.9.mcpb` and its `.sha256` file.
+1. Download `enquire-mcp-basic-4.0.0.mcpb` and its `.sha256` file.
 2. Verify the downloaded bundle against that checksum.
 3. Open the `.mcpb` in your compatible host, review its manifest, and choose the one vault directory it may access.
 4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the archive-based configuration in Steps 2–3.
@@ -34,7 +34,7 @@ The manifest exposes exactly these 13 read-only tools: `obsidian_list_notes`, `o
 
 For inspection, the release workflow requires build/release provenance, a deterministic logical-content inventory, a CycloneDX SBOM, and a third-party license/notice inventory before publication. The `.mcpb` byte stream itself is not reproducible because the pinned upstream packer records pack-time metadata. The bundle initiates no outbound calls while serving; note content requested by the connected MCP client leaves enquire's local process boundary and is then governed by that client's privacy terms. Real desktop GUI installation, signing, directory approval, and any public directory listing remain maintainer-gated acceptance work.
 
-**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the next tag onward; the published `v4.0.0-rc.9` release carries the Basic bundle only. Install it as a dependency of a separate consumer project — the path the `package-consumer` CI gate verifies on Linux, Windows and macOS. Do not unpack the archive and run an install inside its `package/` directory: the package's root `prepare` hook deletes `dist` and rebuilds it with a dev-only compiler that a production install does not provide.
+**Full — distribution archive.** `enquire-mcp-full-<version>.tgz` carries the same verified bytes as the canonical Linux package archive built in CI. It ships from the `v4.0.0` tag onward; the `v4.0.0` release does not exist yet, and the published [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) carries the Basic bundle only. Install it as a dependency of a separate consumer project — the path the `package-consumer` CI gate verifies on Linux, Windows and macOS. Do not unpack the archive and run an install inside its `package/` directory: the package's root `prepare` hook deletes `dist` and rebuilds it with a dev-only compiler that a production install does not provide.
 
 ```bash
 mkdir enquire-mcp-full && cd enquire-mcp-full

@@ -396,7 +396,7 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
   const serveHttpCmd = program
     .command("serve-http")
     .description(
-      "Start the MCP server over HTTP (Streamable HTTP transport). For remote-MCP use with claude.ai web, ChatGPT, Cursor HTTP mode, mobile clients. Requires --bearer-token (or --bearer-token-env). Bind to 127.0.0.1 by default — front with Tailscale Funnel / Cloudflare Tunnel for remote access."
+      "Start the MCP server over HTTP (Streamable HTTP transport). For remote-MCP use with clients such as claude.ai web, ChatGPT, Cursor HTTP mode and mobile clients (configuration examples, not verified clients). Requires --bearer-token (or --bearer-token-env). Bind to 127.0.0.1 by default — front with Tailscale Funnel / Cloudflare Tunnel for remote access."
     )
     .requiredOption("--vault <path>", "Path to the Obsidian vault root")
     .option("--port <n>", "TCP port (default 3000)", "3000")
@@ -422,7 +422,7 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
     .option("--health-path <path>", "URL path for the unauthenticated health probe (default /health)", "/health")
     .option(
       "--stateful",
-      "v2.14.0 — run in stateful mode: sessions keyed by `Mcp-Session-Id`, persistent SSE for server-initiated notifications, DELETE /mcp for explicit termination. Required for ChatGPT custom GPT actions and other clients expecting persistent state across requests. Off by default (stateless minimizes attack surface and is the right choice for short-running tools)."
+      "v2.14.0 — run in stateful mode: sessions keyed by `Mcp-Session-Id`, persistent SSE for server-initiated notifications, DELETE /mcp for explicit termination. Required by the ChatGPT custom GPT action shape and other clients that expect persistent state across requests (configuration example, not a verified-client claim). Off by default (stateless minimizes attack surface and is the right choice for short-running tools)."
     )
     .option(
       "--session-idle-timeout-ms <n>",

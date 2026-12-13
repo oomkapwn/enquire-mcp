@@ -8,9 +8,11 @@ message: "If you use enquire-mcp in research, please cite it as below."
 type: software
 title: "enquire-mcp"
 abstract: >-
-  MCP server providing long-term memory for AI agents (Claude Code,
-  Claude Desktop, Cursor, ChatGPT, Codex, OpenClaw) backed by a local
-  Obsidian markdown vault. Hybrid retrieval (BM25 + TF-IDF + multilingual
+  MCP server providing long-term memory for MCP-compatible AI agents
+  backed by a local Obsidian markdown vault (Claude Code, Claude Desktop,
+  Cursor, ChatGPT, Codex and OpenClaw are configuration examples;
+  compatibility is verified at CI level only, not by a real-client run).
+  Hybrid retrieval (BM25 + TF-IDF + multilingual
   ML embeddings, RRF-fused), BGE cross-encoder reranking, HNSW + int8
   quantization, HyDE + sub-question decomposition for agentic RAG,
   Louvain wikilink community detection (GraphRAG-light), standalone
@@ -24,12 +26,13 @@ authors:
 repository-code: "https://github.com/oomkapwn/enquire-mcp"
 url: "https://www.npmjs.com/package/@oomkapwn/enquire-mcp"
 license: MIT
-# `version` tracks the @latest STABLE line (not the @rc pre-release train),
+# `version` tracks the latest STABLE release line (not a pre-release train),
 # so it updates only on a stable promotion — no per-RC sync burden, and it's
 # deliberately NOT in check-version-consistency.mjs (which pins the current
-# in-flight version across the 7 build surfaces).
-version: "3.11.6"
-date-released: "2026-07-22"
+# in-flight version across the 8 build surfaces). npm is a retired, frozen
+# channel: the citation version follows the GitHub Release line.
+version: "4.0.0"
+date-released: "2026-12-13"
 keywords:
   - "MCP"
   - "Model Context Protocol"

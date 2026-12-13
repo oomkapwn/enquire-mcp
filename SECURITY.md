@@ -327,7 +327,7 @@ The `obsidian_embeddings_search` tool plus the `install-model` and `build-embedd
 - If `@huggingface/transformers` failed to install (e.g., user ran `npm install --omit=optional`, or the platform lacks ONNX runtime binaries), the embedding tools and subcommands surface a clean error message pointing the user at `npm install @huggingface/transformers` — never a cryptic module-not-found stack trace.
 - Read-only / TF-IDF / FTS5 surfaces are unaffected. The server starts and serves all v1.x tools normally.
 
-## Published dependency resolution (introduced in v3.11.7-rc.8; current at v4.0.0-rc.9)
+## Published dependency resolution (introduced in v3.11.7-rc.8; current at v4.0.0)
 
 npm applies `overrides` only from the root project performing an install. The overrides in enquire's source `package.json` keep its development/release lockfile on patched transitive versions, but they are ignored when the published package is installed as somebody else's dependency. Release CI therefore audits two distinct graphs:
 
@@ -355,7 +355,7 @@ compatibility, independent-audit and maintainer-authorization gates. npm publica
 (npm publication retired — frozen history, no further versions): the release assets are the GitHub
 Release artifacts, and the consumer audit still governs what they contain.
 
-## MCPB Basic boundary (`v4.0.0-rc.9`; introduced in `v4.0.0-rc.2`)
+## MCPB Basic boundary (`v4.0.0`; introduced in `v4.0.0-rc.2`)
 
 The Basic bundle is an intentionally narrower distribution profile, not the full distribution archive. Its manifest grants one user-selected vault directory and launches a fixed surface of exactly 13 read-only tools with zero prompts. It disables write tools, watcher controls, persistent/on-disk indexes, embedding-model discovery, PDF, and OCR. Recommended search falls back to live in-memory TF-IDF, and the fixed launch contract also refuses to consult a full edition's existing embedding database or watcher-startup guard.
 
@@ -427,7 +427,7 @@ When `--feedback-weight > 0`, the `obsidian_mark_useful` tool records which reca
 
 ## HTTP transport (v2.6.0): bearer auth + remote-MCP posture
 
-The `serve-http` subcommand (added v2.6.0) exposes the same MCP server over [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) so claude.ai web, ChatGPT, Cursor HTTP mode, and mobile MCP clients can reach a remote vault. Since v4 it serves strict modern `2026-07-28` requests and supported legacy 2025-era clients from the same registration factory. It introduces a network-exposed endpoint that the default stdio path doesn't have. The threat model + deployment recipes are documented at length in [`docs/http-transport.md`](docs/http-transport.md); this section is the canonical security posture.
+The `serve-http` subcommand (added v2.6.0) exposes the same MCP server over [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) so remote MCP clients (for example claude.ai web, ChatGPT, Cursor HTTP mode and mobile MCP clients) can reach a remote vault; compatibility is verified at CI level only, not by a real-client run. Since v4 it serves strict modern `2026-07-28` requests and supported legacy 2025-era clients from the same registration factory. It introduces a network-exposed endpoint that the default stdio path doesn't have. The threat model + deployment recipes are documented at length in [`docs/http-transport.md`](docs/http-transport.md); this section is the canonical security posture.
 
 ### What we protect against
 

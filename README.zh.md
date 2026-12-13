@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -10,9 +10,9 @@
 
 ### 🏆 面向 AI 记忆的 #1 Obsidian MCP。
 
-**别再每次会话都重新解释上下文。enquire-mcp 对 Markdown 与 PDF/OCR 进行混合检索；结构化工具解析 Canvas，执行 Dataview 风格的 LIST/TABLE 查询和受支持的 Obsidian Base 过滤器。你的知识由此成为所有 MCP 兼容智能体都可使用、带来源且可检索的记忆。**
+**别再每次会话都重新解释上下文。enquire-mcp 对 Markdown 与 PDF/OCR 进行混合检索；结构化工具解析 Canvas，执行 Dataview 风格的 LIST/TABLE 查询和受支持的 Obsidian Base 过滤器。你的知识由此成为带来源且可检索的记忆。一个仓库 → 一个你的智能体可以查询的 MCP 服务；Claude、Cursor、ChatGPT、Codex 和 OpenClaw 只是配置示例，并非经过验证的客户端。**
 
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -37,7 +37,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 解决方案
 
-让你的 Obsidian 仓库（vault）成为任何 MCP 兼容智能体的**持久、可查询的长期记忆**。一次安装——你的知识立即可被 Claude Code、Claude Desktop、Cursor、ChatGPT 自定义 GPT、Codex、OpenClaw 以及其他所有 MCP 客户端访问。**归你所有**的纯 markdown 文件，本地建立索引，用完整的现代信息检索（IR）技术栈检索，跨越每一次会话、每一个模型被召回。
+让你的 Obsidian 仓库（vault）成为你的 MCP 智能体可查询的**持久、可查询的长期记忆**。一次安装——你的知识立即可被 Claude Code、Claude Desktop、Cursor、ChatGPT 自定义 GPT、Codex、OpenClaw 等 MCP 客户端访问（这些只是配置示例，并非经过验证的客户端）。**归你所有**的纯 markdown 文件，本地建立索引，用完整的现代信息检索（IR）技术栈检索，跨越每一次会话、每一个模型被召回。
 
 **基于原文，而非抽取摘要。** 大多数对话记忆系统会把聊天中的事实抽取到另一个存储中。enquire-mcp 从你主动写下的知识出发：保留原始 `.md` 内容和引用，让每次召回都可审计、可编辑、可迁移，而不是藏在别人数据库里的有损改写。一个本地优先仓库始终是唯一事实来源；serve 期间零云端调用。
 
@@ -49,7 +49,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 > 3. **`serve` 期间由 enquire 发起的对外网络调用为零。** q8 向量嵌入模型**在你的机器上**运行，索引的是**你**亲手写下的 markdown——正因如此，它需要一次明确的本地下载（约 118 MB），而不是云端 API 密钥。内容只返回给你连接的 MCP 客户端；该客户端或隧道如何处理数据属于其自身的信任边界（[已强制执行](./SECURITY.md)，而非纸面承诺）。
 > 4. **时效感知召回。** 每条结果都报告笔记有多旧；可选的时效重排让智能体优先采用新知识，并把陈旧事实标记出来等待复核——这是"遗忘感知"前沿，建立在你的文件本就拥有的 `mtime` 之上。
 
-**47 个工具 · 19 个 MCP 提示词 · 2373+ 单元测试 · 50+ 语言 · v3.11.x 稳定版 · 语义化版本约束 · MIT · 仅通过 GitHub Releases 分发。**
+**47 个工具 · 19 个 MCP 提示词 · 2373+ 单元测试 · 50+ 语言 · v4.0.x 稳定版 · 语义化版本约束 · MIT · 仅通过 GitHub Releases 分发。**
 
 ---
 
@@ -70,7 +70,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **扩展性能而不放弃控制** | ✅ HNSW 实时更新、持久化、自适应补充和 int8 量化 |
 | **生产级可信度** | ✅ 默认只读、隐私过滤、认证 HTTP、semver 契约、2373 项测试、13 个发布门禁、8 个可校验的 GitHub Release 资产 |
 
-**一个仓库。所有智能体。完整检索栈。没有云端锁定。**
+**一个仓库。你的智能体。完整检索栈。没有云端锁定。**
 
 > 战略定位：enquire-mcp 是构建在现有 Obsidian 仓库之上的开源 [Karpathy 式 LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) 后端。知识持续积累，并始终可追溯到来源。
 
@@ -84,7 +84,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-接入任意 MCP 客户端：
+接入一个 MCP 客户端（下方为配置示例）：
 
 ```json
 {
@@ -99,7 +99,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### 想要可审查的桌面包？MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) 提供 `enquire-mcp-basic-4.0.0-rc.9.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
+[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) 提供 `enquire-mcp-basic-4.0.0.mcpb`，以及校验和、清单、SBOM、许可声明和来源证明——4.0.0 候选版本；链接的 GitHub Release 发布后即可下载；在此之前，已发布的 [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) 提供 `enquire-mcp-basic-4.0.0-rc.9.mcpb`。包内包含服务器 JavaScript 和普通依赖；兼容的 MCPB 主机必须提供 Node.js 22.13 或更高版本。
 
 Basic 固定为 **13 个只读工具**和 **0 个提示词**：不含写入、持久索引、模型、PDF/OCR 或 watcher。真实桌面 GUI、签名、目录授权和目录上架仍需维护者验证。enquire 在服务期间不会主动发起外部请求，但被请求的笔记文本会进入已连接的 MCP 客户端，并受该客户端的隐私条款约束。
 
@@ -174,7 +174,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>OpenClaw / Codex / 任意其他 MCP 客户端</b></summary>
 
-同一条 `enquire-mcp serve --vault <path>` 命令适用于任意 MCP 兼容客户端。查阅该客户端自己的 MCP 配置文档，了解服务条目应放在哪里，然后使用上面任意一条提示词。
+同一条 `enquire-mcp serve --vault <path>` 命令就是 MCP 兼容客户端的配置形态。查阅该客户端自己的 MCP 配置文档，了解服务条目应放在哪里，然后使用上面任意一条提示词。
 
 </details>
 
@@ -194,7 +194,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 🧠 应用场景
 
-**1 —— 为 AI 智能体提供长期记忆。** 把你的 Obsidian 仓库接入任意 MCP 兼容智能体（Claude Code、Claude Desktop、Cursor、ChatGPT、Codex、OpenClaw）。智能体随即拥有对你写过的每一条会议记录、日记、调研日志、决策文档的持久语义召回——跨会话、跨模型、跨厂商。与厂商内置的记忆层不同，你的知识不被锁进某家云端；它存在你拥有、可自由迁移的纯 markdown 里。
+**1 —— 为 AI 智能体提供长期记忆。** 把你的 MCP 兼容智能体指向你的 Obsidian 仓库（配置示例：Claude Code、Claude Desktop、Cursor、ChatGPT、Codex、OpenClaw）。智能体随即拥有对你写过的每一条会议记录、日记、调研日志、决策文档的持久语义召回——跨会话、跨模型、跨厂商。与厂商内置的记忆层不同，你的知识不被锁进某家云端；它存在你拥有、可自由迁移的纯 markdown 里。
 
 **2 —— 个人知识库 / 第二大脑。** 混合检索能为*任意*措辞、50+ 语言中的任意一种找到正确的笔记。用英文询问两年前一篇俄文日记，也能命中。Wikilink 图增强仅在 RRF 分数相同时，以候选集内的入链数打破平局。GraphRAG-light 发现主题社群——找回你早已忘记自己建立过的联系。PDF 融入检索并带 `[page: N]` 引用，让论文和会议纪要成为一等公民记忆。
 
@@ -249,7 +249,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE 交叉编码器（实测 +15.5 NDCG@10） |
 | **5** | + `--use-hnsw` | + 带持久化 HNSW 的近似最近邻检索 |
 | **6** | + `--include-pdfs` | + PDF 融入以上全部 |
-| **7** | `serve-http --bearer-token …` | + 远程 MCP（Claude.ai 网页、ChatGPT、Cursor HTTP、移动端） |
+| **7** | `serve-http --bearer-token …` | + 通过 HTTP 的远程 MCP（客户端配置示例：Claude.ai 网页、ChatGPT、Cursor HTTP、移动端） |
 
 ---
 
@@ -287,7 +287,7 @@ graph LR
 | **CI** | `release.yml` 直接列出 **13 项发布门禁**，且每个 PR 都会运行：`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic` 和 `docker`。固定的 Windows hostile-filesystem job `test-windows` 是一个额外的具名 check-run，并作为 `smoke` 的阻断性前置条件被间接强制。当前分支保护已强制全部 **13 项**（分支保护快照在线核验于 2026-08-21）。`test-macos` 是唯一带 `continue-on-error` 的指导性 job。`docker` 门禁会构建镜像并执行有界的 CLI 与 MCP 自省探测；CodeQL 通过 [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) 运行两项独立且未受保护的分析。发布 GitHub Release 前，`release.yml` 会在带 tag 的 SHA 上重新核验其直接列出的全部 13 项门禁。 |
 | **覆盖率** | 行 ≥86% · 语句 ≥82% · 函数 ≥75% · 分支 ≥74%（已设门禁） |
 | **构建发布** | 每个 tag 发布一个 GitHub Release · 语义化版本 · 从下一个版本起，每个版本发布 8 个资产（MCPB Basic 捆绑包与完整分发归档，各自带 checksum，另有 content manifest、SBOM、第三方许可证清单和构建/发布来源记录） |
-| **稳定性** | 稳定版线 v3.11.x 受语义化版本约束——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约 |
+| **稳定性** | 自 4.0.0 起，v4.0.x 是受语义化版本约束的稳定版线——每个 CLI flag、工具名、MCP 资源、提示词、导出符号都是契约；v3.11 是上一条稳定版线，现已冻结为 npm 历史 |
 
 完整安全模型见 **[SECURITY.md](./SECURITY.md)** · 稳定性边界见 **[STABILITY.md](./STABILITY.md)** · 漏洞反馈：`oomkapwn@gmail.com`。
 
@@ -305,7 +305,7 @@ graph LR
 
 **支持哪些语言？** 默认嵌入模型是 `paraphrase-multilingual-MiniLM-L12-v2`（50+ 语言），已在俄文 + 英文双语仓库上完成端到端验证。默认交叉编码重排器是 `rerank-bge`（English-only；目前唯一经过端到端验证的目录别名）；多语言重排器别名目前会在 transformers.js tokenizer 兼容性检查中失败。CJK / 泰文 / 高棉文分词通过 `Intl.Segmenter`。
 
-**能远程运行吗？** 可以——`serve-http` 通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) 暴露同一个服务。用 Tailscale Funnel 或 Cloudflare Tunnel 套 HTTPS。可配合 claude.ai 网页、ChatGPT 自定义 GPT、Cursor HTTP 模式、移动端 MCP 客户端。见 **[docs/http-transport.md](./docs/http-transport.md)**。
+**能远程运行吗？** 可以——`serve-http` 通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) 暴露同一个服务。用 Tailscale Funnel 或 Cloudflare Tunnel 套 HTTPS。可配合 claude.ai 网页、ChatGPT 自定义 GPT、Cursor HTTP 模式、移动端 MCP 客户端等客户端的远程 MCP 传输（仅为配置示例）。见 **[docs/http-transport.md](./docs/http-transport.md)**。
 
 ---
 

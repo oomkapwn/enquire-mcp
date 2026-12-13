@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The already-published `v4.0.0-rc.9` release predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -10,9 +10,9 @@
 
 ### 🏆 AI メモリのための #1 Obsidian MCP。
 
-**セッションのたびにコンテキストを説明し直すのはもう終わりです。enquire-mcp は Markdown と PDF/OCR をハイブリッド検索し、構造化ツールで Canvas を解析し、Dataview 形式の LIST/TABLE クエリと対応する Obsidian Base フィルターを実行します。あなたの知識が、すべての MCP 対応エージェントで使える出典付きの検索可能な記憶になります。**
+**セッションのたびにコンテキストを説明し直すのはもう終わりです。enquire-mcp は Markdown と PDF/OCR をハイブリッド検索し、構造化ツールで Canvas を解析し、Dataview 形式の LIST/TABLE クエリと対応する Obsidian Base フィルターを実行します。あなたの知識が、出典付きの検索可能な記憶になります。1 つのボールト → エージェントがクエリできる 1 つの MCP サーバー; Claude、Cursor、ChatGPT、Codex、OpenClaw は設定例であり、検証済みクライアントではありません。**
 
-[![stable](https://img.shields.io/badge/v3.11.x-stable-brightgreen.svg)](./STABILITY.md)
+[![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
@@ -37,7 +37,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 
 ## 解決策
 
-あなたの Obsidian ボールト（vault）が、あらゆる MCP 対応エージェントにとって**永続的でクエリ可能な長期記憶**になります。一度インストールするだけで——あなたの知識は、Claude Code、Claude Desktop、Cursor、ChatGPT カスタム GPT、Codex、OpenClaw、その他すべての MCP クライアントから即座にアクセス可能になります。**あなたが所有する**プレーンな markdown ファイルを、ローカルでインデックス化し、最新のフルスタックな情報検索（IR）技術で検索し、すべてのセッション・すべてのモデルをまたいで呼び戻します。
+あなたの Obsidian ボールト（vault）が、あなたの MCP エージェントがクエリできる**永続的でクエリ可能な長期記憶**になります。一度インストールするだけで——あなたの知識は、Claude Code、Claude Desktop、Cursor、ChatGPT カスタム GPT、Codex、OpenClaw その他の MCP クライアントから即座にアクセス可能になります（これらは設定例であり、検証済みクライアントではありません）。**あなたが所有する**プレーンな markdown ファイルを、ローカルでインデックス化し、最新のフルスタックな情報検索（IR）技術で検索し、すべてのセッション・すべてのモデルをまたいで呼び戻します。
 
 **抽出した要約ではなく、あなたが書いた原文に基づく。** 多くの会話メモリはチャットから事実を別ストアへ抽出します。enquire-mcp は、あなたが意図して書いた知識から始めます。元の `.md` と引用が残るため、想起は監査・編集・移行が可能で、第三者のデータベースに隠れた欠落のある言い換えにはなりません。ローカル優先の Vault が唯一の情報源であり、serve 中のクラウド呼び出しはゼロです。
 
@@ -49,7 +49,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 > 3. **`serve` 中に enquire が開始する外向きネットワーク呼び出しはゼロ。** モデルはローカルにキャッシュされます（HuggingFace から明示的に一度ダウンロード）。内容は接続した MCP クライアントにのみ返され、そのクライアントやトンネルによるデータ処理は、それぞれの信頼境界です。
 > 4. **鮮度を意識した呼び戻し。** すべてのヒットが、そのノートがどれくらい古いかを報告します。オプトインの鮮度リランキングにより、エージェントは新しい知識を優先し、古くなった事実を再検証対象としてフラグ付けできます——これは忘却を意識したフロンティアであり、あなたのファイルがもともと持っている `mtime` の上に構築されています。
 
-**47 ツール · 19 MCP プロンプト · 2373+ ユニットテスト · 50+ 言語 · v3.11.x 安定版 · semver 準拠 · MIT · GitHub Releases のみで配布。**
+**47 ツール · 19 MCP プロンプト · 2373+ ユニットテスト · 50+ 言語 · v4.0.x 安定版 · semver 準拠 · MIT · GitHub Releases のみで配布。**
 
 ---
 
@@ -70,7 +70,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 | **制御を失わないスケール** | ✅ HNSW ライブ更新、永続化、adaptive refill、int8 量子化 |
 | **プロダクションの信頼性** | ✅ 既定で read-only、privacy filter、認証 HTTP、semver 契約、2373 tests、13 release gates、検証可能な 8 つの GitHub Release アセット（次のリリース以降） |
 
-**一つの Vault。すべてのエージェント。完全な検索スタック。クラウドロックインなし。**
+**一つの Vault。あなたのエージェント。完全な検索スタック。クラウドロックインなし。**
 
 > 戦略的位置づけ：enquire-mcp は、既存の Obsidian Vault 上に構築する [Karpathy 型 LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) のオープンソースバックエンドです。知識は蓄積され、常に出典へ追跡できます。
 
@@ -84,7 +84,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 ```
 
-任意の MCP クライアントに組み込む：
+MCP クライアントに組み込む（下に設定例を示します）：
 
 ```json
 {
@@ -99,7 +99,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### レビュー可能なデスクトップバンドルなら MCPB Basic
 
-[GitHub Release `v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) では `enquire-mcp-basic-4.0.0-rc.9.mcpb` と checksum、inventory、SBOM、notices、provenance を提供します。バンドルにはサーバー JavaScript と通常の依存関係が含まれ、対応 MCPB ホスト側で Node.js 22.13 以降を提供する必要があります。
+[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) では `enquire-mcp-basic-4.0.0.mcpb` と checksum、inventory、SBOM、notices、provenance を提供します —— 4.0.0 リリース候補です。リンク先の GitHub Release の公開後にダウンロードが可能になり、それまでは公開済みの [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) が `enquire-mcp-basic-4.0.0-rc.9.mcpb` を提供します。バンドルにはサーバー JavaScript と通常の依存関係が含まれ、対応 MCPB ホスト側で Node.js 22.13 以降を提供する必要があります。
 
 Basic は **13 個の読み取り専用ツール**と **0 プロンプト**に固定され、書き込み、永続インデックス、モデル、PDF/OCR、watcher はありません。実際のデスクトップ GUI、署名、ディレクトリ承認、カタログはメンテナーによる検証が未完了です。enquire は serve 中に外向き通信を開始しませんが、要求されたノート本文は接続した MCP クライアントへ渡り、そのプライバシー条件に従います。
 
@@ -174,7 +174,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>OpenClaw / Codex / その他の任意の MCP クライアント</b></summary>
 
-同じ `enquire-mcp serve --vault <path>` コマンドが、あらゆる MCP 対応クライアントで動作します。サーバーエントリをどこに置くかは、各クライアント自身の MCP 設定ドキュメントを参照し、上記のいずれかのプロンプトを使ってください。
+同じ `enquire-mcp serve --vault <path>` コマンドが、MCP 対応クライアントの設定形態です。サーバーエントリをどこに置くかは、各クライアント自身の MCP 設定ドキュメントを参照し、上記のいずれかのプロンプトを使ってください。
 
 </details>
 
@@ -194,7 +194,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 🧠 ユースケース
 
-**1 —— AI エージェントのための長期記憶。** あなたの Obsidian ボールトを任意の MCP 対応エージェント（Claude Code、Claude Desktop、Cursor、ChatGPT、Codex、OpenClaw）に組み込みます。エージェントはこれで、あなたがこれまでに書いたすべての会議ノート・日誌エントリ・リサーチログ・決定ドキュメントに対する、永続的でセマンティックな呼び戻しを——セッション・モデル・プロバイダーをまたいで——手にします。ベンダー内蔵メモリと違って、あなたの知識は 1 つのベンダーのクラウドに閉じ込められません。あなたが所有し、自由に移行できるプレーンな markdown の中にあります。
+**1 —— AI エージェントのための長期記憶。** MCP 対応エージェントの接続先に Obsidian ボールトを指定します（設定例: Claude Code、Claude Desktop、Cursor、ChatGPT、Codex、OpenClaw）。エージェントはこれで、あなたがこれまでに書いたすべての会議ノート・日誌エントリ・リサーチログ・決定ドキュメントに対する、永続的でセマンティックな呼び戻しを——セッション・モデル・プロバイダーをまたいで——手にします。ベンダー内蔵メモリと違って、あなたの知識は 1 つのベンダーのクラウドに閉じ込められません。あなたが所有し、自由に移行できるプレーンな markdown の中にあります。
 
 **2 —— 個人ナレッジベース / セカンドブレイン。** ハイブリッド検索は、50 以上の言語のいずれにおいても、*どんな*言い回しに対しても正しいノートを浮上させます。2 年前のロシア語の日誌エントリについて英語で尋ねても、正しいヒットが得られます。Wikilink グラフブーストは、候補集合内の入次数を使って同点の RRF スコアだけをタイブレークします。GraphRAG-light はトピック別コミュニティを浮上させます——自分が作ったことすら忘れていたつながりを発見できます。PDF は `[page: N]` 引用付きで検索に統合され、論文や会議の文字起こしが一級の記憶になります。
 
@@ -249,7 +249,7 @@ graph LR
 | **4** | + `--enable-reranker` | + BGE クロスエンコーダ（実測 +15.5 NDCG@10） |
 | **5** | + `--use-hnsw` | + 永続化 HNSW による近似最近傍検索 |
 | **6** | + `--include-pdfs` | + 上記すべてに統合された PDF |
-| **7** | `serve-http --bearer-token …` | + リモート MCP（Claude.ai ウェブ、ChatGPT、Cursor HTTP、モバイル） |
+| **7** | `serve-http --bearer-token …` | + HTTP 経由のリモート MCP（クライアント設定例: Claude.ai ウェブ、ChatGPT、Cursor HTTP、モバイル） |
 
 ---
 
@@ -287,7 +287,7 @@ graph LR
 | **CI** | `release.yml` は **13 個のリリース gate** を直接列挙し、各 PR ですべて実行します（`lint`、`test (22)`、`test (24)`、`smoke`、`audit`、`coverage`、`version-consistency`、`docs`、`oia`、`protocol-conformance`、`package-consumer`、`mcpb-basic`、`docker`）。固定された Windows hostile-filesystem job `test-windows` は追加の名前付き check-run で、`smoke` のブロッキング前提条件として推移的に強制されます。ブランチ保護は現在 **13 個すべて**を強制します（ブランチ保護スナップショットは 2026-08-21 にライブ確認）。`test-macos` は `continue-on-error` を持つ唯一のアドバイザリ job です。`docker` gate は image を build し、bounded CLI と MCP introspection probe を実行します。CodeQL は [GitHub default setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) により 2 つの独立した未保護分析を実行します。GitHub Release の公開前に `release.yml` がタグ付き SHA 上で直接列挙した 13 個の gate を再検証します。 |
 | **カバレッジ** | 行 ≥86% · ステートメント ≥82% · 関数 ≥75% · 分岐 ≥74%（ゲート付き） |
 | **リリース** | タグごとに GitHub Release 1 件 · semver · 次のリリース以降、各リリースで 8 つのアセットを公開（MCPB Basic バンドルと完全配布アーカイブ、それぞれに checksum、加えて content manifest、SBOM、第三者ライセンス、ビルド/リリースの来歴記録） |
-| **安定性** | 安定版ライン v3.11.x は semver 準拠 —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約 |
+| **安定性** | 4.0.0 以降、v4.0.x が semver 準拠の安定版ライン —— すべての CLI フラグ、ツール名、MCP リソース、プロンプト、エクスポートシンボルが契約。v3.11 は従来の安定版ラインで、現在は凍結された npm 履歴です |
 
 完全なスタンス：**[SECURITY.md](./SECURITY.md)** · 安定性サーフェス：**[STABILITY.md](./STABILITY.md)** · 脆弱性：`oomkapwn@gmail.com`。
 
@@ -305,7 +305,7 @@ graph LR
 
 **言語は？** デフォルトの embedder は `paraphrase-multilingual-MiniLM-L12-v2`（50+ 言語）で、ロシア語 + 英語のバイリンガルボールトでエンドツーエンド検証済みです。デフォルトの cross-encoder reranker は `rerank-bge`（English-only；エンドツーエンド検証済みの唯一のカタログ alias）です。多言語 reranker alias は現在、transformers.js tokenizer の互換性チェックに失敗します。CJK / タイ語 / クメール語のトークン化には `Intl.Segmenter` を使います。
 
-**リモートで実行できる？** はい —— `serve-http` は同じサーバーを [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) 経由で公開します。HTTPS には Tailscale Funnel または Cloudflare Tunnel を前段に置いてください。claude.ai ウェブ、ChatGPT カスタム GPT、Cursor の HTTP モード、モバイルの MCP クライアントで動作します。**[docs/http-transport.md](./docs/http-transport.md)** を参照してください。
+**リモートで実行できる？** はい —— `serve-http` は同じサーバーを [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) 経由で公開します。HTTPS には Tailscale Funnel または Cloudflare Tunnel を前段に置いてください。claude.ai ウェブ、ChatGPT カスタム GPT、Cursor の HTTP モード、モバイルの MCP クライアントなどのクライアント向けリモート MCP トランスポート（設定例です）。**[docs/http-transport.md](./docs/http-transport.md)** を参照してください。
 
 ---
 

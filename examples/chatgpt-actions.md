@@ -55,11 +55,11 @@ In the GPT builder → "Add actions":
 
 In the GPT preview, ask: *"Search my vault for notes about prompt engineering. Use the enquire action."*
 
-The GPT should call `obsidian_search` over MCP and return ranked hits with `per_signal` observability.
+The action calls `obsidian_search` over MCP, and the server returns ranked hits with `per_signal` observability; how the GPT renders that response was not verified here.
 
 ## Why `--stateful` matters
 
-A custom GPT action is documented to treat the MCP server as a long-lived session — reusing `Mcp-Session-Id` across calls and issuing `GET /mcp` for server-initiated notifications (configuration example, not a verified-client claim). Stateless mode (the default for security reasons) returns a fresh session per request, which such a client may read as connection failures; that behavior was not reproduced here.
+A custom GPT action may treat the MCP server as a long-lived session — reusing `Mcp-Session-Id` across calls and issuing `GET /mcp` for server-initiated notifications (configuration example, not a verified-client claim). Stateless mode (the default for security reasons) returns a fresh session per request, which such a client may read as connection failures; that behavior was not reproduced here.
 
 Side benefit: stateful mode opens up server-push patterns (notifications, sampling, elicitations) that other clients can use too.
 

@@ -555,14 +555,16 @@ function mcpbClaimRegion(markdown: string): string {
  *
  * An rc tag URL contains the stable tag URL as a prefix (`/releases/tag/v4.0.0-rc.9`
  * starts with `/releases/tag/v4.0.0`), so a plain substring test accepts an rc URL as
- * the stable tag. The stable tag counts only when the next character is not a word,
- * dot or hyphen character.
+ * the stable tag. The stable tag counts only when the next character cannot continue a
+ * tag or a URL: word, dot, hyphen and the URL-continuation characters (`+`, `/`, `%`,
+ * `?`, `#`, `&`, `=`, `:`) are rejected, so `v4.0.0+build`, `v4.0.0/other` and the
+ * percent-encoded `v4.0.0%2Drc.9` do not pass as the stable tag.
  */
 function hasExactReleaseTag(text: string, version: string): boolean {
   const needle = `/releases/tag/v${version}`;
   for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
     const next = text[at + needle.length] ?? "";
-    if (!/[\w.-]/u.test(next)) return true;
+    if (!/[\w.\-+/%?#&=:]/u.test(next)) return true;
   }
   return false;
 }
@@ -3612,6 +3614,13 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     );
     expect(rcTagOnly).not.toBe(readme);
     expect(mcpbVersionProblems(rcTagOnly, packageVersion)).toContain("release tag drift");
+    // A build-metadata, path-continuation or percent-encoded suffix must not pass as the
+    // stable tag either, and the bare stable tag must still pass.
+    for (const suffix of ["+build", "/other", "%2Drc.9"]) {
+      const suffixed = `/releases/tag/v${packageVersion}${suffix}`;
+      expect(hasExactReleaseTag(suffixed, packageVersion), suffixed).toBe(false);
+    }
+    expect(hasExactReleaseTag(`/releases/tag/v${packageVersion})`, packageVersion)).toBe(true);
     // The Full archive is named by placeholder, so its own NEGATIVE control renames the
     // placeholder instead of the version.
     expect(
@@ -3663,7 +3672,6 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/docs/benchmarks.md",
       "https://github.com/oomkapwn/enquire-mcp/blob/main/SECURITY.md",
-      `https://github.com/oomkapwn/enquire-mcp/releases/tag/v${packageVersion}`,
       "https://oomkapwn.github.io/enquire-mcp/"
     ]) {
       expect(launchKit, `launch kit missing proof/activation link ${proofLink}`).toContain(proofLink);
@@ -3675,7 +3683,18 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const hasCanonicalRuntime = (text: string): boolean => text.includes(canonicalRuntime);
     expect(hasCanonicalRuntime(launchKit)).toBe(true);
     expect(hasCanonicalRuntime(replaceExactly(launchKit, ', "--vault", "/absolute/path/to/vault"', "", 1))).toBe(false);
-    expect(launchKit).toContain(`/releases/tag/v${packageVersion}`);
+    // An rc tag URL contains the stable tag URL as a prefix, so the launch kit's release
+    // link counts only through the exact detector, and the control re-points both links
+    // at the published rc tag.
+    expect(hasExactReleaseTag(launchKit, packageVersion)).toBe(true);
+    const rcLaunchKit = replaceAllExactly(
+      launchKit,
+      `/releases/tag/v${packageVersion}`,
+      `/releases/tag/v${packageVersion}-rc.9`,
+      2
+    );
+    expect(rcLaunchKit).not.toBe(launchKit);
+    expect(hasExactReleaseTag(rcLaunchKit, packageVersion)).toBe(false);
     expect(launchKit).not.toMatch(/@(?:rc|latest)\b/iu);
     expect("@oomkapwn/enquire-mcp@latest serve", "the retired dist-tag ban must match the known bad shape").toMatch(
       /@(?:rc|latest)\b/iu
@@ -3824,6 +3843,27 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
         `${surface.file} MCPB contract drifted from mcpb/manifest.json`
       ).toEqual([]);
     }
+    // docs/COMPARISON.md and site/index.html carry a release link but not the full MCPB
+    // contract, so each gets its own exact stable-tag check and its own negative control.
+    expect(hasExactReleaseTag(comparisonMd, contract.version)).toBe(true);
+    const rcComparison = replaceAllExactly(
+      comparisonMd,
+      `/releases/tag/v${contract.version}`,
+      `/releases/tag/v${contract.version}-rc.9`,
+      2
+    );
+    expect(rcComparison).not.toBe(comparisonMd);
+    expect(hasExactReleaseTag(rcComparison, contract.version)).toBe(false);
+    const siteHtml = await read("site/index.html");
+    expect(hasExactReleaseTag(siteHtml, contract.version)).toBe(true);
+    const rcSite = replaceExactly(
+      siteHtml,
+      `/releases/tag/v${contract.version}"`,
+      `/releases/tag/v${contract.version}-rc.9"`,
+      1
+    );
+    expect(rcSite).not.toBe(siteHtml);
+    expect(hasExactReleaseTag(rcSite, contract.version)).toBe(false);
 
     const english = await read("README.md");
     const fullExpectations = { assetFilename: true, releaseTag: true } as const;

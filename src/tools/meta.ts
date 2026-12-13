@@ -2644,8 +2644,7 @@ export async function openInUi(
 // orchestrate 5 separate tool calls — one tool, one context blob.
 //
 // Why MCP-native > Obsidian-only: Smart Context only works inside Obsidian.
-// This tool works in Claude Code, Cursor, Codex, anywhere — copy the result
-// into ANY chat.
+// The result is one plain-text bundle, so it can be pasted into any chat.
 
 /**
  * Arguments for {@link contextPack}.

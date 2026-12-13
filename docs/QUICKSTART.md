@@ -44,7 +44,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 enquire-mcp --version
 ```
 
-Expected output: exactly the version of the archive you installed. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
+Expected output: exactly the version of the archive you installed. npm publication is retired: the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) (npm publication retired — frozen history, no further versions), so `npm install` from the npm registry is not a route to a current or future version. The [CHANGELOG](../CHANGELOG.md) identifies the exact contents of each release.
 
 For a client-specific install action, run `enquire-mcp configure --client <name> --vault /absolute/path`. The preview prints a native review URI only where the client officially accepts an arbitrary local definition (VS Code), a copy-and-run command where the client exposes one (Claude Code and Codex), and an explicit **copy-only** label where public one-click routes are limited to Marketplace/Registry entries. Every mode includes the exact generated config as the fallback.
 
@@ -118,7 +118,7 @@ What happens under the hood (this is what enquire-mcp itself does; Claude Deskto
 3. A wikilink graph-boost counts in-degree among the fused top-K and uses it as a tie-break after RRF (it cannot override a stronger ranker signal).
 4. Each returned hit carries `path`, `title`, `score`, `snippet`, and a `per_signal` block showing which ranker contributed at what rank — observability built into the response shape.
 
-You'll see the client's tool-call indicator fire, then a list of matching notes with paths, snippets, and a short synthesis. The raw tool response shape looks roughly like:
+The server returns ranked hits with paths, snippets and per-signal scores; whether a client shows a tool-call indicator or adds its own synthesis is that client's behavior and was not verified here. The raw tool response shape looks roughly like:
 
 ```json
 {

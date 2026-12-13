@@ -37,7 +37,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 
 ## 解決策
 
-あなたの Obsidian ボールト（vault）が、あなたの MCP エージェントがクエリできる**永続的でクエリ可能な長期記憶**になります。一度インストールするだけで——あなたの知識は、Claude Code、Claude Desktop、Cursor、ChatGPT カスタム GPT、Codex、OpenClaw その他の MCP クライアントから即座にアクセス可能になります（これらは設定例であり、検証済みクライアントではありません）。**あなたが所有する**プレーンな markdown ファイルを、ローカルでインデックス化し、最新のフルスタックな情報検索（IR）技術で検索し、すべてのセッション・すべてのモデルをまたいで呼び戻します。
+あなたの Obsidian ボールト（vault）が**永続的でクエリ可能な長期記憶**になります。1 つのボールト → 接続したエージェントがクエリできる 1 つの MCP サーバー; Claude、Cursor、ChatGPT、Codex、OpenClaw は設定例であり、検証済みクライアントではありません。**あなたが所有する**プレーンな markdown ファイルを、ローカルでインデックス化し、最新のフルスタックな情報検索（IR）技術で検索します。
 
 **抽出した要約ではなく、あなたが書いた原文に基づく。** 多くの会話メモリはチャットから事実を別ストアへ抽出します。enquire-mcp は、あなたが意図して書いた知識から始めます。元の `.md` と引用が残るため、想起は監査・編集・移行が可能で、第三者のデータベースに隠れた欠落のある言い換えにはなりません。ローカル優先の Vault が唯一の情報源であり、serve 中のクラウド呼び出しはゼロです。
 
@@ -62,7 +62,7 @@ AI セッションは毎回ゼロから始まり、プロジェクトや設計�
 | リーダーシップ基準 | enquire-mcp が提供するもの |
 |---|---|
 | **完全一致を超える想起** | ✅ BM25 + TF-IDF + 多言語埋め込み → RRF 融合。任意の BGE リランキングで実測 **+15.5 NDCG@10 / +24.7 MRR** |
-| **すべてのエージェントに一つのメモリ** | ✅ Claude Code/Desktop、Cursor、ChatGPT、Codex、OpenClaw、あらゆる互換クライアントへ MCP ネイティブ接続 |
+| **接続したエージェントが共有する MCP ネイティブメモリ** | ✅ 接続したエージェントのための MCP ネイティブメモリ（Claude Code/Desktop、Cursor、ChatGPT、Codex、OpenClaw は設定例であり、検証済みクライアントではありません） |
 | **検証できる回答** | ✅ 原文、ノートパス、PDF ページ引用、信号別スコア、鮮度メタデータ |
 | **本当に所有できる知識** | ✅ プレーン markdown が正本、インデックスはローカル、serve 中のクラウド呼び出しはゼロ |
 | **Obsidian の知識面を網羅** | ✅ Markdown、wikilink、frontmatter、Canvas、Bases、PDF、OCR |
@@ -156,7 +156,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> —— MCP stdio 設定 + エージェントルール</summary>
 
-[`examples/cursor-mcp.json`](./examples/cursor-mcp.json) を `~/.cursor/mcp.json` に置きます（ボールトのパスを編集）。`.cursorrules` ファイルまたはチャットで：
+[`examples/cursor-mcp.json`](./examples/cursor-mcp.json) を `~/.cursor/mcp.json` に置きます（実行ファイルとボールトのパスの両方のプレースホルダーを置き換える）。`.cursorrules` ファイルまたはチャットで：
 
 > 私がノートを持っているかもしれないトピック（アーキテクチャの決定、API 契約、ベンダー評価）に触れるコードを提案する前に、まず `obsidian_search` を呼び出してください。私の Obsidian ボールトを信頼できるコンテキストとして扱ってください。
 

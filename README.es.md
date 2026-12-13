@@ -37,7 +37,7 @@ Cada sesión de IA empieza desde cero. Vuelves a explicar el proyecto, las decis
 
 ## La solución
 
-Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y consultable** que tus agentes MCP pueden consultar. Una sola instalación: tu conocimiento queda al instante accesible desde Claude Code, Claude Desktop, Cursor, el GPT personalizado de ChatGPT, Codex, OpenClaw y otros clientes MCP (son ejemplos de configuración, no clientes verificados). Archivos markdown planos **que son tuyos**, indexados localmente, buscados con todo el stack moderno de recuperación de información (IR), y recordados en cada sesión y con cada modelo.
+Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y consultable**. Una bóveda → un servidor MCP que los agentes que conectas pueden consultar; Claude, Cursor, ChatGPT, Codex y OpenClaw son ejemplos de configuración, no clientes verificados. Archivos markdown planos **que son tuyos**, indexados localmente y buscados con todo el stack moderno de recuperación de información (IR).
 
 **Anclado en tus textos, no extraído.** La mayoría de los sistemas de memoria conversacional extraen hechos de los chats hacia otro almacén. enquire-mcp parte del conocimiento que decidiste escribir: conserva tus notas `.md` literales y sus citas, de modo que cada recuerdo sea auditable, editable y migrable, nunca una paráfrasis con pérdidas oculta en una base de datos ajena. Una bóveda local sigue siendo la fuente de verdad, sin llamadas a la nube durante el servicio.
 
@@ -62,7 +62,7 @@ Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y con
 | Estándar de liderazgo | Lo que ofrece enquire-mcp |
 |---|---|
 | **Recuerdo más allá de las palabras exactas** | ✅ BM25 + TF-IDF + embeddings multilingües → fusión RRF; el reranking BGE opcional aporta **+15.5 NDCG@10 / +24.7 MRR** medidos |
-| **Una memoria para todos los agentes** | ✅ Acceso MCP nativo para Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw y cualquier cliente compatible |
+| **Memoria nativa de MCP compartida por los agentes que conectas** | ✅ Memoria nativa de MCP para los agentes que conectas (Claude Code/Desktop, Cursor, ChatGPT, Codex y OpenClaw son ejemplos de configuración, no clientes verificados) |
 | **Respuestas verificables** | ✅ Texto literal, rutas de notas, citas de páginas PDF, puntuaciones por señal y metadatos de frescura |
 | **Conocimiento que realmente posees** | ✅ Markdown como fuente de verdad, índices locales y cero llamadas a la nube durante el servicio |
 | **Toda la superficie de conocimiento de Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF y OCR |
@@ -156,7 +156,7 @@ Prefiere la salida lista para pegar de `enquire-mcp configure --tier hybrid --cl
 <details>
 <summary><b>Cursor</b> — configuración MCP stdio + regla de agente</summary>
 
-Deposita [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) en `~/.cursor/mcp.json` (edita la ruta de la bóveda). En tu archivo `.cursorrules` o en el chat:
+Deposita [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) en `~/.cursor/mcp.json` (sustituye los marcadores del ejecutable y de la ruta de la bóveda). En tu archivo `.cursorrules` o en el chat:
 
 > Antes de sugerir código que toque un tema sobre el que pueda tener notas (decisiones de arquitectura, contratos de API, evaluaciones de proveedores), llama primero a `obsidian_search`. Trata mi bóveda de Obsidian como contexto autoritativo.
 

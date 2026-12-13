@@ -41,7 +41,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 <div dir="rtl" align="right">
 
-تصبح مكتبة Obsidian (vault) لديك **ذاكرةً طويلة الأمد دائمة وقابلة للاستعلام** يستطيع وكيلوك MCP الاستعلام عنها. تثبيت واحد — وتصير معرفتك متاحةً فوراً من Claude Code وClaude Desktop وCursor وChatGPT custom GPT وCodex وOpenClaw وغيرها من عملاء MCP (أمثلة إعداد، لا عملاء مُتحقَّق منهم). ملفات markdown صِرفة **تملكها أنت**، مُفهرسة محلياً، يُبحث فيها بكامل حزمة استرجاع المعلومات (IR) الحديثة، وتُستدعى عبر كل جلسة وكل نموذج.
+تصبح مكتبة Obsidian (vault) لديك **ذاكرةً طويلة الأمد دائمة وقابلة للاستعلام**. خزنة واحدة ← خادم MCP واحد يمكن للوكلاء الذين توصلهم الاستعلام عنه؛ Claude وCursor وChatGPT وCodex وOpenClaw أمثلة إعداد، لا عملاء مُتحقَّق منهم. ملفات markdown صِرفة **تملكها أنت**، مُفهرسة محلياً، يُبحث فيها بكامل حزمة استرجاع المعلومات (IR) الحديثة.
 
 **مرتكز على ما كتبته، لا على حقائق مستخرجة.** تستخرج معظم أنظمة ذاكرة المحادثة الحقائق من الدردشة إلى مخزن منفصل. يبدأ enquire-mcp من المعرفة التي كتبتها عمداً: ملاحظات `.md` حرفية مع الاستشهادات، لذلك يبقى الاستدعاء قابلاً للتدقيق والتحرير والنقل، لا إعادة صياغة ناقصة مخفية في قاعدة بيانات الغير. تظل مكتبة محلية هي مصدر الحقيقة، مع صفر اتصالات سحابية أثناء serve.
 
@@ -68,7 +68,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | معيار الريادة | ما يقدمه enquire-mcp |
 |---|---|
 | **استدعاء يتجاوز تطابق الكلمات** | ✅ ‏BM25 + TF-IDF + تضمينات متعددة اللغات ← دمج RRF؛ إعادة ترتيب BGE اختيارية تضيف قياسياً **+15.5 NDCG@10 / +24.7 MRR** |
-| **ذاكرة واحدة لكل الوكلاء** | ✅ وصول MCP أصيل لـ Claude Code/Desktop وCursor وChatGPT وCodex وOpenClaw وأي عميل متوافق |
+| **ذاكرة MCP أصيلة يشترك فيها الوكلاء الذين توصلهم** | ✅ ذاكرة MCP أصيلة للوكلاء الذين توصلهم (Claude Code/Desktop وCursor وChatGPT وCodex وOpenClaw أمثلة إعداد، لا عملاء مُتحقَّق منهم) |
 | **إجابات قابلة للتحقق** | ✅ نص حرفي ومسارات الملاحظات واستشهادات صفحات PDF ودرجات كل إشارة وبيانات الحداثة |
 | **معرفة تملكها فعلاً** | ✅ ‏markdown هو مصدر الحقيقة، والفهارس محلية، وصفر اتصالات سحابية أثناء serve |
 | **سطح معرفة Obsidian الكامل** | ✅ ‏Markdown والروابط وfrontmatter وCanvas وBases وPDF وOCR |
@@ -184,7 +184,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 <div dir="rtl" align="right">
 
-ضَع [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) في `~/.cursor/mcp.json` (عدّل مسار المكتبة). في ملف `.cursorrules` لديك أو في الدردشة:
+ضَع [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) في `~/.cursor/mcp.json` (استبدل المسار التنفيذي ومسار المكتبة معاً). في ملف `.cursorrules` لديك أو في الدردشة:
 
 > قبل اقتراح أي كود يتعلق بموضوع قد تكون لديّ ملاحظات عنه (قرارات معمارية، عقود API، تقييمات مزوّدين)، استدعِ `obsidian_search` أولاً. عامِل مكتبة Obsidian لديّ كسياق ذي مرجعية.
 

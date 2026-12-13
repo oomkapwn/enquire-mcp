@@ -84,7 +84,7 @@ the same outcome?
 
 | Complete leadership standard | **enquire-mcp** | Smart Connections | Obsidian Hybrid Search | Typical file-wrapper MCP |
 |---|:---:|:---:|:---:|:---:|
-| **MCP-native memory shared by every agent** | ✅ | ✕ | ✅ | ✅ |
+| **MCP-native memory shared by the agents you connect** | ✅ | ✕ | ✅ | ✅ |
 | **BM25 + TF-IDF + ML + RRF + BGE + HNSW/int8** | ✅ | ✕ | ✕ | ✕ |
 | **HyDE + bounded multi-query + context packs** | ✅ | ✕ | ✕ | ✕ |
 | **Source paths + PDF pages + `age_days`/`stale` + recency ranking** | ✅ | ✕ | ✕ | ✕ |
@@ -314,7 +314,7 @@ live proof surfaces instead.
 **Identity and links**
 
 - Repository: https://github.com/oomkapwn/enquire-mcp
-- Release: https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0
+- Release (not published yet; created by the maintainer after this candidate merges): https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0
 - Product page: https://oomkapwn.github.io/enquire-mcp/
 - Documentation:
   https://github.com/oomkapwn/enquire-mcp/blob/main/docs/QUICKSTART.md

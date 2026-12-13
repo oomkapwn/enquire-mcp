@@ -550,6 +550,23 @@ function mcpbClaimRegion(markdown: string): string {
     .join("\n");
 }
 
+/**
+ * Whether the text carries the exact release tag URL for `version`.
+ *
+ * An rc tag URL contains the stable tag URL as a prefix (`/releases/tag/v4.0.0-rc.9`
+ * starts with `/releases/tag/v4.0.0`), so a plain substring test accepts an rc URL as
+ * the stable tag. The stable tag counts only when the next character is not a word,
+ * dot or hyphen character.
+ */
+function hasExactReleaseTag(text: string, version: string): boolean {
+  const needle = `/releases/tag/v${version}`;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const next = text[at + needle.length] ?? "";
+    if (!/[\w.-]/u.test(next)) return true;
+  }
+  return false;
+}
+
 /** Compare one public MCPB claim surface with the canonical manifest contract. */
 function mcpbDocumentationProblems(
   markdown: string,
@@ -560,7 +577,7 @@ function mcpbDocumentationProblems(
   const problems: string[] = [];
   if (!region) return ["missing MCPB claim region"];
   if (!region.includes(contract.version)) problems.push("MCPB version drift");
-  if (expectations.releaseTag && !region.includes(`/releases/tag/v${contract.version}`)) {
+  if (expectations.releaseTag && !hasExactReleaseTag(region, contract.version)) {
     problems.push("MCPB release tag drift");
   }
   if (expectations.assetFilename && !region.includes(`enquire-mcp-basic-${contract.version}.mcpb`)) {
@@ -3534,7 +3551,7 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     const packageVersion = (JSON.parse(await read("package.json")) as { version: string }).version;
     const mcpbVersionProblems = (markdown: string, version: string): string[] => {
       const problems: string[] = [];
-      if (!markdown.includes(`/releases/tag/v${version}`)) problems.push("release tag drift");
+      if (!hasExactReleaseTag(markdown, version)) problems.push("release tag drift");
       if (!markdown.includes(`enquire-mcp-basic-${version}.mcpb`)) problems.push("asset filename drift");
       // v4 PR A: the Full archive is the second acquisition path and must be
       // named on the same surfaces as the Basic bundle. The published
@@ -3585,6 +3602,16 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       "release tag drift",
       "asset filename drift"
     ]);
+    // An rc tag URL contains the stable tag URL as a prefix, so a surface that only
+    // carries the rc tag must still be reported as stable-tag drift.
+    const rcTagOnly = replaceAllExactly(
+      readme,
+      `/releases/tag/v${packageVersion})`,
+      `/releases/tag/v${packageVersion}-rc.9)`,
+      2
+    );
+    expect(rcTagOnly).not.toBe(readme);
+    expect(mcpbVersionProblems(rcTagOnly, packageVersion)).toContain("release tag drift");
     // The Full archive is named by placeholder, so its own NEGATIVE control renames the
     // placeholder instead of the version.
     expect(
@@ -3805,6 +3832,16 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
     expect(mcpbDocumentationProblems(staleVersion, contract, fullExpectations)).toEqual(
       expect.arrayContaining(["MCPB version drift", "MCPB release tag drift", "MCPB asset filename drift"])
     );
+    // An rc tag URL contains the stable tag URL as a prefix, so a surface that only
+    // carries the rc tag must still be reported as stable-tag drift.
+    const rcTagDocs = replaceAllExactly(
+      english,
+      `/releases/tag/v${contract.version})`,
+      `/releases/tag/v${contract.version}-rc.9)`,
+      2
+    );
+    expect(rcTagDocs).not.toBe(english);
+    expect(mcpbDocumentationProblems(rcTagDocs, contract, fullExpectations)).toContain("MCPB release tag drift");
     const staleTools = replaceExactly(english, "**13 read-only tools**", "**12 read-only tools**", 1);
     expect(staleTools).not.toBe(english);
     expect(mcpbDocumentationProblems(staleTools, contract, fullExpectations)).toContain("MCPB tool count drift");

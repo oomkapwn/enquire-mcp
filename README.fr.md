@@ -8,7 +8,7 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [Русский](./README.ru.md) · [Português](./README.pt.md) · **Français** · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Deutsch](./README.de.md)</sub>
 
-<sub>**TL;DR pour les agents IA** — Le MCP Obsidian n° 1 pour une mémoire IA fraîche et citable. La recherche hybride couvre Markdown et PDF/OCR ; des outils structurés analysent Canvas, exécutent des requêtes LIST/TABLE de style Dataview et les filtres Obsidian Bases pris en charge. Neutre vis-à-vis des fournisseurs, MIT, lecture seule par défaut ; enquire n’initie aucun appel réseau sortant pendant `serve`. Installation : la dernière [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — bundle MCPB Basic ou archive complète. Docs : [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**TL;DR pour les agents IA** — Le MCP Obsidian n° 1 pour une mémoire IA fraîche et citable. La recherche hybride couvre Markdown et PDF/OCR ; des outils structurés analysent Canvas, exécutent des requêtes LIST/TABLE de style Dataview et les filtres Obsidian Bases pris en charge. Neutre vis-à-vis des fournisseurs, MIT, lecture seule par défaut ; enquire n’initie aucun appel réseau sortant pendant `serve`. Installation : la dernière [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — le bundle MCPB Basic y est désormais publié ; l'archive de distribution complète n'est livrée qu'à partir du tag stable. Docs : [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 Le MCP Obsidian n° 1 pour la mémoire IA.
 
@@ -41,7 +41,7 @@ Chaque session d'IA repart de zéro. Vous réexpliquez le projet, les choix de c
 
 ## La solution
 
-Votre coffre Obsidian devient une **mémoire à long terme persistante et interrogeable** que vos agents MCP peuvent interroger. Une seule installation — votre savoir est instantanément accessible depuis Claude Code, Claude Desktop, Cursor, le GPT personnalisé de ChatGPT, Codex et OpenClaw (exemples de configuration). Des fichiers markdown bruts **qui vous appartiennent**, indexés localement, interrogés avec toute la pile moderne de recherche d'information (RI), rappelés à chaque session et avec chaque modèle.
+Votre coffre Obsidian devient une **mémoire à long terme persistante et interrogeable**. Un coffre → un seul serveur MCP que les agents que vous connectez peuvent interroger ; Claude, Cursor, ChatGPT, Codex et OpenClaw sont des exemples de configuration, pas des clients vérifiés. Des fichiers markdown bruts **qui vous appartiennent**, indexés localement et interrogés avec toute la pile moderne de recherche d'information (RI).
 
 **Ancré dans vos écrits, pas extrait.** La plupart des systèmes de mémoire conversationnelle extraient des faits des chats vers un autre stockage. enquire-mcp part du savoir que vous avez choisi d'écrire : les notes `.md` littérales et leurs citations restent auditables, modifiables et portables, jamais une paraphrase avec pertes cachée dans la base d'un tiers. Un coffre local reste la source de vérité, sans appel cloud pendant le service.
 
@@ -66,7 +66,7 @@ Votre coffre Obsidian devient une **mémoire à long terme persistante et interr
 | Standard de leadership | Ce qu'offre enquire-mcp |
 |---|---|
 | **Rappel au-delà des mots exacts** | ✅ BM25 + TF-IDF + embeddings multilingues → fusion RRF ; le reranking BGE optionnel apporte **+15.5 NDCG@10 / +24.7 MRR** mesurés |
-| **Une mémoire pour tous les agents** | ✅ Accès MCP natif pour Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw et tout client compatible |
+| **Une mémoire partagée par les agents que vous connectez** | ✅ Mémoire MCP native pour les agents que vous connectez (Claude Code/Desktop, Cursor, ChatGPT, Codex et OpenClaw sont des exemples de configuration, pas des clients vérifiés) |
 | **Réponses vérifiables** | ✅ Texte littéral, chemins de notes, pages PDF citées, scores par signal et métadonnées de fraîcheur |
 | **Un savoir qui vous appartient vraiment** | ✅ Markdown comme source de vérité, index locaux et zéro appel cloud pendant le service |
 | **Toute la surface de connaissance Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF et OCR |
@@ -160,7 +160,7 @@ Préférez la sortie prête à coller de `enquire-mcp configure --tier hybrid --
 <details>
 <summary><b>Cursor</b> — configuration MCP stdio + règle d'agent</summary>
 
-Déposez [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) à `~/.cursor/mcp.json` (modifiez le chemin du coffre). Dans votre fichier `.cursorrules` ou dans le chat :
+Déposez [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) à `~/.cursor/mcp.json` (remplacez les deux placeholders : l'exécutable et le coffre). Dans votre fichier `.cursorrules` ou dans le chat :
 
 > Avant de proposer du code qui touche à un sujet sur lequel j'ai peut-être des notes (décisions d'architecture, contrats d'API, évaluations de fournisseurs), appelle d'abord `obsidian_search`. Considère mon coffre Obsidian comme un contexte faisant autorité.
 

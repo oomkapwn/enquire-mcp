@@ -37,7 +37,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 解决方案
 
-让你的 Obsidian 仓库（vault）成为你的 MCP 智能体可查询的**持久、可查询的长期记忆**。一次安装——你的知识立即可被 Claude Code、Claude Desktop、Cursor、ChatGPT 自定义 GPT、Codex、OpenClaw 等 MCP 客户端访问（这些只是配置示例，并非经过验证的客户端）。**归你所有**的纯 markdown 文件，本地建立索引，用完整的现代信息检索（IR）技术栈检索，跨越每一次会话、每一个模型被召回。
+让你的 Obsidian 仓库（vault）成为**持久、可查询的长期记忆**。一个仓库 → 一个你连接的智能体可以查询的 MCP 服务；Claude、Cursor、ChatGPT、Codex 和 OpenClaw 只是配置示例，并非经过验证的客户端。**归你所有**的纯 markdown 文件，本地建立索引，用完整的现代信息检索（IR）技术栈检索。
 
 **基于原文，而非抽取摘要。** 大多数对话记忆系统会把聊天中的事实抽取到另一个存储中。enquire-mcp 从你主动写下的知识出发：保留原始 `.md` 内容和引用，让每次召回都可审计、可编辑、可迁移，而不是藏在别人数据库里的有损改写。一个本地优先仓库始终是唯一事实来源；serve 期间零云端调用。
 
@@ -62,7 +62,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | 领先标准 | enquire-mcp 提供的能力 |
 |---|---|
 | **超越关键词重合的召回** | ✅ BM25 + TF-IDF + 多语言嵌入 → RRF 融合；可选 BGE 重排实测提升 **+15.5 NDCG@10 / +24.7 MRR** |
-| **一个记忆，覆盖所有智能体** | ✅ MCP 原生支持 Claude Code/Desktop、Cursor、ChatGPT、Codex、OpenClaw 及任何兼容客户端 |
+| **MCP 原生记忆，由你连接的智能体共享** | ✅ 面向你连接的智能体的 MCP 原生记忆（Claude Code/Desktop、Cursor、ChatGPT、Codex、OpenClaw 只是配置示例，并非经过验证的客户端） |
 | **答案可验证** | ✅ 原文、笔记路径、PDF 页码引用、分信号得分和新鲜度元数据 |
 | **知识真正归你所有** | ✅ 纯 markdown 是事实来源；索引保留在本地；serve 期间零云端调用 |
 | **完整的 Obsidian 知识面** | ✅ Markdown、双向链接、frontmatter、Canvas、Bases、PDF 和 OCR |
@@ -156,7 +156,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> —— MCP stdio 配置 + 智能体规则</summary>
 
-把 [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) 放到 `~/.cursor/mcp.json`（改好仓库路径）。在你的 `.cursorrules` 文件或聊天中：
+把 [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) 放到 `~/.cursor/mcp.json`（替换可执行文件与仓库路径两处占位符）。在你的 `.cursorrules` 文件或聊天中：
 
 > 在提出涉及我可能有笔记的主题（架构决策、API 契约、供应商评估）的代码之前，先调用 `obsidian_search`。把我的 Obsidian 仓库视为权威上下文。
 

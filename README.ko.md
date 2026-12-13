@@ -8,7 +8,7 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [Русский](./README.ru.md) · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · **한국어** · [Deutsch](./README.de.md)</sub>
 
-<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: 최신 [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — MCPB Basic 번들 또는 전체 아카이브. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**AI 에이전트를 위한 요약(TL;DR)** — 신선도를 표시하고 출처를 인용하는 AI 기억을 위한 #1 Obsidian MCP. 하이브리드 검색은 Markdown과 PDF/OCR을 다루며, 구조화 도구는 Canvas를 파싱하고 Dataview 스타일 LIST/TABLE 쿼리와 지원되는 Obsidian Base 필터를 실행합니다. 벤더 중립, MIT, 기본 read-only이며 `serve` 중 enquire가 시작하는 외부 네트워크 호출은 0건입니다. 설치: 최신 [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — 지금은 MCPB Basic 번들이 그곳에 게시되어 있고, 전체 배포 아카이브는 안정 태그부터만 제공됩니다. 문서: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 AI 메모리를 위한 #1 Obsidian MCP.
 
@@ -43,7 +43,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## 해결책
 
-당신의 Obsidian Vault는 당신의 MCP 에이전트가 질의할 수 있는 **영속적이고 질의 가능한 장기 기억**이 됩니다. 한 번의 설치로 — 당신의 지식은 Claude Code, Claude Desktop, Cursor, ChatGPT 커스텀 GPT, Codex, OpenClaw(설정 예시)에서 즉시 접근 가능해집니다. **당신이 소유하는** 일반 마크다운 파일을 로컬에서 인덱싱하고, 완전한 최신 IR 스택으로 검색하며, 모든 세션과 모든 모델에 걸쳐 불러옵니다.
+당신의 Obsidian Vault는 당신의 MCP 에이전트가 질의할 수 있는 **영속적이고 질의 가능한 장기 기억**이 됩니다. 하나의 Vault → 연결한 에이전트들이 질의할 수 있는 단일 MCP 서버; Claude, Cursor, ChatGPT, Codex, OpenClaw는 설정 예시이며 검증된 클라이언트가 아닙니다. **당신이 소유하는** 일반 마크다운 파일을 로컬에서 인덱싱하고 완전한 최신 IR 스택으로 검색합니다.
 
 **추출된 요약이 아니라 당신이 쓴 원문에 근거합니다.** 대부분의 대화 메모리 시스템은 채팅에서 사실을 별도 저장소로 추출합니다. enquire-mcp는 당신이 의도적으로 기록한 지식에서 시작합니다. 원본 `.md`와 인용이 남아 회상을 감사하고 편집하고 이동할 수 있으며, 타인의 데이터베이스에 숨은 손실성 의역이 되지 않습니다. 로컬 우선 Vault가 계속 source of truth이고 serve 중 cloud call은 0입니다.
 
@@ -68,7 +68,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | 리더십 기준 | enquire-mcp가 제공하는 것 |
 |---|---|
 | **정확한 단어를 넘어서는 회상** | ✅ BM25 + TF-IDF + 다국어 임베딩 → RRF 융합; 선택형 BGE 리랭킹의 실측 향상 **+15.5 NDCG@10 / +24.7 MRR** |
-| **모든 에이전트에 하나의 메모리** | ✅ Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw 및 모든 호환 클라이언트에 MCP-native access |
+| **연결한 에이전트들이 공유하는 메모리** | ✅ 연결한 에이전트를 위한 MCP-native 메모리 (Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw는 설정 예시이며 검증된 클라이언트가 아닙니다) |
 | **검증 가능한 답변** | ✅ 원문, 노트 경로, PDF 페이지 인용, 신호별 점수, freshness metadata |
 | **실제로 소유하는 지식** | ✅ plain markdown이 source of truth, 인덱스는 로컬, serve 중 cloud call 0 |
 | **Obsidian 지식 표면 전체** | ✅ Markdown, wikilink, frontmatter, Canvas, Bases, PDF, OCR |
@@ -162,7 +162,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> — MCP stdio 설정 + 에이전트 규칙</summary>
 
-[`examples/cursor-mcp.json`](./examples/cursor-mcp.json)을 `~/.cursor/mcp.json`에 넣으세요(Vault 경로 수정). `.cursorrules` 파일이나 채팅에서:
+[`examples/cursor-mcp.json`](./examples/cursor-mcp.json)을 `~/.cursor/mcp.json`에 넣으세요(실행 파일과 Vault 경로 두 placeholder를 모두 교체). `.cursorrules` 파일이나 채팅에서:
 
 > 내가 노트를 가지고 있을 법한 주제(아키텍처 결정, API 계약, 벤더 평가)와 관련된 코드를 제안하기 전에, 먼저 `obsidian_search`를 호출해. 내 Obsidian Vault를 권위 있는 컨텍스트로 취급해.
 

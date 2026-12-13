@@ -155,9 +155,9 @@ export interface HttpServeOptions extends ServeOptions {
    * sessions are keyed by the `Mcp-Session-Id` header, each session has
    * its own `McpServer` + `NodeStreamableHTTPServerTransport` pair, and
    * server-initiated notifications stream over a long-lived `GET /mcp`
-   * SSE connection. Required by the ChatGPT custom GPT action shape and other
-   * clients that expect persistent state across requests (configuration
-   * example, not a verified-client claim). Off by default
+   * SSE connection. For legacy clients that expect persistent state across requests
+   * (the sticky-session recipe in `examples/chatgpt-actions.md` is a
+   * configuration example, not a verified-client claim). Off by default
    * (stateless mode is the right choice for short-running tools and
    * minimizes attack surface).
    */

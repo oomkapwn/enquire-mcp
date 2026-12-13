@@ -422,7 +422,7 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
     .option("--health-path <path>", "URL path for the unauthenticated health probe (default /health)", "/health")
     .option(
       "--stateful",
-      "v2.14.0 — run in stateful mode: sessions keyed by `Mcp-Session-Id`, persistent SSE for server-initiated notifications, DELETE /mcp for explicit termination. Required by the ChatGPT custom GPT action shape and other clients that expect persistent state across requests (configuration example, not a verified-client claim). Off by default (stateless minimizes attack surface and is the right choice for short-running tools)."
+      "v2.14.0 — run in stateful mode: sessions keyed by `Mcp-Session-Id`, persistent SSE for server-initiated notifications, DELETE /mcp for explicit termination. For legacy clients that expect persistent state across requests (the sticky-session recipe in `examples/chatgpt-actions.md` is a configuration example, not a verified-client claim). Off by default (stateless minimizes attack surface and is the right choice for short-running tools)."
     )
     .option(
       "--session-idle-timeout-ms <n>",

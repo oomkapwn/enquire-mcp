@@ -8,7 +8,7 @@
 
 <sub>[English](./README.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · **Русский** · [Português](./README.pt.md) · [Français](./README.fr.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Deutsch](./README.de.md)</sub>
 
-<sub>**TL;DR для AI-агентов** — Obsidian MCP №1 для AI-памяти с учётом свежести и проверяемыми источниками. Гибридный поиск охватывает Markdown и PDF/OCR; структурные инструменты разбирают Canvas, выполняют LIST/TABLE-запросы в стиле Dataview и поддерживаемые фильтры Obsidian Bases. Нейтральность к вендору, MIT, read-only по умолчанию; в режиме `serve` enquire не инициирует исходящих сетевых вызовов. Установка: последний [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — бандл MCPB Basic или полный архив. Документация: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
+<sub>**TL;DR для AI-агентов** — Obsidian MCP №1 для AI-памяти с учётом свежести и проверяемыми источниками. Гибридный поиск охватывает Markdown и PDF/OCR; структурные инструменты разбирают Canvas, выполняют LIST/TABLE-запросы в стиле Dataview и поддерживаемые фильтры Obsidian Bases. Нейтральность к вендору, MIT, read-only по умолчанию; в режиме `serve` enquire не инициирует исходящих сетевых вызовов. Установка: последний [GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases) — бандл MCPB Basic публикуется там уже сейчас; полный архив дистрибуции поставляется только начиная со стабильного тега. Документация: [llms.txt](https://github.com/oomkapwn/enquire-mcp/blob/main/llms.txt) · [AGENTS.md](https://github.com/oomkapwn/enquire-mcp/blob/main/AGENTS.md) · [API](https://oomkapwn.github.io/enquire-mcp/api/).</sub>
 
 ### 🏆 Obsidian MCP №1 для памяти AI-агентов.
 
@@ -41,7 +41,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## Решение
 
-Ваше хранилище Obsidian становится **постоянной, доступной для запросов долговременной памятью**, к которой могут обращаться с запросами ваши MCP-агенты. Одна установка — и ваши знания мгновенно доступны из Claude Code, Claude Desktop, Cursor, кастомного GPT в ChatGPT, Codex и OpenClaw (примеры конфигурации). Обычные markdown-файлы, **которыми владеете вы**, индексируются локально, ищутся с помощью полного современного IR-стека и вспоминаются в каждой сессии и с каждой моделью.
+Ваше хранилище Obsidian становится **постоянной, доступной для запросов долговременной памятью**. Одно хранилище → один MCP-сервер, к которому могут обращаться с запросами те агенты, которых вы подключаете; Claude, Cursor, ChatGPT, Codex и OpenClaw — примеры конфигурации, а не проверенные клиенты. Обычные markdown-файлы, **которыми владеете вы**, индексируются локально и ищутся с помощью полного современного IR-стека.
 
 **Опирается на оригинал, а не на извлечённый пересказ.** Большинство систем памяти диалогов извлекает факты из чатов в отдельное хранилище. enquire-mcp начинает со знаний, которые вы осознанно записали: исходные `.md`-заметки и ссылки на них сохраняются дословно, поэтому память можно проверить, отредактировать и перенести. Это не скрытый в чужой базе данных пересказ с потерями. Локальное хранилище остаётся источником истины, а в режиме serve облачных вызовов нет.
 
@@ -66,7 +66,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | Стандарт лидерства | Что даёт enquire-mcp |
 |---|---|
 | **Припоминание вне точного совпадения слов** | ✅ BM25 + TF-IDF + мультиязычные эмбеддинги → RRF; опциональный BGE-реранкер даёт измеренные **+15.5 NDCG@10 / +24.7 MRR** |
-| **Одна память для всех агентов** | ✅ MCP-native доступ из Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw и любого совместимого клиента |
+| **Память, общая для тех агентов, которых вы подключаете** | ✅ MCP-native память для агентов, которых вы подключаете (Claude Code/Desktop, Cursor, ChatGPT, Codex и OpenClaw — примеры конфигурации, а не проверенные клиенты) |
 | **Проверяемые ответы** | ✅ Дословный текст, пути заметок, страницы PDF, оценки сигналов и метаданные свежести |
 | **Знания действительно принадлежат вам** | ✅ Обычный markdown — источник истины; индексы локальны; ноль облачных вызовов в serve |
 | **Вся поверхность знаний Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF и OCR |
@@ -160,7 +160,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> — конфиг MCP stdio + правило агента</summary>
 
-Скопируйте [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) в `~/.cursor/mcp.json` (отредактируйте путь к хранилищу). В вашем файле `.cursorrules` или в чате:
+Скопируйте [`examples/cursor-mcp.json`](./examples/cursor-mcp.json) в `~/.cursor/mcp.json` (замените оба плейсхолдера: исполняемый файл и путь к хранилищу). В вашем файле `.cursorrules` или в чате:
 
 > Прежде чем предлагать код, затрагивающий тему, по которой у меня могут быть заметки (архитектурные решения, API-контракты, оценки вендоров), сначала вызови `obsidian_search`. Считай моё хранилище Obsidian авторитетным контекстом.
 

@@ -23,9 +23,9 @@ From one GitHub Release to a working **long-term memory layer for your AI agents
 
 Every release from the next tag onward publishes 8 assets to its GitHub Release: the self-contained MCPB Basic bundle with its checksum, content manifest, SBOM, third-party licenses and provenance record, plus the full distribution archive with its checksum. Pick one path.
 
-**Basic — MCPB bundle.** The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
+**Basic — MCPB bundle.** The [`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) provides `enquire-mcp-basic-4.0.0.mcpb` together with its checksum, inventory, SBOM, notices and provenance record. That release does not exist yet: until it is published, the [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) provides `enquire-mcp-basic-4.0.0-rc.9.mcpb` with its checksum, inventory, SBOM, notices and provenance record. Your MCPB-compatible host must supply Node.js 22.13 or newer; the bundle supplies the server JavaScript and ordinary JavaScript dependencies.
 
-1. Download `enquire-mcp-basic-4.0.0.mcpb` and its `.sha256` file.
+1. Download the Basic bundle of the release you picked (`enquire-mcp-basic-4.0.0.mcpb` once the stable release exists, `enquire-mcp-basic-4.0.0-rc.9.mcpb` until then) and its `.sha256` file.
 2. Verify the downloaded bundle against that checksum.
 3. Open the `.mcpb` in your compatible host, review its manifest, and choose the one vault directory it may access.
 4. Start a new client conversation and ask it to list or search your notes. If you choose this path, skip the archive-based configuration in Steps 2–3.
@@ -64,7 +64,7 @@ enquire-mcp first-run --tier basic --client claude-desktop --vault /absolute/pat
 
 Expected output: the generated config followed by a `READY for basic` checklist with the vault path and watcher-startup interlock both `OK`. Optional hybrid/PDF/OCR capabilities may show `WARN`; they do not block the basic live-scan tier. The underlying `doctor --tier basic` reads vault/index/cache state but does not write SQLite contents/schema or create SQLite sidecars (ordinary reads may update OS access-time metadata). A stranded interlock is required-fail because every server start would refuse it; stop all enquire processes, clear it through strict recovery, and rebuild with the same model, quantization, late-chunk, privacy and PDF settings before retrying. A READY verdict covers structural/runtime prerequisites only: it does not certify index freshness, complete PDF coverage, watcher delivery, OCR language packs, or model artifact integrity/inference loadability.
 
-For machine-readable diagnostics, run `enquire-mcp doctor --tier basic --vault /absolute/path/to/your/vault --json`; each check includes `required`, and active/large/unstable SQLite sources report `unverified` rather than “missing.” If you stay on the current stable channel, skip this preview-only step and continue with the zero-setup config in Step 3.
+For machine-readable diagnostics, run `enquire-mcp doctor --tier basic --vault /absolute/path/to/your/vault --json`; each check includes `required`, and active/large/unstable SQLite sources report `unverified` rather than “missing.” If you prefer zero setup, skip this step and continue with the config in Step 3.
 
 ## Step 3 — Wire into Claude Desktop (60 seconds)
 
@@ -111,14 +111,14 @@ In a new conversation, ask:
 
 > Search my vault for everything about RAG
 
-What Claude does under the hood:
+What happens under the hood (this is what enquire-mcp itself does; Claude Desktop is the configuration example here, not a verified client):
 
-1. It calls the `obsidian_search` MCP tool with your query.
+1. The client calls the `obsidian_search` MCP tool with your query.
 2. The server fuses every available ranker — BM25 (if `--persistent-index` is on), TF-IDF cosine (always on), and ML embeddings (if you've built them via `setup`) — using Reciprocal Rank Fusion with `k=60`.
 3. A wikilink graph-boost counts in-degree among the fused top-K and uses it as a tie-break after RRF (it cannot override a stronger ranker signal).
 4. Each returned hit carries `path`, `title`, `score`, `snippet`, and a `per_signal` block showing which ranker contributed at what rank — observability built into the response shape.
 
-You'll see Claude's tool-call indicator fire, then a list of matching notes with paths, snippets, and a short synthesis. The raw tool response shape looks roughly like:
+You'll see the client's tool-call indicator fire, then a list of matching notes with paths, snippets, and a short synthesis. The raw tool response shape looks roughly like:
 
 ```json
 {

@@ -105,7 +105,7 @@ const PRODUCTION_FILE_PINS: Readonly<Record<string, ProductionFilePin>> = {
       "./tool-registry.js|parseQuantizationMode|parseQuantizationMode"
     ],
     k1Opens: 6,
-    sha256: "15f9652d3d78eead47e4a0f2dcae82041fe3d170614344004378d5e60af96406"
+    sha256: "3d0f1199f749db75e7747e58c083fae62c74b392b285451616bf388b2d071518"
   },
   "src/embed-replacement.ts": {
     constructors: { EmbedDb: 1, FtsIndex: 0 },

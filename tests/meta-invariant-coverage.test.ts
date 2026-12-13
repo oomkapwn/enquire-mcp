@@ -292,7 +292,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "docs-consistency.test.ts",
-    { count: 52, sha256: "a4e4bb1ebbdf9a4d39aca86a8404957ec587330a0183d9c30a9bd1872341689a" }
+    { count: 54, sha256: "84f373eaedf5c724350370d54fb16b5d13021f859352fb5414a2f9191e462533" }
   ],
   [
     "enforcement-guard-invariant.test.ts",
@@ -322,7 +322,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "k1-ast-invariant.test.ts",
-    { count: 4, sha256: "8f4fa09a13b769ed79817b85411462d29100634dda3c160a7406bffddce1a3b2" }
+    { count: 4, sha256: "c3ab8b5f2c8189f2d5fdbc5135918d2171cfc0585457faebbd3656d171877166" }
   ],
   [
     "k1-class-invariant.test.ts",
@@ -1006,10 +1006,10 @@ type ReviewedOrdinaryTransformId = (typeof REVIEWED_ORDINARY_TRANSFORMS)[number]
 // the complete source file, so a reachable decoy, relocated clone, or severed
 // helper consumer cannot inherit authority from the same filename/title/count.
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
-  ["pdf OCR quote normalization", "e70c127442fd05b8bcb6df88bfb255def694fdad61036284caaee45ebec925b4"],
-  ["pdf OCR whitespace normalization", "e70c127442fd05b8bcb6df88bfb255def694fdad61036284caaee45ebec925b4"],
-  ["lifecycle whitespace normalization", "985c10bc92ab07fcce1f628537bc43b6979097b93d15d9d90b63cfed6306893f"],
-  ["release gate parenthesis unescape", "f9f3d08904f1b2e341b7cb1c37cd0d6997ca3ef40cb704c706946aebf72c5117"],
+  ["pdf OCR quote normalization", "f8dfb022ce8ee80e2ab814e0086355456b28ae88d64454bbc97e637cf09c1107"],
+  ["pdf OCR whitespace normalization", "f8dfb022ce8ee80e2ab814e0086355456b28ae88d64454bbc97e637cf09c1107"],
+  ["lifecycle whitespace normalization", "ab80f5c1b5198a741216daf20ca56224d4c0343e6ab47e828dc191c3f3a54151"],
+  ["release gate parenthesis unescape", "b6d91c04154b3a404554dfd00a27f17f731b21c6289aeee7abe91b529757224a"],
   ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
@@ -1034,8 +1034,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["K-1 statement semicolon normalization", "9bb382eb2d071464957b3c6cec271cb2a843dfeeabd9225c92e4497597d839ef"],
   ["K-1 block-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
   ["K-1 line-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
-  ["K-1 module-extension normalization", "7b9e0143ac73e132f8271081c54ee3bd21fd958a1689c706b4297f73efaf3348"],
-  ["K-1 source-path separator normalization", "73c949badb4cab6d63ed82e6c0e4ef4249df127fbc8486a6d285d403a615eee8"],
+  ["K-1 module-extension normalization", "346ba6ae084af3a29a1548c2a5c16ca629e0f07587235ad27d9e8029451150d7"],
+  ["K-1 source-path separator normalization", "f8a23dc19271e4cdc2e3526a34095847556d4d4f7bfc26c7397cb834fcb392c8"],
   ["line-terminator block-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["line-terminator line-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["ReDoS source-path separator normalization", "1b31e3478ce12f357ad0de08f669cdd462aef1c92b5e40ea2b7252bf483dc9bd"],

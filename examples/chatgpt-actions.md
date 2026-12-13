@@ -1,6 +1,6 @@
 # ChatGPT custom GPT — using enquire over remote MCP
 
-ChatGPT custom GPT actions speak HTTP, not stdio. Use `enquire-mcp serve-http` with `--stateful` (required by the ChatGPT custom GPT action shape) and a bearer token, then expose the local server through a TLS tunnel (Tailscale Funnel or Cloudflare Tunnel). ChatGPT is a configuration example here; compatibility is verified at CI level only, not by a real-client run.
+ChatGPT custom GPT actions speak HTTP, not stdio. Use `enquire-mcp serve-http` with `--stateful` (the sticky-session shape this recipe targets) and a bearer token, then expose the local server through a TLS tunnel (Tailscale Funnel or Cloudflare Tunnel). ChatGPT is a configuration example here; compatibility is verified at CI level only, not by a real-client run.
 
 ## 1. Generate a bearer token
 
@@ -59,7 +59,7 @@ The GPT should call `obsidian_search` over MCP and return ranked hits with `per_
 
 ## Why `--stateful` matters
 
-ChatGPT custom GPTs are documented to treat the MCP server as a long-lived session — they are expected to reuse `Mcp-Session-Id` across calls and may issue `GET /mcp` for server-initiated notifications (configuration example, not a verified-client claim). Stateless mode (the default for security reasons) returns a fresh session per request, which ChatGPT misinterprets as connection failures.
+A custom GPT action is documented to treat the MCP server as a long-lived session — reusing `Mcp-Session-Id` across calls and issuing `GET /mcp` for server-initiated notifications (configuration example, not a verified-client claim). Stateless mode (the default for security reasons) returns a fresh session per request, which such a client may read as connection failures; that behavior was not reproduced here.
 
 Side benefit: stateful mode opens up server-push patterns (notifications, sampling, elicitations) that other clients can use too.
 

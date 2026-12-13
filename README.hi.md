@@ -39,7 +39,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ## समाधान
 
-आपका Obsidian vault आपके MCP एजेंट्स द्वारा क्वेरी की जा सकने वाली **स्थायी, क्वेरी-योग्य दीर्घकालिक स्मृति** बन जाता है। एक बार इंस्टॉल करें — आपका ज्ञान तुरंत Claude Code, Claude Desktop, Cursor, ChatGPT कस्टम GPT, Codex, OpenClaw और अन्य MCP क्लाइंट से सुलभ हो जाता है (ये कॉन्फ़िगरेशन उदाहरण हैं, सत्यापित क्लाइंट नहीं)। सादे markdown फ़ाइलें **जो आपकी अपनी हैं**, स्थानीय रूप से अनुक्रमित, पूरे आधुनिक IR स्टैक के साथ खोजी जाती हैं, और हर सत्र व हर मॉडल में याद की जाती हैं।
+आपका Obsidian vault **स्थायी, क्वेरी-योग्य दीर्घकालिक स्मृति** बन जाता है। एक vault → एक ऐसा MCP सर्वर जिसे आप जिन एजेंट्स से जुड़ते हैं वे क्वेरी कर सकते हैं; Claude, Cursor, ChatGPT, Codex और OpenClaw कॉन्फ़िगरेशन उदाहरण हैं, सत्यापित क्लाइंट नहीं। सादे markdown फ़ाइलें **जो आपकी अपनी हैं**, स्थानीय रूप से अनुक्रमित और पूरे आधुनिक IR स्टैक के साथ खोजी जाती हैं।
 
 **आपके लिखे ज्ञान पर आधारित, चैट से निकाला हुआ नहीं।** अधिकांश संवाद-मेमोरी प्रणालियाँ चैट से तथ्यों को निकालकर अलग स्टोर में रखती हैं। enquire-mcp उस ज्ञान से शुरू होता है जिसे आपने जानबूझकर लिखा: मूल `.md` नोट्स और उद्धरण सुरक्षित रहते हैं, इसलिए recall ऑडिट योग्य, संपादन योग्य और पोर्टेबल है—किसी और के डेटाबेस में छिपा हुआ अधूरा सार नहीं। एक local-first vault ही source of truth रहता है और serve के दौरान कोई cloud call नहीं होती।
 
@@ -64,7 +64,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | नेतृत्व का मानक | enquire-mcp क्या देता है |
 |---|---|
 | **सटीक शब्दों से आगे recall** | ✅ BM25 + TF-IDF + multilingual embeddings → RRF fusion; optional BGE reranking का मापा लाभ **+15.5 NDCG@10 / +24.7 MRR** |
-| **हर agent के लिए एक memory** | ✅ Claude Code/Desktop, Cursor, ChatGPT, Codex, OpenClaw और हर compatible client के लिए MCP-native access |
+| **आपके जोड़े हुए एजेंट्स के लिए साझा MCP-native memory** | ✅ आपके जोड़े हुए एजेंट्स के लिए MCP-native memory (Claude Code/Desktop, Cursor, ChatGPT, Codex और OpenClaw कॉन्फ़िगरेशन उदाहरण हैं, सत्यापित क्लाइंट नहीं) |
 | **जाँच योग्य उत्तर** | ✅ मूल पाठ, note paths, PDF page citations, per-signal scores और freshness metadata |
 | **वास्तव में आपका ज्ञान** | ✅ plain markdown source of truth, local indexes और serve के दौरान zero cloud calls |
 | **पूरा Obsidian knowledge surface** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF और OCR |
@@ -158,7 +158,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 <details>
 <summary><b>Cursor</b> — MCP stdio कॉन्फ़िग + एजेंट नियम</summary>
 
-[`examples/cursor-mcp.json`](./examples/cursor-mcp.json) को `~/.cursor/mcp.json` पर डालें (vault पथ संपादित करें)। अपनी `.cursorrules` फ़ाइल या चैट में:
+[`examples/cursor-mcp.json`](./examples/cursor-mcp.json) को `~/.cursor/mcp.json` पर डालें (एक्सेक्यूटेबल और vault पथ — दोनों को अपने मानों से बदलें)। अपनी `.cursorrules` फ़ाइल या चैट में:
 
 > ऐसा कोड सुझाने से पहले जो किसी ऐसे विषय को छूता हो जिस पर मेरे नोट्स हो सकते हैं (आर्किटेक्चर निर्णय, API अनुबंध, विक्रेता मूल्यांकन), पहले `obsidian_search` को कॉल करें। मेरे Obsidian vault को आधिकारिक संदर्भ मानें।
 

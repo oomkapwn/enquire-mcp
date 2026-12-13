@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the `v4.0.0` tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The [`v4.0.0` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -12,6 +12,7 @@
 
 **Deja de reexplicar el contexto en cada sesión. enquire-mcp aplica búsqueda híbrida a Markdown y PDF/OCR; sus herramientas estructuradas analizan Canvas, ejecutan consultas LIST/TABLE al estilo Dataview y los filtros compatibles de Obsidian Bases. Tu conocimiento se convierte en memoria citada y consultable. Una bóveda → un servidor MCP que tus agentes pueden consultar; Claude, Cursor, ChatGPT, Codex y OpenClaw son ejemplos de configuración, no clientes verificados.**
 
+[![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-confianza)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -41,7 +42,7 @@ Tu bóveda de Obsidian se convierte en **memoria a largo plazo persistente y con
 
 **Anclado en tus textos, no extraído.** La mayoría de los sistemas de memoria conversacional extraen hechos de los chats hacia otro almacén. enquire-mcp parte del conocimiento que decidiste escribir: conserva tus notas `.md` literales y sus citas, de modo que cada recuerdo sea auditable, editable y migrable, nunca una paráfrasis con pérdidas oculta en una base de datos ajena. Una bóveda local sigue siendo la fuente de verdad, sin llamadas a la nube durante el servicio.
 
-**Anclado —— y consciente de la frescura.** Recordar un hecho es solo la mitad del problema; saber si sigue siendo *cierto* es la otra mitad. El [benchmark Memora](https://arxiv.org/abs/2604.20006) (abril de 2026) mostró que los sistemas de memoria fallan sistemáticamente al reutilizar hechos obsoletos: recuerdan una nota de hace un año como si se hubiera escrito hoy. Como la memoria de enquire *son* tus archivos markdown reales, cada resultado de búsqueda incluye `age_days` (días de antigüedad) y una marca `stale` (obsoleto) derivada de la hora real de última modificación de la nota, y puedes activar el ranking ponderado por recencia (`--recency-weight`) para que las notas más recientes salgan primero. Tu conocimiento, consciente de la frescura, no un bloque atemporal.
+**Anclado —— y consciente de la frescura.** Recordar un hecho es solo la mitad del problema; saber si sigue siendo *cierto* es la otra mitad. El [benchmark Memora](https://arxiv.org/abs/2604.20006) (abril de 2026) mostró que los sistemas de memoria fallan sistemáticamente al reutilizar hechos obsoletos: recuerdan una nota de hace un año como si se hubiera escrito hoy. Como la memoria de enquire *son* tus archivos markdown reales, cada resultado de `obsidian_search` incluye `age_days` (días de antigüedad) y una marca `stale` (obsoleto) derivada de la hora real de última modificación de la nota, y puedes activar el ranking ponderado por recencia (`--recency-weight`) para que las notas más recientes salgan primero. Tu conocimiento, consciente de la frescura, no un bloque atemporal.
 
 > **Lo que hace diferente a enquire-mcp**:
 > 1. **Neutral respecto al proveedor.** Tu memoria vive en archivos `.md`. Cambia de Claude a Cursor: tu memoria viaja contigo.
@@ -99,7 +100,7 @@ Conéctalo a un cliente MCP (ejemplos de configuración abajo):
 
 ### ¿Un paquete de escritorio revisable? MCPB Basic
 
-El [GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) ofrece `enquire-mcp-basic-4.0.0.mcpb` junto con su checksum, inventario, SBOM, avisos y procedencia: es un candidato de la versión 4.0.0. Las descargas están disponibles cuando se publique el GitHub Release enlazado; hasta entonces, el [release `v4.0.0-rc.9` publicado](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) ofrece `enquire-mcp-basic-4.0.0-rc.9.mcpb`. El paquete incluye el JavaScript del servidor y dependencias normales; el host MCPB compatible debe proporcionar Node.js 22.13 o posterior.
+El [GitHub Release `v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), creado desde la etiqueta `v4.0.0`, incluye `enquire-mcp-basic-4.0.0.mcpb` junto con su checksum, inventario, SBOM, avisos y procedencia; sus descargas están disponibles una vez publicado ese release. El release publicado antes, [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), incluye `enquire-mcp-basic-4.0.0-rc.9.mcpb`. El paquete incluye el JavaScript del servidor y dependencias normales; el host MCPB compatible debe proporcionar Node.js 22.13 o posterior.
 
 Basic queda limitado a **13 herramientas de solo lectura** y **0 prompts**: sin escritura, índices persistentes, modelos, PDF/OCR ni watcher. Aún falta la validación del mantenedor en la GUI real, firma, aprobación del directorio y catálogo. enquire no inicia llamadas salientes al servir, pero el texto solicitado pasa al cliente MCP conectado y queda sujeto a sus términos de privacidad.
 
@@ -279,7 +280,7 @@ Además 3 recursos MCP (`obsidian://vault/info`, `obsidian://note/{path}`, `obsi
 | **Por defecto** | Solo lectura —— se requiere `--enable-write` para las 7 herramientas de escritura |
 | **Mínimo privilegio** | `--disabled-tools` / `--enabled-tools` exponen una superficie mínima (p. ej. un agente de investigación de solo lectura obtiene solo `obsidian_search` + `obsidian_read_note`) |
 | **Seguridad de rutas** | Comprobación de realpath en cada lectura+escritura; se rechazan los symlinks que salen de la bóveda |
-| **Filtro de privacidad** | Verificado en las rutas de recurso de FTS5 + embed-db + chunk; fail-closed ante listas de permitidos/denegados vacías |
+| **Filtro de privacidad** | Verificado en las rutas de recurso de FTS5 + embed-db + chunk; una lista de permitidos `--read-paths` vacía o solo con patrones en blanco rechaza el arranque, mientras que un `--exclude-glob` sin patrones no excluye nada |
 | **Transporte HTTP** | Autenticación bearer (SHA-256 de tiempo constante + `timingSafeEqual`), límite de tasa por token, CORS estricto |
 | **Frontmatter** | `js-yaml@5` `load` (esquema núcleo YAML 1.2, seguro por defecto) — sin ejecución de código |
 | **Archivos de caché + índice** | Cuando funcionan los modos POSIX, Enquire vuelve a aplicar `0600` a los archivos sensibles con el mejor esfuerzo; un directorio padre creado por Enquire empieza con `0700`, mientras que uno existente/personalizado sigue administrado por el operador |
@@ -297,7 +298,7 @@ Postura completa: **[SECURITY.md](./SECURITY.md)** · Superficie de estabilidad:
 
 **¿Hace falta tener instalado Obsidian?** No. Lee `.md` + `.canvas` + `.pdf` directamente. Funciona con cualquier bóveda en formato Obsidian.
 
-**¿Escribirá en mi bóveda?** No, a menos que pases `--enable-write`. Las 7 herramientas de escritura están restringidas; las destructivas admiten `dry_run`.
+**¿Escribirá en mi bóveda?** No, a menos que pases `--enable-write`. Las 7 herramientas de escritura están restringidas; cuatro de ellas (`obsidian_rename_note`, `obsidian_replace_in_notes`, `obsidian_archive_note`, `obsidian_frontmatter_set`) admiten `dry_run`, las otras tres no.
 
 **¿Se envían datos a algún sitio?** enquire no envía telemetría ni inicia HTTP saliente durante `serve`. Sin embargo, devuelve el contexto solicitado de la bóveda al cliente MCP que conectas; un cliente en la nube puede procesarlo conforme a su propia política de privacidad, y cualquier túnel o proxy inverso constituye otra frontera de confianza. `setup`, `build-embeddings`, `install-model` y, para los niveles híbridos, `first-run --apply` pueden obtener pesos ONNX de Hugging Face; `install-ocr-lang` descarga un paquete de idioma Tesseract.
 
@@ -305,7 +306,7 @@ Postura completa: **[SECURITY.md](./SECURITY.md)** · Superficie de estabilidad:
 
 **¿Idiomas?** El embedder por defecto es `paraphrase-multilingual-MiniLM-L12-v2` (50+ idiomas), validado de extremo a extremo en vaults bilingües ruso + inglés. El reranker cross-encoder por defecto es `rerank-bge` (English-only; el único alias del catálogo validado de extremo a extremo); los alias multilingües del reranker fallan actualmente la comprobación de compatibilidad del tokenizer de transformers.js. La tokenización CJK / tailandés / jemer usa `Intl.Segmenter`.
 
-**¿Ejecución remota?** Sí —— `serve-http` expone el mismo servidor a través de [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http). Ponle delante Tailscale Funnel o Cloudflare Tunnel para HTTPS. Transporte MCP remoto para clientes como la web de claude.ai, el GPT personalizado de ChatGPT, el modo HTTP de Cursor y clientes MCP móviles (ejemplos de configuración). Consulta **[docs/http-transport.md](./docs/http-transport.md)**.
+**¿Ejecución remota?** Sí —— `serve-http` expone el mismo servidor a través de [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http). Ponle delante Tailscale Funnel o Cloudflare Tunnel para HTTPS. Transporte MCP remoto para clientes como la web de claude.ai, el GPT personalizado de ChatGPT, el modo HTTP de Cursor y clientes MCP móviles (ejemplos de configuración). Consulta **[docs/http-transport.md](./docs/http-transport.md)**.
 
 ---
 

@@ -136,7 +136,8 @@ export async function createNote(
  *   text to append. `separator` defaults to `"\n\n"`.
  * @returns `{ path, mtime, appended_bytes }` — the appended byte count
  *   includes the separator.
- * @throws {Error} If the vault is read-only or the target can't be resolved.
+ * @throws {Error} If the vault is read-only, the target can't be resolved,
+ *   or the requested `path` names a file that is not a Markdown note.
  * @throws {VaultPathError} If `path` resolves outside the vault.
  * @example
  * ```ts
@@ -154,7 +155,12 @@ export async function appendToNote(
   await vault.ensureExists();
   // v3.7.16 P2-13 — write-side resolution refuses to silently mutate
   // when the title matches multiple notes.
-  const target = await resolveTarget(vault, args, { strictOnAmbiguousTitle: true });
+  // v4.0.0 (audit № 1, finding 1) — and resolves ONLY the canonical
+  // Markdown path, so the file read and the file appended are the same.
+  const target = await resolveTarget(vault, args, {
+    strictOnAmbiguousTitle: true,
+    requireMarkdownTarget: true
+  });
   const sep = args.separator ?? "\n\n";
   const result = await vault.appendNote(target.absPath, sep + args.content);
   return {
@@ -794,9 +800,12 @@ export interface FrontmatterSetArgs {
  * @returns `{ path, changed_keys, before, after, dry_run }` — `before`
  *   and `after` are the full frontmatter maps so the caller can diff.
  * @throws {Error} If `set` is empty, vault is read-only, target can't
- *   be resolved, or the resolved path is not canonical — a name with
- *   leading or trailing whitespace is not the path of the file that was
- *   read, and writing it would land on a different file, so it is refused.
+ *   be resolved, the requested `path` names a file that is not a Markdown
+ *   note (a write would then address `<path>.md` instead of the file that
+ *   was read, so it is refused), or the resolved path is not canonical — a
+ *   name with leading or trailing whitespace is not the path of the file
+ *   that was read, and writing it would land on a different file, so it is
+ *   refused.
  * @example
  * ```ts
  * // Mark a draft as published, set a date, delete a stale key
@@ -826,7 +835,14 @@ export async function frontmatterSet(
   }
   // v3.7.16 P2-13 — write-side resolution refuses to silently mutate
   // when the title matches multiple notes.
-  const target = await resolveTarget(vault, args, { strictOnAmbiguousTitle: true });
+  // v4.0.0 (audit № 1, finding 1) — and resolves ONLY the canonical
+  // Markdown path: the file read below is exactly the file written at the
+  // end of this function, because `vault.writeNote` appends `.md` to any
+  // name that does not already end in `.md`.
+  const target = await resolveTarget(vault, args, {
+    strictOnAmbiguousTitle: true,
+    requireMarkdownTarget: true
+  });
   const note = await vault.readNote(target.absPath, target.mtimeMs);
   // v3.10.0-rc.61 (WRITE-2) + v3.10.0-rc.64 (round-3 audit, non-mapping sibling) — guard the
   // EXISTING frontmatter against two write-back data-loss shapes, both of which leave
@@ -1082,27 +1098,36 @@ export async function replaceInNotes(
   // removed the CPU blow-up; this bounds the in-memory `plan`. Only the original
   // content is retained; apply recomputes the rewrite, so rollback is possible
   // without holding both whole-vault versions in memory.
+  //
+  // v4.0.0 (external audit № 1, finding 8) — the cap is now enforced BEFORE the
+  // rewritten note is materialized at all: `replaceStringOutsideCodeFencesBounded`
+  // projects the UTF-8 size while walking the same match sequence and returns
+  // without building the result once the projection passes `vault.maxFileBytes`.
+  // The pre-fix order — build the whole rewritten note, then measure it — spent
+  // the memory the cap exists to prevent, in `dry_run` exactly as in apply mode.
   const plan: Array<{ path: string; before: string; count: number }> = [];
   const oversized: Array<{ path: string; message: string }> = [];
   let total = 0;
   for (const e of entries) {
     throwIfWriteAborted(options.signal);
     const { content } = await vault.readNote(e.absPath, e.mtimeMs);
-    const { content: rewritten, count } = replaceStringOutsideCodeFences(
+    const bounded = replaceStringOutsideCodeFencesBounded(
       content,
       args.search,
       args.replace,
-      caseSensitive
+      caseSensitive,
+      vault.maxFileBytes
     );
-    if (count === 0) continue;
-    const projected = Buffer.byteLength(rewritten, "utf8");
-    if (projected > vault.maxFileBytes) {
+    if (bounded.overLimit) {
+      const { projectedBytes } = bounded;
       oversized.push({
         path: e.relPath,
-        message: `Refusing to rewrite — projected ${projected} bytes exceeds limit ${vault.maxFileBytes}`
+        message: `Refusing to rewrite — projected ${projectedBytes} bytes exceeds limit ${vault.maxFileBytes}`
       });
       continue;
     }
+    const count = bounded.count;
+    if (count === 0) continue;
     // v4.0.0-rc.8 (FA-01 re-sweep, forward direction) — same guard as the rename
     // path: the plan read this file's own bytes through absPath (no
     // normalization), but writeNote trims the path it is given, so a
@@ -1143,13 +1168,26 @@ export async function replaceInNotes(
     for (const p of plan) {
       try {
         throwIfWriteAborted(options.signal);
-        const { content: rewritten } = replaceStringOutsideCodeFences(
+        // v4.0.0 (audit № 1, finding 8) — the bounded rewriter is used here
+        // too: the plan already refused an over-limit projection, so this
+        // branch is unreachable for the same deterministic input, and it is
+        // kept as defense-in-depth against a plan/apply divergence.
+        const bounded = replaceStringOutsideCodeFencesBounded(
           p.before,
           args.search,
           args.replace,
-          caseSensitive
+          caseSensitive,
+          vault.maxFileBytes
         );
-        await vault.writeNote(p.path, rewritten, { overwrite: true });
+        if (bounded.overLimit) {
+          const { projectedBytes } = bounded;
+          errors.push({
+            path: p.path,
+            message: `Refusing to rewrite — projected ${projectedBytes} bytes exceeds limit ${vault.maxFileBytes}`
+          });
+          continue;
+        }
+        await vault.writeNote(p.path, bounded.content, { overwrite: true });
         committed.push({ path: p.path, before: p.before });
         throwIfWriteAborted(options.signal);
         updated.push({ path: p.path, occurrences: p.count });
@@ -1315,29 +1353,120 @@ export function replaceStringOutsideCodeFences(
   replace: string,
   caseSensitive: boolean
 ): { content: string; count: number } {
-  if (!search) return { content, count: 0 };
+  // v4.0.0 (external audit № 1, finding 8) — one implementation only: this
+  // is the unbounded projection of {@link replaceStringOutsideCodeFencesBounded},
+  // so the two can never drift on fence handling, folding or match advance.
+  const bounded = replaceStringOutsideCodeFencesBounded(
+    content,
+    search,
+    replace,
+    caseSensitive,
+    Number.POSITIVE_INFINITY
+  );
+  return { content: bounded.content, count: bounded.count };
+}
+
+/**
+ * Bounded variant of {@link replaceStringOutsideCodeFences}: it refuses an
+ * over-limit rewrite BEFORE the rewritten note exists in memory.
+ *
+ * v4.0.0 (external audit № 1, finding 8) — `replace_in_notes` used to
+ * materialize the whole rewritten note and only then ask
+ * `Buffer.byteLength(rewritten)` whether it exceeded `maxFileBytes`. With a
+ * short `search` and a `replace` of up to `MAX_QUERY_LEN` characters, a note
+ * that is comfortably inside the READ cap can project to a result that is
+ * orders of magnitude larger, so memory was spent before the limit was
+ * consulted — in `dry_run` exactly as in apply mode. This walks the same
+ * fence-aware line sequence and the same per-line match sequence, projects
+ * the UTF-8 size of the result first, and stops as soon as the projection
+ * exceeds `maxBytes`. Only a note whose projection fits is materialized, so
+ * what this function retains can never exceed `maxBytes`.
+ *
+ * When `overLimit` is true: `content` is the EMPTY STRING (nothing was
+ * materialized), `projectedBytes` is a LOWER BOUND that already exceeds
+ * `maxBytes`, and `count` may be partial. Callers must treat `overLimit` as
+ * a refusal and must not read `content` or `count` from it.
+ *
+ * The projection is re-verified against the materialized result before it is
+ * returned, so a future divergence between the projector and the rewriter
+ * fails CLOSED (refusal) instead of letting an over-limit note through.
+ *
+ * @internal
+ * @param content - Full file content.
+ * @param search - Literal substring to find. Empty string returns content
+ *   unchanged with `count: 0`.
+ * @param replace - Replacement text (may be empty).
+ * @param caseSensitive - When false, match is case-insensitive but the
+ *   replacement is inserted verbatim from `replace`.
+ * @param maxBytes - Hard UTF-8 byte ceiling for the rewritten note.
+ * @returns `{ content, count, projectedBytes, overLimit }`.
+ * @example
+ * ```ts
+ * replaceStringOutsideCodeFencesBounded("aaa", "a", "BB", true, 4);
+ * // → { content: "", count: 3, projectedBytes: 6, overLimit: true }
+ * ```
+ */
+export function replaceStringOutsideCodeFencesBounded(
+  content: string,
+  search: string,
+  replace: string,
+  caseSensitive: boolean,
+  maxBytes: number
+): { content: string; count: number; projectedBytes: number; overLimit: boolean } {
+  if (!search) {
+    const bytes = Buffer.byteLength(content, "utf8");
+    return { content, count: 0, projectedBytes: bytes, overLimit: bytes > maxBytes };
+  }
   const { lines, ends } = splitLinesWithEnds(content);
-  let fenceMarker: FenceState | null = null;
-  let count = 0;
-  const out: string[] = [];
   // v3.11.1-rc.1 — fold the needle PER CODE POINT (foldForMatch), NOT whole-string
   // `search.toLowerCase()`: whole-string fold applies Greek word-final-sigma (Σ→ς) while
   // replaceLineOnce folds the line per code point (Σ→σ), so a case-insensitive search
   // ending in a capital Σ silently matched nothing. Both sides now fold identically.
   const needle = caseSensitive ? search : foldForMatch(search);
-  for (const line of lines) {
+  const replaceBytes = Buffer.byteLength(replace, "utf8");
+  let fenceMarker: FenceState | null = null;
+  let count = 0;
+  let projected = 0;
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const end = ends[i] ?? "";
+    const lineEndBytes = Buffer.byteLength(end, "utf8");
     const st = advanceFence(line, fenceMarker);
     fenceMarker = st.marker;
     if (st.delimiter || fenceMarker !== null) {
       // delimiter or in-fence (incl. mismatched-char inner fence = literal code) → verbatim
+      projected += Buffer.byteLength(line, "utf8") + lineEndBytes;
+      if (projected > maxBytes) return { content: "", count, projectedBytes: projected, overLimit: true };
       out.push(line);
       continue;
     }
+    const proj = projectLineRewrite(
+      line,
+      search,
+      needle,
+      replaceBytes,
+      caseSensitive,
+      maxBytes - projected - lineEndBytes
+    );
+    if (proj.overBudget) {
+      // `proj.bytes > budget` ⇒ `projected + proj.bytes + lineEndBytes > maxBytes`.
+      return {
+        content: "",
+        count: count + proj.n,
+        projectedBytes: projected + proj.bytes + lineEndBytes,
+        overLimit: true
+      };
+    }
+    projected += proj.bytes + lineEndBytes;
     const r = replaceLineOnce(line, search, needle, replace, caseSensitive);
     out.push(r.line);
     count += r.n;
   }
-  return { content: out.map((l, i) => l + (ends[i] ?? "")).join(""), count };
+  const built = out.map((l, i) => l + (ends[i] ?? "")).join("");
+  const actual = Buffer.byteLength(built, "utf8");
+  if (actual > maxBytes) return { content: "", count, projectedBytes: actual, overLimit: true };
+  return { content: built, count, projectedBytes: actual, overLimit: false };
 }
 
 /**
@@ -1393,6 +1522,42 @@ function replaceLineOnce(
   // same needle/haystack asymmetry on the astral plane. `width` is the original char's span
   // (1 or 2 units); each folded unit maps back to the whole `[oi, oi+width)` source char, so
   // a length-changing fold (İ U+0130 → "i̇") still resolves to whole original chars (rc.18).
+  // v4.0.0 (audit № 1, finding 8) — the span map now comes from the shared
+  // {@link foldLineWithSpans}, which the non-materializing projector uses too.
+  const { lowered, startOf, endOf } = foldLineWithSpans(line);
+  let cursor = 0; // next ORIGINAL index to copy from
+  let li = lowered.indexOf(needle);
+  while (li !== -1) {
+    const origStart = startOf[li] ?? line.length;
+    const origEnd = endOf[li + needle.length - 1] ?? line.length;
+    result += line.slice(cursor, origStart) + replace;
+    cursor = origEnd;
+    n += 1;
+    li = lowered.indexOf(needle, li + needle.length);
+  }
+  return { line: result + line.slice(cursor), n };
+}
+
+/**
+ * Fold `line` per code point and map every folded unit back to the
+ * `[start, end)` span of the ORIGINAL character that produced it.
+ *
+ * v3.11.1-rc.1 — iterating by CODE POINT (not UTF-16 unit) keeps the fold
+ * identical to `foldForMatch`, which produced the needle; a per-unit loop
+ * splits an astral surrogate pair and leaves astral case-folding chars
+ * unfolded. `width` is the original char's span (1 or 2 UTF-16 units), and
+ * each folded unit maps back to the whole source char, so a length-changing
+ * fold (`İ` U+0130 → "i̇") still resolves to whole original chars.
+ *
+ * v4.0.0 (external audit № 1, finding 8) — extracted so the materializing
+ * rewriter ({@link replaceLineOnce}) and the non-materializing projector
+ * ({@link projectLineRewrite}) cannot diverge on the fold.
+ *
+ * @internal
+ * @param line - The line to fold.
+ * @returns The folded line plus the per-folded-unit original span maps.
+ */
+function foldLineWithSpans(line: string): { lowered: string; startOf: number[]; endOf: number[] } {
   const startOf: number[] = [];
   const endOf: number[] = [];
   let lowered = "";
@@ -1410,17 +1575,68 @@ function replaceLineOnce(
     }
     oi += width;
   }
-  let cursor = 0; // next ORIGINAL index to copy from
+  return { lowered, startOf, endOf };
+}
+
+/**
+ * Project the UTF-8 byte length of {@link replaceLineOnce}'s output WITHOUT
+ * building it.
+ *
+ * v4.0.0 (external audit № 1, finding 8) — `replace_in_notes` must not spend
+ * memory on a result it is going to refuse. This walks exactly the same match
+ * sequence as `replaceLineOnce` (same needle, same cursor advance, same
+ * `slice(cursor, start)` copy spans) and accumulates the byte length of what
+ * that function WOULD produce, so the two cannot disagree. The rewritten line
+ * is never allocated here; the only per-match allocation is the short copied
+ * span whose length is measured.
+ *
+ * @internal
+ * @param line - The single line to project.
+ * @param search - Literal substring to find.
+ * @param needle - `search` when case-sensitive, `foldForMatch(search)` otherwise.
+ * @param replaceBytes - UTF-8 byte length of `replace`.
+ * @param caseSensitive - Same flag `replaceLineOnce` receives.
+ * @param budget - Remaining byte allowance. The walk stops as soon as the
+ *   projection exceeds it, so `overBudget` implies `bytes > budget`.
+ * @returns `{ n, bytes, overBudget }` — `n` counts the matches visited so far
+ *   and is partial when `overBudget` is true.
+ */
+function projectLineRewrite(
+  line: string,
+  search: string,
+  needle: string,
+  replaceBytes: number,
+  caseSensitive: boolean,
+  budget: number
+): { n: number; bytes: number; overBudget: boolean } {
+  let n = 0;
+  let bytes = 0;
+  let cursor = 0;
+  if (caseSensitive) {
+    let idx = line.indexOf(search);
+    while (idx !== -1) {
+      bytes += Buffer.byteLength(line.slice(cursor, idx), "utf8") + replaceBytes;
+      cursor = idx + search.length;
+      n += 1;
+      if (bytes > budget) return { n, bytes, overBudget: true };
+      idx = line.indexOf(search, cursor); // scan the ORIGINAL — never re-match the inserted `replace`
+    }
+    bytes += Buffer.byteLength(line.slice(cursor), "utf8");
+    return { n, bytes, overBudget: bytes > budget };
+  }
+  const { lowered, startOf, endOf } = foldLineWithSpans(line);
   let li = lowered.indexOf(needle);
   while (li !== -1) {
     const origStart = startOf[li] ?? line.length;
     const origEnd = endOf[li + needle.length - 1] ?? line.length;
-    result += line.slice(cursor, origStart) + replace;
+    bytes += Buffer.byteLength(line.slice(cursor, origStart), "utf8") + replaceBytes;
     cursor = origEnd;
     n += 1;
+    if (bytes > budget) return { n, bytes, overBudget: true };
     li = lowered.indexOf(needle, li + needle.length);
   }
-  return { line: result + line.slice(cursor), n };
+  bytes += Buffer.byteLength(line.slice(cursor), "utf8");
+  return { n, bytes, overBudget: bytes > budget };
 }
 
 /**
@@ -1624,14 +1840,58 @@ export async function suggestSimilar(vault: Vault, target: string, entries?: Fil
  * title-based lookup throws when multiple notes share the basename.
  * Write callers pass `true` (silent data corruption is unacceptable);
  * read callers default `false` (single best-effort match is fine).
+ *
+ * v4.0.0 (external audit № 1, finding 1) — `opts.requireMarkdownTarget`
+ * makes the resolver address ONLY the canonical Markdown path of the
+ * requested note. Write callers pass `true`. Read callers default
+ * `false` and keep the historical two-candidate behavior.
+ *
+ * The defect it closes: the path branch tried the BARE `path` before
+ * `path + ".md"`, so with both `X` (any non-Markdown file) and `X.md`
+ * present, a write caller resolved `X`, READ `X` and then handed
+ * `relPath` to `vault.writeNote`, which appends `.md` when the name does
+ * not already end in `.md` (`src/vault.ts` `writeNoteContent`). The write
+ * therefore landed in `X.md` while the response reported `X`: the
+ * pre-existing content of `X.md` was replaced by the transformed bytes
+ * of `X`, and `X` itself was left untouched. No concurrency required.
+ *
+ * With `requireMarkdownTarget: true` the bare candidate is never
+ * considered, so read and write address the same file. When only the
+ * non-Markdown `X` exists, the resolution FAILS CLOSED (no stray
+ * `X.md` is created out of a foreign file's bytes).
  */
 export async function resolveTarget(
   vault: Vault,
   args: { path?: string; title?: string },
-  opts: { strictOnAmbiguousTitle?: boolean } = {}
+  opts: { strictOnAmbiguousTitle?: boolean; requireMarkdownTarget?: boolean } = {}
 ): Promise<FileEntry> {
+  // v4.0.0 (audit № 1, finding 1) — every entry this function hands to a
+  // WRITE caller must be a Markdown path, because that is the only shape
+  // `vault.writeNote` addresses verbatim (it appends `.md` to anything
+  // else). Read callers are unaffected: `requireMarkdownTarget` is unset
+  // for them, so this returns the entry unchanged.
+  const accept = (entry: FileEntry): FileEntry => {
+    if (opts.requireMarkdownTarget === true && !entry.relPath.toLowerCase().endsWith(".md")) {
+      throw new Error(
+        `Refusing to resolve "${entry.relPath}" for a write operation — it is not a Markdown note, ` +
+          `so the write path would address a different file than the one that was read. ` +
+          `Pass the exact path of the Markdown note you mean.`
+      );
+    }
+    return entry;
+  };
   if (args.path) {
-    const candidates = args.path.toLowerCase().endsWith(".md") ? [args.path] : [args.path, `${args.path}.md`];
+    const wantsMarkdown = args.path.toLowerCase().endsWith(".md");
+    const markdownCandidate = wantsMarkdown ? args.path : `${args.path}.md`;
+    // v4.0.0 (audit № 1, finding 1) — a write caller must never fall back
+    // to a non-Markdown file: the write path would address a different
+    // file than the one that was read. Read callers keep both candidates.
+    const candidates =
+      opts.requireMarkdownTarget === true
+        ? [markdownCandidate]
+        : wantsMarkdown
+          ? [args.path]
+          : [args.path, markdownCandidate];
     let lastErr: unknown;
     for (const candidate of candidates) {
       const abs = vault.resolveInside(candidate);
@@ -1647,14 +1907,32 @@ export async function resolveTarget(
           lastErr = new Error(`Not a file: ${candidate}`);
           continue;
         }
-        return {
+        return accept({
           absPath: abs,
           relPath: vault.toRel(abs),
           basename: path.basename(abs),
           mtimeMs: stat.mtimeMs
-        };
+        });
       } catch (err) {
         lastErr = err;
+      }
+    }
+    // v4.0.0 (audit № 1, finding 1) — a write caller that asked for `X`
+    // while only the non-Markdown `X` exists must fail closed with an
+    // explanation, not with a generic "not found": the old two-candidate
+    // walk resolved `X`, and the subsequent write created `X.md` out of a
+    // foreign file's bytes.
+    if (opts.requireMarkdownTarget === true && !wantsMarkdown) {
+      const bare = await vault.stat(vault.resolveInside(args.path)).then(
+        (stat) => stat,
+        () => null
+      );
+      if (bare?.isFile) {
+        throw new Error(
+          `Refusing to resolve "${args.path}" for a write operation — it is not a Markdown note. ` +
+            `The write path addresses "${markdownCandidate}" instead, so writing here would read one file ` +
+            `and write another. Pass the exact path of the Markdown note you mean.`
+        );
       }
     }
     const suggestions = await suggestSimilar(vault, args.path);
@@ -1685,10 +1963,10 @@ export async function resolveTarget(
         );
       }
       const literal = literalAll[0] ?? null;
-      if (literal) return literal;
+      if (literal) return accept(literal);
     } else {
       const literal = await vault.findByTitle(args.title);
-      if (literal) return literal;
+      if (literal) return accept(literal);
     }
     // v1.10: try the user's Daily / Periodic Notes plugin config first. The
     // user may have configured `Daily Notes/YYYY-MM-DD` or a custom format —
@@ -1703,12 +1981,12 @@ export async function resolveTarget(
         const tryPath = `${periodicResolved.relPath}.md`;
         const abs = vault.resolveInside(tryPath);
         const stat = await vault.stat(abs);
-        return {
+        return accept({
           absPath: abs,
           relPath: vault.toRel(abs),
           basename: path.basename(abs),
           mtimeMs: stat.mtimeMs
-        };
+        });
       } catch (err) {
         // v1.11.1: surface exclusion errors instead of masking them as
         // "not found". The path-based lookup above already does this via
@@ -1733,7 +2011,7 @@ export async function resolveTarget(
       const periodicHasFolder = periodicResolved.relPath.includes("/");
       if (!periodicHasFolder) {
         const basenameMatch = await vault.findByTitle(path.basename(periodicResolved.relPath));
-        if (basenameMatch) return basenameMatch;
+        if (basenameMatch) return accept(basenameMatch);
       }
     }
     // Last-resort: legacy v0.11 hard-coded alias resolver, in case the user
@@ -1741,7 +2019,7 @@ export async function resolveTarget(
     const aliased = resolvePeriodicAlias(args.title);
     if (aliased) {
       const aliasMatch = await vault.findByTitle(aliased);
-      if (aliasMatch) return aliasMatch;
+      if (aliasMatch) return accept(aliasMatch);
     }
     const suggestions = await suggestSimilar(vault, args.title);
     const hint = suggestions.length ? `. Did you mean: ${suggestions.join(", ")}?` : "";

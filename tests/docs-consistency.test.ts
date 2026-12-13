@@ -1593,6 +1593,52 @@ describe("docs/code consistency — numeric claims (v3.5.1 audit-driven)", () =>
         `README "N production tools" must equal the registered tool count (${counts.allTools})`
       ).toBe(counts.allTools);
     }
+
+    // v4.0.0 (audit C-1) — `src/tool-manifest.ts` states its own count math in
+    // the file header and claims this file enforces it. Nothing did: the header
+    // said "46 total = 34 always-on read" while the manifest held 47 and 35.
+    // Every number in that header block must now equal the live manifest, and a
+    // header that is absent, reordered or ambiguous fails closed.
+    const manifestSource = await read("src/tool-manifest.ts");
+    const headerBlock = /\/\*\*[\s\S]*?\*\//u.exec(manifestSource)?.[0] ?? "";
+    const headerPatterns = [
+      /(\d+) total/gu,
+      /(\d+) always-on read/gu,
+      /\+ (\d+) fts \(/gu,
+      /\+ (\d+) diagnostic \(/gu,
+      /\+ (\d+) write \(/gu,
+      /\+ (\d+) feedback \(/gu
+    ];
+    function headerMath(source: string): Array<number | undefined> {
+      return headerPatterns.map((pattern) => {
+        const matches = [...source.matchAll(pattern)];
+        return matches.length === 1 ? Number.parseInt(matches[0]?.[1] ?? "", 10) : undefined;
+      });
+    }
+    const expectedHeaderMath = [
+      counts.allTools,
+      counts.alwaysOn,
+      counts.ftsOptIn,
+      counts.diagnostic,
+      counts.writes,
+      TOOL_MANIFEST.filter((tool) => tool.kind === "feedback").length
+    ];
+    const liveHeaderMath = headerMath(headerBlock);
+    expect(liveHeaderMath, "src/tool-manifest.ts header math must match TOOL_MANIFEST").toEqual(expectedHeaderMath);
+    // NEGATIVE control — the pre-fix header (46 total = 34 always-on read) and a
+    // header without the math must both fail this check.
+    const staleHeader = [
+      "/**",
+      " * Count math invariant",
+      " * (enforced by docs-consistency.test.ts): 46 total = 34 always-on read",
+      " * + 1 fts (opt-in via --persistent-index) + 3 diagnostic (opt-in via",
+      " * --diagnostic-search-tools) + 7 write (opt-in via --enable-write)",
+      " * + 1 feedback (opt-in via --feedback-weight).",
+      " */"
+    ].join("\n");
+    const absentHeaderMath = headerPatterns.map(() => undefined);
+    expect(headerMath(staleHeader)).not.toEqual(expectedHeaderMath);
+    expect(headerMath("/** no count math here */")).toEqual(absentHeaderMath);
   });
 
   it("README write-tool-count claim matches actual write count", async () => {

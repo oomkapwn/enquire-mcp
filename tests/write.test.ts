@@ -1511,6 +1511,25 @@ describe("replaceInNotes (rc.18 audit) — projected-size cap refuses over-limit
     expect(out.files_updated.length).toBe(0); // NOT reported as updated
     expect(out.errors?.[0]?.message).toMatch(/projected \d+ bytes exceeds limit 1000/);
     await fs.rm(dir, { recursive: true, force: true });
+
+    // v4.0.0 (external audit № 1, finding 8) — the cap must be enforced BEFORE the
+    // rewritten note exists in memory, not after. A 200 KB single-line note whose
+    // projection is ~819 MB is past V8's maximum string length, so the pre-fix
+    // order (materialize the whole rewritten note, then measure it) threw a
+    // RangeError out of `replaceInNotes` instead of returning the documented
+    // refusal — in `dry_run` exactly as in apply mode. The bounded rewriter
+    // refuses here without materializing anything, so this registration fails on
+    // the old behavior and passes on the new one.
+    const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-mcp-v4-cap-"));
+    const v2 = new Vault(dir2, { enableWrite: true, maxFileBytes: 300_000 });
+    await v2.ensureExists();
+    await fs.writeFile(path.join(dir2, "huge.md"), "a".repeat(200_000));
+    const out2 = await replaceInNotes(v2, { search: "a", replace: "B".repeat(4096), dry_run: true });
+    expect(out2.partial).toBe(true);
+    expect(out2.files_updated.length).toBe(0);
+    expect(out2.errors?.[0]?.message).toMatch(/projected \d+ bytes exceeds limit 300000/);
+    expect(await fs.readFile(path.join(dir2, "huge.md"), "utf8")).toBe("a".repeat(200_000));
+    await fs.rm(dir2, { recursive: true, force: true });
   });
 
   it("apply mode refuses the over-limit note and leaves it byte-unchanged (NEGATIVE control: a small note IS rewritten)", async () => {

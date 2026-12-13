@@ -8,7 +8,7 @@ On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resou
 
 ## v4.x compatibility boundary
 
-`4.0.0` is the stable release of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`:
+`4.0.0` is the stable release of the deliberate major boundary for the official MCP TypeScript SDK v2 and MCP protocol revision `2026-07-28`; it is published from the `v4.0.0` tag, and this section is that release's compatibility contract:
 
 - The 47 tool names and argument shapes, 19 prompt names and schemas, resources, CLI flags/defaults, privacy controls, and write gates remain compatible with v3. Storage is not blanket-compatible: the exact custom-path admission boundary and HNSW layout migration are called out below.
 - Custom persistence paths now require exact case-sensitive family suffixes: `.json` for parse cache (excluding reserved `.feedback.json`/`.hnsw.meta.json` subclasses), `.fts5.db`, `.embed.db`, `.feedback.json`, and `.hnsw`. This is an intentional v4 break from v3's arbitrary custom spellings. There is no automatic migration or broad legacy eraser: stop all enquire processes, manually inspect/remove the old main and sidecars, then select a compliant path.
@@ -21,7 +21,7 @@ On the stable channel after **v3.0.0**, every CLI flag, MCP tool name, MCP resou
 
 The v4 contract is the stable-channel promise from 4.0.0 onward. Stable v4 ships without real-client evidence: the maintainer decision of 2026-12-12 records that no real client was run, so verification is CI-level only — the official reference SDK client, the packed-consumer matrices and the MCPB artifact. The frozen npm `@latest` (v3.11.6) stays on v3 and current releases ship as GitHub Release assets.
 
-The `enquire-mcp-basic-4.0.0.mcpb` asset is the current build of the deliberately narrower profile introduced in `v4.0.0-rc.2`, not a replacement for the full distribution archive (`enquire-mcp-full-<version>.tgz`, published from the `v4.0.0` tag onward) or the CLI surface. It fixes one vault, exactly 13 read-only tools, zero prompts, and no writes, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface; its compatible host must provide Node.js 22.13 or newer. Its release is remotely gated and provenance-bound, but real desktop UI acceptance, signing, and directory/catalog approval remain outside this release's claims.
+The `enquire-mcp-basic-4.0.0.mcpb` asset is the build of the deliberately narrower profile introduced in `v4.0.0-rc.2` that the `v4.0.0` release carries, not a replacement for the full distribution archive (`enquire-mcp-full-<version>.tgz`, published from the `v4.0.0` tag onward) or the CLI surface. It fixes one vault, exactly 13 read-only tools, zero prompts, and no writes, watcher controls, persistent/on-disk index, embedding model, PDF, or OCR surface; its compatible host must provide Node.js 22.13 or newer. Its release is remotely gated and provenance-bound, but real desktop UI acceptance, signing, and directory/catalog approval remain outside this release's claims.
 
 ## v3.x stable surfaces
 

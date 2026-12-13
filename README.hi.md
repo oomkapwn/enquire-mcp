@@ -1,4 +1,4 @@
-> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the next tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The next release, [`v4.0.0`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
+> **Distribution status:** enquire-mcp ships **only through GitHub Releases**. npm publication and MCP Registry publication are retired; the npm package is frozen history (`@latest` = 3.11.6, `@rc` = 4.0.0-rc.3) and receives no further versions. Every release from the `v4.0.0` tag onward publishes 8 GitHub Release assets: the self-contained MCPB Basic bundle (`enquire-mcp-basic-<version>.mcpb`) with its checksum, content manifest, SBOM, third-party licenses and provenance record, and the full distribution archive (`enquire-mcp-full-<version>.tgz`) with its checksum. The [`v4.0.0` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), which predates this workflow and carries the 6 Basic assets only.
 
 <div align="center">
 
@@ -14,6 +14,7 @@
 
 *मापा गया: BGE cross-encoder reranker एक [पुनरुत्पादनीय 60-क्वेरी ablation](./docs/benchmarks.md) पर सादे हाइब्रिड की तुलना में **+15.5 NDCG@10 / +24.7 MRR** जोड़ता है — पूरा आधुनिक IR स्टैक, जो उसी markdown को याद करता है जो **आपने** लिखी (उद्धृत, संपादन-योग्य), कभी कोई क्लाउड पैराफ़्रेज़ नहीं।*
 
+[![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-भरोसा)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -43,7 +44,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 **आपके लिखे ज्ञान पर आधारित, चैट से निकाला हुआ नहीं।** अधिकांश संवाद-मेमोरी प्रणालियाँ चैट से तथ्यों को निकालकर अलग स्टोर में रखती हैं। enquire-mcp उस ज्ञान से शुरू होता है जिसे आपने जानबूझकर लिखा: मूल `.md` नोट्स और उद्धरण सुरक्षित रहते हैं, इसलिए recall ऑडिट योग्य, संपादन योग्य और पोर्टेबल है—किसी और के डेटाबेस में छिपा हुआ अधूरा सार नहीं। एक local-first vault ही source of truth रहता है और serve के दौरान कोई cloud call नहीं होती।
 
-**मूल पर आधारित — और ताज़गी के प्रति सजग।** किसी तथ्य को याद करना आधी समस्या है; यह जानना कि वह अब भी *सही* है या नहीं, बाकी आधी है। [Memora बेंचमार्क](https://arxiv.org/abs/2604.20006) (अप्रैल 2026) ने दिखाया कि स्मृति प्रणालियाँ व्यवस्थित रूप से बासी-तथ्य पुनरुपयोग में विफल रहती हैं — एक साल पुराने नोट को ऐसे याद करती हैं मानो वह आज ही लिखा गया हो। चूँकि enquire की स्मृति *ही* आपकी असली markdown फ़ाइलें हैं, इसलिए हर खोज-परिणाम के साथ नोट के लाइव अंतिम-संशोधन समय से व्युत्पन्न `age_days` + एक `stale` फ़्लैग आता है, और आप recency-भारित रैंकिंग (`--recency-weight`) चुन सकते हैं ताकि ताज़ा नोट्स पहले सामने आएँ। आपका ज्ञान, ताज़गी के प्रति सजग — न कि एक कालातीत ढेर।
+**मूल पर आधारित — और ताज़गी के प्रति सजग।** किसी तथ्य को याद करना आधी समस्या है; यह जानना कि वह अब भी *सही* है या नहीं, बाकी आधी है। [Memora बेंचमार्क](https://arxiv.org/abs/2604.20006) (अप्रैल 2026) ने दिखाया कि स्मृति प्रणालियाँ व्यवस्थित रूप से बासी-तथ्य पुनरुपयोग में विफल रहती हैं — एक साल पुराने नोट को ऐसे याद करती हैं मानो वह आज ही लिखा गया हो। चूँकि enquire की स्मृति *ही* आपकी असली markdown फ़ाइलें हैं, इसलिए हर `obsidian_search` परिणाम के साथ नोट के लाइव अंतिम-संशोधन समय से व्युत्पन्न `age_days` + एक `stale` फ़्लैग आता है, और आप recency-भारित रैंकिंग (`--recency-weight`) चुन सकते हैं ताकि ताज़ा नोट्स पहले सामने आएँ। आपका ज्ञान, ताज़गी के प्रति सजग — न कि एक कालातीत ढेर।
 
 > **enquire-mcp को अलग क्या बनाता है**:
 > 1. **विक्रेता-तटस्थ।** आपकी स्मृति `.md` फ़ाइलों में रहती है। Claude से Cursor पर जाएँ — आपकी स्मृति आपके साथ आती है।
@@ -101,7 +102,7 @@ enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 
 ### समीक्षा योग्य डेस्कटॉप बंडल चाहिए? MCPB Basic
 
-[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0) में `enquire-mcp-basic-4.0.0.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ उपलब्ध है — यह 4.0.0 का रिलीज़ कैंडिडेट है। लिंक किया गया GitHub Release प्रकाशित होने पर डाउनलोड उपलब्ध होगा; तब तक प्रकाशित [`v4.0.0-rc.9` release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9) `enquire-mcp-basic-4.0.0-rc.9.mcpb` देता है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
+[`v4.0.0` GitHub Release](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0), जो `v4.0.0` टैग से बनाया गया है, में `enquire-mcp-basic-4.0.0.mcpb` उसके checksum, inventory, SBOM, notices और provenance के साथ शामिल है; उस रिलीज़ के प्रकाशित होते ही उसके डाउनलोड उपलब्ध हो जाते हैं। उससे पहले प्रकाशित रिलीज़, [`v4.0.0-rc.9`](https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9), में `enquire-mcp-basic-4.0.0-rc.9.mcpb` है। बंडल में server JavaScript और सामान्य dependencies हैं; संगत MCPB host को Node.js 22.13 या नया संस्करण देना होगा।
 
 Basic में ठीक **13 read-only tools** और **0 prompts** हैं: कोई write, persistent index, model, PDF/OCR या watcher नहीं। वास्तविक desktop GUI, signing, directory approval और catalog की maintainer validation अभी बाकी है। serve करते समय enquire कोई outbound call शुरू नहीं करता, लेकिन मांगा गया note text जुड़े MCP client तक जाता है और उसकी privacy terms के अधीन होता है।
 
@@ -283,7 +284,7 @@ graph LR
 | **डिफ़ॉल्ट** | केवल-पठन — 7 लेखन टूल के लिए `--enable-write` ज़रूरी |
 | **न्यूनतम विशेषाधिकार** | `--disabled-tools` / `--enabled-tools` एक न्यूनतम सतह उजागर करते हैं (जैसे केवल-पठन शोध एजेंट को सिर्फ़ `obsidian_search` + `obsidian_read_note` मिलता है) |
 | **पथ सुरक्षा** | हर read+write पर realpath जाँच; vault से बाहर जाने वाले symlinks अस्वीकृत |
-| **प्राइवेसी फ़िल्टर** | FTS5 + embed-db + chunk resource पथों पर सत्यापित; खाली allow-/deny-list पर fail-closed |
+| **प्राइवेसी फ़िल्टर** | FTS5 + embed-db + chunk resource पथों पर सत्यापित; खाली या केवल रिक्त पैटर्न वाली `--read-paths` allowlist स्टार्ट होने से मना करती है, जबकि बिना पैटर्न वाला `--exclude-glob` कुछ भी बाहर नहीं रखता |
 | **HTTP ट्रांसपोर्ट** | Bearer auth (constant-time SHA-256 + `timingSafeEqual`), प्रति-token rate-limit, सख़्त CORS |
 | **Frontmatter** | `js-yaml@5` `load` (YAML 1.2 core schema, डिफ़ॉल्ट रूप से सुरक्षित) — कोई कोड निष्पादन नहीं |
 | **कैश + इंडेक्स फ़ाइलें** | POSIX मोड उपलब्ध होने पर Enquire संवेदनशील फ़ाइलों पर सर्वोत्तम-प्रयास से `0600` फिर लागू करता है; Enquire द्वारा बनाई गई पैरेंट डायरेक्टरी `0700` से शुरू होती है, जबकि मौजूदा/कस्टम पैरेंट ऑपरेटर-प्रबंधित रहती है |
@@ -301,7 +302,7 @@ graph LR
 
 **क्या Obsidian इंस्टॉल होना चाहिए?** नहीं। `.md` + `.canvas` + `.pdf` को सीधे पढ़ता है। किसी भी Obsidian-प्रारूप vault पर काम करता है।
 
-**क्या यह मेरे vault में लिखेगा?** नहीं, जब तक आप `--enable-write` न दें। सभी 7 लेखन टूल gated हैं; विनाशकारी टूल `dry_run` का समर्थन करते हैं।
+**क्या यह मेरे vault में लिखेगा?** नहीं, जब तक आप `--enable-write` न दें। सभी 7 लेखन टूल gated हैं; उनमें से चार (`obsidian_rename_note`, `obsidian_replace_in_notes`, `obsidian_archive_note`, `obsidian_frontmatter_set`) `dry_run` का समर्थन करते हैं, बाकी तीन नहीं।
 
 **डेटा कहीं भेजा जाता है?** enquire कोई telemetry नहीं भेजता और `serve` के दौरान कोई outbound HTTP शुरू नहीं करता। फिर भी, माँगा गया vault context आपके जोड़े हुए MCP client को लौटाया जाता है; cloud client उसे अपनी privacy policy के अनुसार process कर सकता है, और कोई भी tunnel या reverse proxy एक अलग trust boundary है। `setup`, `build-embeddings`, `install-model` और hybrid tiers के लिए `first-run --apply` Hugging Face से ONNX weights प्राप्त कर सकते हैं; `install-ocr-lang` Tesseract language pack डाउनलोड करता है।
 
@@ -309,7 +310,7 @@ graph LR
 
 **भाषाएँ?** डिफ़ॉल्ट embedder `paraphrase-multilingual-MiniLM-L12-v2` (50+ भाषाएँ) है, जिसे रूसी + अंग्रेज़ी bilingual vaults पर end-to-end सत्यापित किया गया है। डिफ़ॉल्ट cross-encoder reranker `rerank-bge` (English-only; end-to-end सत्यापित एकमात्र catalog alias) है; multilingual reranker aliases अभी transformers.js tokenizer compatibility check में विफल होते हैं। CJK / थाई / खमेर tokenization के लिए `Intl.Segmenter` उपयोग होता है।
 
-**रिमोट चला सकते हैं?** हाँ — `serve-http` उसी सर्वर को [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) पर उजागर करता है। HTTPS के लिए Tailscale Funnel या Cloudflare Tunnel के पीछे रखें। रिमोट MCP ट्रांसपोर्ट — claude.ai वेब, ChatGPT कस्टम GPT, Cursor HTTP मोड और मोबाइल MCP क्लाइंट जैसे क्लाइंटों के लिए (कॉन्फ़िगरेशन उदाहरण)। देखें **[docs/http-transport.md](./docs/http-transport.md)**।
+**रिमोट चला सकते हैं?** हाँ — `serve-http` उसी सर्वर को [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http) पर उजागर करता है। HTTPS के लिए Tailscale Funnel या Cloudflare Tunnel के पीछे रखें। रिमोट MCP ट्रांसपोर्ट — claude.ai वेब, ChatGPT कस्टम GPT, Cursor HTTP मोड और मोबाइल MCP क्लाइंट जैसे क्लाइंटों के लिए (कॉन्फ़िगरेशन उदाहरण)। देखें **[docs/http-transport.md](./docs/http-transport.md)**।
 
 ---
 

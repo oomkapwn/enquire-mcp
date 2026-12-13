@@ -272,7 +272,7 @@ Settings → Integrations → Add custom MCP:
 
 ### ChatGPT (custom GPT)
 
-In the GPT Builder → Configure → Actions → Authentication → API key → "Bearer" → paste token. Schema URL points at `/mcp`. (ChatGPT's MCP support is rolling out — check OpenAI docs for the exact wiring.)
+In the GPT Builder → Configure → Actions → Authentication → API key → "Bearer" → paste token. The action schema is an OpenAPI 3.0 document and enquire serves none: `/mcp` is the MCP endpoint itself, so import `https://<your-tunnel>/.well-known/openapi.json` only when your own gateway serves one, or hand-author a minimal spec for the `/mcp` endpoint as `examples/chatgpt-actions.md` describes. (ChatGPT's MCP support is rolling out — check OpenAI docs for the exact wiring; this recipe is a configuration example, not a verified client.)
 
 ### Khoj mobile
 

@@ -278,7 +278,7 @@
           </div>
           <div class="proof-note">
             <span class="proof-note-mark" aria-hidden="true">✓</span>
-            <p><strong>Verified release assets.</strong> Every GitHub Release from the next tag onward publishes 8 assets — the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record. The next release, <a href="https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0"><code>v4.0.0</code></a>, is a 4.0.0 release candidate. Downloads become available upon publication of the linked GitHub Release; until then the latest published release is <a href="https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9"><code>v4.0.0-rc.9</code></a>, which predates that workflow and carries the 6 Basic assets only.</p>
+            <p><strong>Verified release assets.</strong> Every GitHub Release from the <code>v4.0.0</code> tag onward publishes 8 assets — the MCPB Basic bundle and the full distribution archive, each with a checksum, plus content manifest, SBOM, third-party licenses and a build/release provenance record. The <a href="https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0"><code>v4.0.0</code></a> release is created from that tag and carries those 8 assets; its downloads are available once that GitHub Release is published. This candidate was prepared on 2026-12-13, when the latest published release was <a href="https://github.com/oomkapwn/enquire-mcp/releases/tag/v4.0.0-rc.9"><code>v4.0.0-rc.9</code></a>, which predates that workflow and carries the 6 Basic assets only.</p>
             <a href="https://github.com/oomkapwn/enquire-mcp/releases">Get the release</a>
           </div>
         </div>
@@ -339,28 +339,28 @@
 
             <div class="command-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude" data-panel="claude">
               <p>Install, then copy-and-run the generated <code>claude mcp add</code> command:</p>
-              <pre><code id="command-claude"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
+              <pre><code id="command-claude"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install &quot;../enquire-mcp-full-&lt;version&gt;.tgz&quot; &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --client claude-code --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-claude">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-vscode" aria-labelledby="tab-vscode" data-panel="vscode" hidden>
               <p>Generate VS Code’s official native review-and-install URI:</p>
-              <pre><code id="command-vscode"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
+              <pre><code id="command-vscode"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install &quot;../enquire-mcp-full-&lt;version&gt;.tgz&quot; &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --client vscode --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-vscode">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" data-panel="codex" hidden>
               <p>Generate the exact <code>codex mcp add</code> command and TOML fallback:</p>
-              <pre><code id="command-codex"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
+              <pre><code id="command-codex"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install &quot;../enquire-mcp-full-&lt;version&gt;.tgz&quot; &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --client codex --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-codex">Copy commands</button>
             </div>
 
             <div class="command-panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" data-panel="other" hidden>
               <p>Print reviewed config for Claude Desktop, Cursor, Windsurf, HTTP, or every client:</p>
-              <pre><code id="command-other"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install ../enquire-mcp-full-&lt;version&gt;.tgz &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
+              <pre><code id="command-other"><span class="prompt">$</span> mkdir enquire-mcp-full &amp;&amp; cd enquire-mcp-full &amp;&amp; npm init -y &amp;&amp; npm install &quot;../enquire-mcp-full-&lt;version&gt;.tgz&quot; &amp;&amp; export PATH="$PWD/node_modules/.bin:$PATH"
 <span class="prompt">$</span> enquire-mcp configure --vault /absolute/path/to/vault</code></pre>
               <button class="copy-button" type="button" data-copy-target="command-other">Copy commands</button>
             </div>

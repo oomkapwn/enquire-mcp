@@ -161,6 +161,13 @@ export async function appendToNote(
     strictOnAmbiguousTitle: true,
     requireMarkdownTarget: true
   });
+  // v4.0.0 (post-review note) — `Vault.appendNote` addresses the path it is
+  // given verbatim: it neither trims it nor appends `.md`, so a padded name
+  // resolves to itself and the append lands in exactly that file. The FA-11
+  // canonicality refusal belongs to `writeNoteContent`, which TRIMS and would
+  // therefore address a different file; refusing here would refuse a name this
+  // primitive can address. `requireMarkdownTarget` still keeps the target a
+  // Markdown note.
   const sep = args.separator ?? "\n\n";
   const result = await vault.appendNote(target.absPath, sep + args.content);
   return {
@@ -1118,6 +1125,14 @@ export async function replaceInNotes(
       caseSensitive,
       vault.maxFileBytes
     );
+    // v4.0.0 (post-review adjudication) — this refusal now precedes the
+    // zero-match skip. An over-limit bounded result stops at the crossing line,
+    // so its `count` cannot prove that the FULL match count is zero; the pre-fix
+    // order skipped a zero-match note before measuring it, so a note whose
+    // decoded content alone projects past the cap was never reported. That is
+    // reachable only through invalid UTF-8, because `readNote` refuses a raw
+    // file over the cap. The direction is fail-closed: one extra `errors` entry
+    // for a file nothing would have written, never a missing refusal.
     if (bounded.overLimit) {
       const { projectedBytes } = bounded;
       oversized.push({

@@ -309,6 +309,21 @@ describe("resource-bound completeness invariant (rc.36, R-5/AS#5 class)", () => 
     for (const file of SCANNER_SOURCES) {
       expect(readFileSync(path.join(repoRoot, file), "utf8")).not.toContain("capScanEntries(");
     }
+
+    // L7-01 (audit cycle 4) — the materialize-then-retain shape this `it` forbids
+    // must not return through the batch-replacement snapshot: a committed snapshot
+    // keeps a DIGEST of what the operation published, never the published bytes
+    // themselves, because a whole-vault batch would otherwise retain the rewritten
+    // content of every committed file until the batch ends. The behavioural half
+    // (an external edit between the commit and the restore is still refused, since
+    // the comparison is digest equality) stays with the cancellation control in
+    // tests/write-cancellation.test.ts.
+    const writeSource = readFileSync(path.join(repoRoot, "src/tools/write.ts"), "utf8");
+    expect(writeSource).toContain("expectedSha256?: string | null;");
+    expect(writeSource).not.toContain("expected?: string | Buffer | null;");
+    expect(writeSource).not.toMatch(/expected:\s*(?:p\.after|bounded\.content|sourcePlan\.after)/u);
+    expect(writeSource.match(/expectedSha256: /gu) ?? []).toHaveLength(5);
+    expect(writeSource).toContain("function publishedDigest(");
   });
 
   // NEGATIVE control: a brand-new uncapped scanner MUST be discovered (so the

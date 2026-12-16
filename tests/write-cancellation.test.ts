@@ -109,14 +109,11 @@ describe("rollback-safe batch write cancellation", () => {
     // published, never the published bytes themselves — a whole-vault batch
     // would otherwise retain the rewritten content of every committed file
     // until the batch ends. Restore semantics are unchanged (the comparison is
-    // digest equality), so this is the structural half of the claim; the
-    // behavioural half is the external-edit control above.
-    const writeSource = await fs.readFile(path.resolve("src/tools/write.ts"), "utf8");
-    expect(writeSource).toContain("expectedSha256?: string | null;");
-    expect(writeSource).not.toContain("expected?: string | Buffer | null;");
-    expect(writeSource).not.toMatch(/expected:\s*(?:p\.after|bounded\.content|sourcePlan\.after)/u);
-    expect(writeSource.match(/expectedSha256: /gu) ?? []).toHaveLength(5);
-    expect(writeSource).toContain("function publishedDigest(");
+    // digest equality), so the behavioural half of the claim is the external-edit
+    // control above; the structural half is pinned where the retention budget is
+    // reviewed, in tests/resource-bound-invariant.test.ts. This file reads no
+    // production source: such a read would make it an unreviewed source-reader
+    // candidate and fail the census in tests/meta-invariant-coverage.test.ts.
   });
 
   it("rename_note restores source, overwritten destination, and backlinks after post-rename cancellation", async () => {

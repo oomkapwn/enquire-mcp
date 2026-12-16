@@ -349,7 +349,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "resource-bound-invariant.test.ts",
-    { count: 1, sha256: "24afd76ab8fe9d609ef40a33d63f3d6a0a48d4f3d8ab9a05d2ecd0e204f81ed7" }
+    { count: 1, sha256: "f722041ac7a71d89cc6982ff9eef750910c78348f5f3f2d7e30aff8125926ffe" }
   ],
   [
     "resource-list-admission.test.ts",

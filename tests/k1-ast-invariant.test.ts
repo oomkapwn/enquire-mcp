@@ -105,7 +105,7 @@ const PRODUCTION_FILE_PINS: Readonly<Record<string, ProductionFilePin>> = {
       "./tool-registry.js|parseQuantizationMode|parseQuantizationMode"
     ],
     k1Opens: 6,
-    sha256: "28723e87279e46e6ba91aa6e822371aacc5643d8865f62c232a565359cd64454"
+    sha256: "c276188df98a1c26ddcf6e03435ca672d48c8bbdb1348372e92bccc031996d13"
   },
   "src/embed-replacement.ts": {
     constructors: { EmbedDb: 1, FtsIndex: 0 },
@@ -135,7 +135,7 @@ const PRODUCTION_FILE_PINS: Readonly<Record<string, ProductionFilePin>> = {
       "./fts5.js|discoverFtsIndexConfig|discoverFtsIndexConfig"
     ],
     k1Opens: 3,
-    sha256: "4aa38041e817fb0f8713cc5b542458ee2f92c7fe2116211af2ed7bc983e2597e"
+    sha256: "60499352f8ddfcac58817d88225836c015bd1cc1e893495243f299ea2b94eb1d"
   },
   "src/tools/search.ts": {
     constructors: { EmbedDb: 1, FtsIndex: 0 },

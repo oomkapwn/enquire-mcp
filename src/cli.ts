@@ -325,12 +325,15 @@ function addAdvancedRetrievalOptions(cmd: Command): Command {
  * `index.ts` which prints it and exits non-zero.
  *
  * @param invocation - Physical Node + package entry identity captured by the
- * CLI entry guard in `src/index.ts`. It is REQUIRED at runtime: there is no npx
- * fallback (see the guard below), so a caller that omits it is refused.
+ * CLI entry guard in `src/index.ts`. The declaration REQUIRES it, so a
+ * TypeScript caller cannot omit it, and there is no npx fallback (see the
+ * guard below).
  * @returns A promise that resolves once argument parsing + the selected
  *   subcommand's action have completed (commander's `parseAsync`).
- * @throws {Error} If `invocation` is absent — every generated setup/doctor/runtime
- *   command needs the physical entry identity, and no runnable fallback exists.
+ * @throws {Error} If `invocation` is absent at runtime — a JavaScript caller,
+ *   or a TypeScript caller that passes `undefined` through a cast, is refused
+ *   fail-closed: every generated setup/doctor/runtime command needs the
+ *   physical entry identity, and no runnable fallback exists.
  * @example
  * ```ts
  * // dist/index.js
@@ -340,7 +343,7 @@ function addAdvancedRetrievalOptions(cmd: Command): Command {
  *
  * v3.9.0-rc.28 (external-audit M-4) — the entry point previously had zero TSDoc.
  */
-export async function main(invocation?: ConfigInput["invocation"]): Promise<void> {
+export async function main(invocation: NonNullable<ConfigInput["invocation"]>): Promise<void> {
   // v4.0.0 (external audit № 1, finding 13) — there is no valid npx fallback. npm
   // publication is retired (STABILITY.md: the npm package is frozen history, `@latest` =
   // v3.11.6, `@rc` = v4.0.0-rc.3), so `@oomkapwn/enquire-mcp@${VERSION}` can never resolve
@@ -348,6 +351,9 @@ export async function main(invocation?: ConfigInput["invocation"]): Promise<void
   // runtime commands that fail with E404. The physical invocation is captured exactly once by
   // the CLI entry guard in `src/index.ts`, which is the only supported way to run `main()`.
   // Refuse fail-closed rather than emit a command that cannot run.
+  // v4.0.0 (external audit № 1, stage 2, D2) — the parameter is declared required, so this
+  // guard now fires only for a JavaScript caller or an explicit `undefined` passed through a
+  // cast; it stays as their fail-closed refusal.
   if (!invocation) {
     throw new Error(
       "enquire: main() requires the physical CLI invocation captured by the entry guard in src/index.ts. " +

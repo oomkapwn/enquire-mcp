@@ -34,9 +34,36 @@ export function throwIfWriteAborted(signal?: AbortSignal): void {
   throw new WriteRequestAbortedError("Write request cancelled", signal.reason);
 }
 
+/**
+ * How one tracked write callback settled.
+ *
+ * `completed` — the callback returned normally; its effects are committed.
+ * `rolled-back` — the callback rejected with {@link WriteRequestAbortedError}.
+ *   That is the only cancellation error the write tools raise, and they raise
+ *   it only when nothing they committed remains: before the first effect, or
+ *   after every committed effect was restored.
+ * `failed` — any other rejection, including a cancellation whose rollback
+ *   failed. The tracker cannot prove the effects were restored, so it never
+ *   counts this as a rollback.
+ */
+export type WriteSettleOutcome = "completed" | "rolled-back" | "failed";
+
+/**
+ * How the cancellation targets of one {@link WriteRequestTracker.abortRollbackSafe}
+ * call settled.
+ */
+export interface WriteAbortOutcome {
+  /** Targets that settled with a clean cancellation: nothing they committed remains. */
+  rolledBack: number;
+  /** Targets that returned normally: their effects are committed, not rolled back. */
+  completed: number;
+  /** Targets that rejected with anything but a clean cancellation: rollback is NOT confirmed. */
+  rollbackFailed: number;
+}
+
 interface ActiveWrite {
   controller: AbortController;
-  done: Promise<void>;
+  done: Promise<WriteSettleOutcome>;
   mode: WriteCancellationMode;
 }
 
@@ -48,11 +75,17 @@ interface ActiveWrite {
  * awaited through their rollback. Atomic/single-effect writes are reported as
  * `finish` operations so DELETE can return retryable `409 session busy` rather
  * than closing their response channel mid-effect.
+ *
+ * Awaiting a callback is not the same as rolling it back: each callback's
+ * settle outcome is recorded and exposed through {@link lastAbort}, so a
+ * caller can tell a clean rollback from a completed write or a failed rollback
+ * instead of assuming every settled target was restored.
  */
 export class WriteRequestTracker {
   private readonly active = new Set<ActiveWrite>();
   private admissionClosedReason: WriteRequestAbortedError | undefined;
   private rollbackAdmissionAbortReason: WriteRequestAbortedError | undefined;
+  private lastAbortOutcome: WriteAbortOutcome | undefined;
 
   /**
    * Number of write callbacks that have entered the session registry and have
@@ -62,6 +95,17 @@ export class WriteRequestTracker {
    */
   get activeCount(): number {
     return this.active.size;
+  }
+
+  /**
+   * How the cancellation targets of the most recent {@link abortRollbackSafe}
+   * call settled, or `undefined` before any call. Set before that call's
+   * promise resolves, so it is readable as soon as the call returns.
+   *
+   * @returns The last abort's outcome counts.
+   */
+  get lastAbort(): WriteAbortOutcome | undefined {
+    return this.lastAbortOutcome;
   }
 
   /**
@@ -101,18 +145,24 @@ export class WriteRequestTracker {
     }
     const controller = new AbortController();
     const signal = AbortSignal.any([sdkSignal, controller.signal]);
-    let resolveDone: (() => void) | undefined;
-    const done = new Promise<void>((resolve) => {
+    let resolveDone: ((outcome: WriteSettleOutcome) => void) | undefined;
+    const done = new Promise<WriteSettleOutcome>((resolve) => {
       resolveDone = resolve;
     });
     const item: ActiveWrite = { controller, done, mode };
     this.active.add(item);
+    let outcome: WriteSettleOutcome = "failed";
     try {
       throwIfWriteAborted(signal);
-      return await operation(signal);
+      const value = await operation(signal);
+      outcome = "completed";
+      return value;
+    } catch (err) {
+      outcome = err instanceof WriteRequestAbortedError ? "rolled-back" : "failed";
+      throw err;
     } finally {
       this.active.delete(item);
-      resolveDone?.();
+      resolveDone?.(outcome);
     }
   }
 
@@ -126,7 +176,10 @@ export class WriteRequestTracker {
    * transport alive (DELETE returns 409) or await them during process shutdown.
    *
    * @param reason - Stable reason exposed through the composed signal.
-   * @returns Counts observed after rollback-capable operations settle.
+   * @returns Counts observed after rollback-capable operations settle. How those
+   *   targets settled — clean rollback, completion, or failed rollback — is
+   *   exposed through {@link lastAbort}; a settled target is not a rolled-back
+   *   one.
    */
   async abortRollbackSafe(
     reason: string = "Stateful session deletion exceeded the request-drain deadline"
@@ -136,11 +189,16 @@ export class WriteRequestTracker {
     for (const item of rollbackItems) {
       item.controller.abort(this.rollbackAdmissionAbortReason);
     }
-    await Promise.allSettled(rollbackItems.map((item) => item.done));
+    const outcomes = await Promise.all(rollbackItems.map((item) => item.done));
     let finishOnly = 0;
     for (const item of this.active) {
       if (item.mode === "finish") finishOnly += 1;
     }
+    this.lastAbortOutcome = {
+      rolledBack: outcomes.filter((outcome) => outcome === "rolled-back").length,
+      completed: outcomes.filter((outcome) => outcome === "completed").length,
+      rollbackFailed: outcomes.filter((outcome) => outcome === "failed").length
+    };
     return { aborted: rollbackItems.length, remaining: this.active.size, finishOnly };
   }
 

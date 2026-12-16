@@ -626,6 +626,30 @@ describe("validateNoteProposal — anti-slop write linter (v0.12)", () => {
     });
     expect(mapping.yaml.coerced).toBe(false);
     expect(mapping.warnings.some((w) => w.kind === "frontmatter-non-mapping")).toBe(false);
+
+    // v4.0.0 (own-diff re-sweep, D-02 F4) — an opened-but-unclosed block parses green and
+    // `coerced` stays false, so before this warning the proposal validated `ok` and the
+    // later obsidian_frontmatter_set refusal was invisible. Fails on the pre-fix validator.
+    const unterminated = await validateNoteProposal(v, {
+      path: "Inbox/unterminated-fm.md",
+      content: "---\n# Title\n## Section\n"
+    });
+    expect(unterminated.yaml.parsed).toBe(true);
+    expect(unterminated.yaml.coerced).toBe(false);
+    expect(unterminated.warnings.some((w) => w.kind === "frontmatter-unterminated")).toBe(true);
+
+    // NEGATIVE control: a closed comment-only block and a note without frontmatter are not
+    // reported — the warning keys on the MISSING closing delimiter, never on "no mapping".
+    const closedComments = await validateNoteProposal(v, {
+      path: "Inbox/closed-comments-fm.md",
+      content: "---\n# only a comment\n---\nBody.\n"
+    });
+    expect(closedComments.warnings.some((w) => w.kind === "frontmatter-unterminated")).toBe(false);
+    const noBlock = await validateNoteProposal(v, {
+      path: "Inbox/no-fm.md",
+      content: "# Title\n## Section\n"
+    });
+    expect(noBlock.warnings.some((w) => w.kind === "frontmatter-unterminated")).toBe(false);
   });
 
   it("flags broken wikilinks with did-you-mean suggestions", async () => {

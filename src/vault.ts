@@ -1229,6 +1229,26 @@ export class Vault {
   }
 
   /**
+   * Whether `candidate` names this vault's own root directory.
+   *
+   * Accepts the path the vault was constructed with (its configured alias,
+   * which `ensureExists` may canonicalize away) and the canonical root, each
+   * resolved against the process working directory exactly as the constructor
+   * resolves them. Performs no I/O, so it is safe before `ensureExists()`.
+   * The comparison is exact string equality after `path.resolve`: a
+   * case-variant or otherwise different spelling is NOT accepted, so a caller
+   * that names a different directory fails closed.
+   *
+   * @param candidate - Path string to compare with this vault's root.
+   * @returns True when `candidate` resolves to this vault's root.
+   */
+  isOwnRoot(candidate: string): boolean {
+    if (typeof candidate !== "string" || candidate.trim().length === 0) return false;
+    const resolved = path.resolve(candidate);
+    return resolved === this.root || resolved === this.configuredRoot;
+  }
+
+  /**
    * Resolve a vault-relative or absolute path to an absolute path, after
    * asserting the result stays inside the vault root. This is the
    * lexical guard; `resolveSafePath` additionally walks symlinks.
@@ -1532,11 +1552,11 @@ export class Vault {
   }
   private async assertMutationLeafNotSymlink(
     p: string,
-    operation: "write" | "rename"
+    operation: "write" | "rename",
+    role: "target" | "destination" | "source" = operation === "write" ? "target" : "destination"
   ): Promise<import("node:fs").Stats | null> {
     const leaf = await this.lstatIfExistsSafe(p);
     if (leaf?.isSymbolicLink()) {
-      const role = operation === "write" ? "target" : "destination";
       throw new Error(`Refusing to ${operation} — ${role} is a symlink: ${vaultRelative(this.root, p)}`);
     }
     return leaf;
@@ -1811,7 +1831,10 @@ export class Vault {
    * `.enquire-rollback/**` is outside the public note surface. Public reads
    * of the recovery namespace remain intrinsically excluded.
    *
-   * @returns Unique vault-relative recovery path.
+   * @returns Unique vault-relative recovery path. A snapshot basename the write
+   *   path cannot address (leading or trailing whitespace) appears
+   *   percent-encoded in that path; `decodeURIComponent` returns the original
+   *   name. Every other basename is stored unchanged.
    * @throws {Error} If the vault is read-only, the original snapshot path is
    *   excluded, the derived path is not an enquire-rollback path, the recovery
    *   root is not a real directory, or the exclusive write fails.
@@ -1856,7 +1879,17 @@ export class Vault {
     await this.assertRollbackRecoveryDirectory(recoveryRoot, "root");
     await this.assertRollbackRecoveryDirectory(namespaceAbs, "namespace");
     const namespaceRel = vaultRelative(this.root, namespaceAbs);
-    const recoveryRel = `${namespaceRel}/${path.posix.basename(posix)}`;
+    const snapshotBasename = path.posix.basename(posix);
+    // The write path refuses a name it cannot address without redirecting it
+    // (`writeNoteContent` trims, then refuses a name whose trim differs), so a
+    // snapshot basename with leading or trailing whitespace would make the
+    // recovery write fail and the bytes would be lost. Such a basename is
+    // percent-encoded here: the copy keeps the exact bytes, and
+    // `decodeURIComponent` of the stored name returns the original one. A
+    // canonical basename is stored unchanged.
+    const recoveryBasename =
+      snapshotBasename === snapshotBasename.trim() ? snapshotBasename : encodeURIComponent(snapshotBasename);
+    const recoveryRel = `${namespaceRel}/${recoveryBasename}`;
     if (!isEnquireRollbackRel(recoveryRel)) throw new Error(`Refusing rollback recovery path: ${recoveryRel}`);
     const result = await this.writeNoteContent(recoveryRel, content, {
       overwrite: false,
@@ -2388,7 +2421,8 @@ export class Vault {
    * @returns Vault-relative source/destination paths and destination mtime.
    * @throws {Error} If a path is excluded or unsafe, a distinct destination
    *   exists without overwrite, destination identity is unproven or changed,
-   *   the destination is a distinct hardlink entry, or a two-step move
+   *   the destination is a distinct hardlink entry, the source or destination
+   *   leaf is a symlink, or a two-step move
    *   published the destination but could not remove the source.
    * @example
    * ```ts
@@ -2411,6 +2445,13 @@ export class Vault {
     let exactSamePath = false;
     let currentDestination: RenameDestinationClassification | null = null;
     try {
+      // L4-03 — the SOURCE leaf is checked before realpath resolution follows
+      // it. A symlinked source would otherwise move its PHYSICAL target: the
+      // named path is left dangling, and a reverse move to the canonical source
+      // name restores that target under a different name (this method appends
+      // `.md` to a destination lacking it). Refuse it, exactly as a symlinked
+      // destination is refused below.
+      await this.assertMutationLeafNotSymlink(this.resolveInside(fromRel), "rename", "source");
       fromAbs = await this.resolveSafePath(fromRel);
       const lexicalDestinationExclusion = this.exclusionReason(lexicalToRel);
       if (lexicalDestinationExclusion) {
@@ -2764,6 +2805,34 @@ export class Vault {
       isFile: leaf.isFile(),
       isSymbolicLink: leaf.isSymbolicLink()
     };
+  }
+
+  /**
+   * Refuse a rename whose SOURCE, as the caller named it, is a symbolic link.
+   *
+   * {@link Vault.renameFile} refuses a symlinked source leaf, but it can only
+   * inspect the path it is given. A caller that canonicalizes first —
+   * `renameNote` resolves the privacy-check form through `realpath` — hands it
+   * the symlink's PHYSICAL target, so that refusal cannot see the alias. Moving
+   * the physical target leaves the named path dangling, and a cancelling
+   * reverse move then restores the target under a different name. This probe is
+   * non-following and must therefore run on the caller's own path, BEFORE
+   * canonicalization.
+   *
+   * It routes through the same private fail-closed helper as the mutation
+   * guards rather than {@link Vault.lstatIfExistsPublic}: the rollback probes
+   * that use that public probe are fault-injection seams, while this
+   * pre-canonicalization guard must always reflect the real filesystem. A
+   * probe failure (any errno other than `ENOENT`) therefore fails closed.
+   *
+   * @param relOrAbs - Source path exactly as the caller named it.
+   * @throws {Error} When that leaf is a symbolic link, or when the leaf probe
+   *   fails with any errno other than `ENOENT`.
+   * @internal
+   */
+  async assertRenameSourceNotSymlinkPublic(relOrAbs: string): Promise<void> {
+    if (!this.ready) await this.ensureExists();
+    await this.assertMutationLeafNotSymlink(this.resolveInside(relOrAbs), "rename", "source");
   }
 
   /**

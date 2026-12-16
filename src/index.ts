@@ -118,6 +118,13 @@ const isCliEntry = (() => {
 })();
 
 if (isCliEntry) {
+  // v4.0.0 (external audit № 1, stage 2, D2) — `main()` declares the physical invocation as a
+  // required argument, so the entry guard narrows its captured value before the call. The
+  // branch cannot be reached while the guard above returns `true` only after the assignment;
+  // it stays fail-closed instead of calling `main()` with a missing identity.
+  if (!cliInvocation) {
+    throw new Error("enquire: the CLI entry guard matched the entry path but captured no physical invocation.");
+  }
   main(cliInvocation).catch((err: unknown) => {
     process.stderr.write(`enquire fatal: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
     process.exit(1);

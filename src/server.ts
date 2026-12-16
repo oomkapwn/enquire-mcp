@@ -272,6 +272,21 @@ function assertServeOptionsRuntime(value: unknown): asserts value is ServeOption
   if (Array.isArray(opts.readPaths) && opts.readPaths.length === 0) {
     throw new TypeError("Serve option readPaths must not be an empty allowlist");
   }
+  // P1 — a non-empty array whose entries are all blank strips down to an
+  // empty filter, which reads as "no filter". The Vault constructor already
+  // refuses that; refusing it here too keeps the public two-stage factory from
+  // comparing the stripped list against an unrestricted prepared vault and
+  // declaring the boundary matched.
+  for (const name of ["excludeGlob", "readPaths"] as const) {
+    const option = opts[name];
+    if (
+      Array.isArray(option) &&
+      option.length > 0 &&
+      option.every((entry) => typeof entry === "string" && entry.trim().length === 0)
+    ) {
+      throw new TypeError(`Serve option ${name} must not contain only blank patterns`);
+    }
+  }
   for (const name of ["disabledTools", "enabledTools"] as const) {
     const option = opts[name];
     if (
@@ -1206,10 +1221,20 @@ export async function prepareServerDeps(opts: ServeOptions): Promise<ServerDeps>
  *   dependencies outlive every finishing or rolling-back write; direct
  *   programmatic consumers may omit it.
  * @returns A freshly registered MCP server.
+ * @throws {TypeError} When `opts` is invalid, `opts.vault` does not name the
+ *   prepared vault's root, a privacy option does not match the prepared
+ *   vault's boundary, or a tool-name set is malformed.
  */
 
 export function buildMcpServer(deps: ServerDeps, opts: ServeOptions, writeTracker?: WriteRequestTracker): McpServer {
   assertServeOptionsRuntime(opts);
+  // P2 — the second-phase options name a vault root, and every handler below
+  // is registered against `deps.vault`. Reusing deps prepared for vault A
+  // while naming vault B would serve A to a session that asked for B, so the
+  // two identities must agree before anything is registered.
+  if (!deps.vault.isOwnRoot(opts.vault)) {
+    throw new TypeError("Serve option vault does not match the prepared Vault root");
+  }
   if (
     !(deps.disabledTools instanceof Set) ||
     [...deps.disabledTools].some((name) => typeof name !== "string" || name.trim().length === 0 || name !== name.trim())
@@ -1466,6 +1491,11 @@ export async function startServer(opts: ServeOptions, internals: StdioStartupInt
     let protocolCloseAttempt: Promise<void> | undefined;
     let protocolCloseFailure: unknown;
     let writeIntegrityComplete = false;
+    // L4-02 — a settled write callback is not a rolled-back one. The latch is
+    // OUTSIDE the attempt so the bounded retry cannot report a clean teardown
+    // after an earlier attempt observed a failed rollback: by then nothing is
+    // active and the fresh abort outcome is empty.
+    let rollbackFailureObserved = false;
     const stdioCleanupOwner = createPreparedServerCleanupOwner(deps, {
       flushVaultCache: true,
       onCacheFlushError: () => {
@@ -1516,6 +1546,13 @@ export async function startServer(opts: ServeOptions, internals: StdioStartupInt
           } catch (error) {
             writeIntegrityFailed = true;
             cleanupErrors.push(error);
+          }
+          if ((writeTracker.lastAbort?.rollbackFailed ?? 0) > 0) rollbackFailureObserved = true;
+          if (rollbackFailureObserved) {
+            writeIntegrityFailed = true;
+            cleanupErrors.push(
+              new Error("A cancelled batch write did not roll back; its effects remain on disk (L4-02)")
+            );
           }
           if (!writeIntegrityFailed) writeIntegrityComplete = true;
         }
@@ -1608,6 +1645,16 @@ export async function startServer(opts: ServeOptions, internals: StdioStartupInt
       await writeTracker.waitForAll();
     } catch (cleanupError) {
       cleanupErrors.push(cleanupError);
+    }
+    // Settled is not rolled back (L4-02): a target whose rollback failed leaves
+    // effects on disk, so startup cleanup stays incomplete instead of claiming
+    // every persistent mutation completed or was restored.
+    if ((writeTracker.lastAbort?.rollbackFailed ?? 0) > 0) {
+      cleanupErrors.push(
+        new Error(
+          "A cancelled batch write did not roll back during startup rollback; its effects remain on disk (L4-02)"
+        )
+      );
     }
     const cleanupOwner = createPreparedServerCleanupOwner(deps, { flushVaultCache: false });
     const cleanupFailures = await cleanupOwner.cleanup();

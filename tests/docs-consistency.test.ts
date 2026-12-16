@@ -899,6 +899,9 @@ function setupCompletionIdentityProblems(cliSource: string, indexSource: string)
   ]) {
     if (!cliSource.includes(markerText)) problems.push(`CLI invocation renderer missing ${markerText}`);
   }
+  // Narrow by construction (own-diff re-sweep, D-02 F1): only a LITERAL first argument
+  // "npx" / "npx.cmd" matches — a template literal, a concatenation, a variable, a two-step
+  // selection, an alias or `npxCommandArgs` is not seen by this detector.
   if (/renderShellCommand\(\s*["']npx(?:\.cmd)?["']/.test(cliSource)) {
     problems.push("CLI invocation renderer reintroduced an npx fallback");
   }
@@ -4237,7 +4240,11 @@ export type NegativeMissingSubpath = typeof import("@oomkapwn/enquire-mcp/fts5-m
       )
     ).toContain("CLI entry guard missing cliInvocation = { command: process.execPath, argsPrefix: [argv] }");
     // v4.0.0 (audit № 1, finding 13) — NEGATIVE control for the npx-reintroduction detector:
-    // re-adding an npx fallback to the renderer must be reported, not silently accepted.
+    // a renderer call whose first argument is the literal "npx" / "npx.cmd" is reported, not
+    // silently accepted. The detector is deliberately narrow (own-diff re-sweep, D-02 F1): it
+    // does NOT see a template literal, a concatenation, a variable, a two-step selection, an
+    // alias or `npxCommandArgs`, so this control proves the literal form only and is not proof
+    // that no fallback of any shape exists.
     expect(
       setupCompletionIdentityProblems(
         `${cliSource}\nconst leaked = renderShellCommand("npx", ["-y", "@oomkapwn/enquire-mcp@4.0.0"], process.platform);\n`,

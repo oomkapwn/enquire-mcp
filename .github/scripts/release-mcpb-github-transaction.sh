@@ -219,6 +219,79 @@ require_job_reserve() {
     exit 1
   fi
 }
+# The gate proves the exact required CI checks once, long before this
+# transaction. A re-run of a required job after that proof must never reach
+# the single publication PATCH, so the exact ci.yml main-push readiness is
+# re-read and re-evaluated at the publication boundary. Pages are read with
+# --paginate and reassembled by `jq -s` into the page array the strict
+# collection decoder requires; that decoder rejects any envelope whose
+# flattened length disagrees with total_count, so a truncated, duplicated or
+# ambiguous read fails closed instead of passing.
+require_fresh_required_checks() {
+  local repo="$MCPB_RELEASE_REPOSITORY"
+  if ! FRESH_RUN_PAGE_STREAM=$(gh_read api --paginate \
+    "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$SOURCE_SHA&per_page=100"); then
+    echo "::error::Publication-boundary CI workflow-run snapshot is unreadable"
+    exit 1
+  fi
+  if ! FRESH_RUN_PAGES=$(printf '%s' "$FRESH_RUN_PAGE_STREAM" | jq -s); then
+    echo "::error::Publication-boundary CI workflow-run pages could not be reassembled"
+    exit 1
+  fi
+  if ! FRESH_RUNS=$(printf '%s' "$FRESH_RUN_PAGES" | node \
+    "$RELEASE_EVALUATOR" flatten-field workflow_runs); then
+    echo "::error::Publication-boundary CI workflow-run pages could not be decoded strictly"
+    exit 1
+  fi
+  FRESH_RUN_COUNT=$(printf '%s' "$FRESH_RUNS" | jq 'length')
+  if [ "$FRESH_RUN_COUNT" -ne 1 ]; then
+    echo "::error::Publication-boundary CI snapshot must hold exactly one exact ci.yml main-push run"
+    exit 1
+  fi
+  FRESH_WORKFLOW_RUN=$(printf '%s' "$FRESH_RUNS" | jq -c '.[0]')
+  if ! FRESH_WORKFLOW_RUN_ID=$(printf '%s' "$FRESH_WORKFLOW_RUN" | jq -er \
+    '.id | select(type == "number" and . > 0 and floor == . and . <= 9007199254740991)'); then
+    echo "::error::Publication-boundary CI workflow-run identity is malformed"
+    exit 1
+  fi
+  if ! FRESH_JOB_PAGE_STREAM=$(gh_read api --paginate \
+    "repos/$repo/actions/runs/$FRESH_WORKFLOW_RUN_ID/jobs?filter=all&per_page=100"); then
+    echo "::error::Publication-boundary CI job snapshot is unreadable"
+    exit 1
+  fi
+  if ! FRESH_JOB_PAGES=$(printf '%s' "$FRESH_JOB_PAGE_STREAM" | jq -s); then
+    echo "::error::Publication-boundary CI job pages could not be reassembled"
+    exit 1
+  fi
+  if ! FRESH_JOBS=$(printf '%s' "$FRESH_JOB_PAGES" | node \
+    "$RELEASE_EVALUATOR" flatten-field jobs); then
+    echo "::error::Publication-boundary CI job pages could not be decoded strictly"
+    exit 1
+  fi
+  if ! FRESH_CHECKS_PAYLOAD=$(printf '%s\n' "$FRESH_JOBS" | jq -s \
+    --argjson workflow_run "$FRESH_WORKFLOW_RUN" '
+    if length != 1 then error("publication readiness payload must be exactly one jobs list") end
+    | .[0] as $jobs
+    | {workflow_run: $workflow_run, jobs: $jobs}'); then
+    echo "::error::Publication-boundary CI readiness payload could not be assembled"
+    exit 1
+  fi
+  if ! FRESH_CHECKS_RESULT=$(printf '%s' "$FRESH_CHECKS_PAYLOAD" | node \
+    "$RELEASE_EVALUATOR" checks "$SOURCE_SHA"); then
+    echo "::error::Publication-boundary CI readiness could not be evaluated"
+    exit 1
+  fi
+  if ! FRESH_CHECKS_STATE=$(printf '%s' "$FRESH_CHECKS_RESULT" | jq -er '.state'); then
+    echo "::error::Publication-boundary CI readiness result is malformed"
+    exit 1
+  fi
+  if [ "$FRESH_CHECKS_STATE" != "ready" ]; then
+    echo "::error::Required CI checks are no longer ready on $SOURCE_SHA (state $FRESH_CHECKS_STATE)"
+    printf '%s' "$FRESH_CHECKS_RESULT" | jq -r \
+      '(.failed[] | "\(.name): \(.conclusion)"), .missing[], .pending[]'
+    exit 1
+  fi
+}
 refresh_exact_release_assets() {
   local label="$1"
   if ! CURRENT_RELEASE=$(gh_read api "repos/$MCPB_RELEASE_REPOSITORY/releases/$RELEASE_ID") || \
@@ -808,6 +881,7 @@ if [ "$FINAL_ACTION" = "publish_draft" ]; then
       echo "::error::Final pre-publication snapshot changed before the publication boundary"
       exit 1
     fi
+    require_fresh_required_checks
     # The stable-channel guard is deliberately after reserve, tag
     # proof, and exact-ID refresh so it is the last remote read before
     # the one allowed publication PATCH.

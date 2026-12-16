@@ -45,7 +45,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:e882e1a1df7376efff6464b63fa3cb561af6d03a635bf709ddb310b71d73faab",
-        "to": "sha256:fd99f17c9d43205b703c5b5e8409c64289236f6420dbb79218dd195ff338ce64"
+        "to": "sha256:fe8fdff62b44579c0a75699fb603da4f2337c2e033ecbb0c08164955e0e4df94"
       }
     },
     {
@@ -133,7 +133,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:d40e66028c0407d45b05759f698cee4c55bd99311d4c1af92ee3ad90b3c843f3",
-        "to": "sha256:acf733099a25cbf609686d350d5fc2b0c3f46963a34d29fd1aa57b496a75089e"
+        "to": "sha256:7cdff6de7e73b2ffd1f21ec3ff6720fc9cdb684ea486723b1626ee7652b9b0a5"
       }
     },
     {
@@ -166,7 +166,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:1b4a7f3a9fa91765083c3a89d38e4ff8e74c9cbef0478207c06f4f4a31edbf33",
-        "to": "sha256:f2e414dde4ecbeea8c98bb75a2f89bb26d70feff531451f9c89dcce0211f95d7"
+        "to": "sha256:080a2d6d21e1f2cba4a7d630cf38347a0f618f95276e19d411a9740b67c6e99a"
       }
     },
     {
@@ -188,7 +188,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:c2a1b4125ec2836e34c38160ceff4676ea584e86acbe86edd1a0705dbb63c65e",
-        "to": "sha256:5407d8d1c5d70dad661049250ccf84fc46d221d0d5261bd1c8a97ce7f937a19e"
+        "to": "sha256:ecc7c7920d3772dd412cf87e7eb756faf43d93dd2315c697296750fe91142860"
       }
     },
     {
@@ -210,7 +210,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:001f653fdea304f167faeeb80fc9c512053a964a236b831bbadf0afc1fa2f4e0",
-        "to": "sha256:c16026bef07b16b9745c372303d56cb718f1e069ad18a6ca60db22c3a65175d8"
+        "to": "sha256:6b3e673df0903d1bb0c6808ce8a8c0c6b3d25e6c296a161f605ae6442473fe34"
       }
     }
   ],
@@ -1092,7 +1092,7 @@
       "reason": "release visibility polling mutation now uses the current exact command fragments",
       "witness": {
         "from": "sha256:a58305a4a1294df735ca210e6ee667469d4349b8d4cf6ea9dab0a45fa3180c09",
-        "to": "sha256:5230923e14449d32fc0b61ccc3f6fa9747c1a861aac3a2c3b0ff9c83d787cffa"
+        "to": "sha256:0374b8f7545b3e68f3036d12570cebfdc151c56de2123817421125a0b7470681"
       }
     },
     {
@@ -1110,7 +1110,7 @@
       "reason": "release visibility polling timeout now uses the current exact command fragments",
       "witness": {
         "from": "sha256:71f341d6cfd26e529e8f151a402433719604985206c76515978f45a8a75d6562",
-        "to": "sha256:8019cc0758258541509e84ef4f44fa4d34c7967d492f896e4db05dd149053166"
+        "to": "sha256:cbdea1e07c7fc586f651459fbbde183f47a6f34e00e6c448fba1d7a5374eebbb"
       }
     },
     {
@@ -1128,7 +1128,7 @@
       "reason": "release visibility failure mutation now uses the current exact command fragments",
       "witness": {
         "from": "sha256:6b5227affb4a0770bd338dd3fc6720b0b12e1c9c4f4274ef0d1de7676f163e0a",
-        "to": "sha256:f057b40ca9deb1d8c22c7cb7ff44fdf87cbad3a5aa8f82da393417c2a35c8b1f"
+        "to": "sha256:b3affa4d83aedab8667d896edd3dc6f6cc7c9bd064a9d40a6e17052df41dee1a"
       }
     },
     {
@@ -2847,7 +2847,7 @@
     {
       "id": "release.m627",
       "reason": "split handoff gained a transaction-source digest negative root",
-      "witness": "sha256:a3abb5d73dab50d1b4ba773e8ff18cc07fc67c42575f2e3c01585f004901572d"
+      "witness": "sha256:818c7af9ef225d51de8f366358e3634f98921325914e6c1d9d44926ed358a1b5"
     },
     {
       "id": "release.m702",
@@ -2876,7 +2876,7 @@
     }
   ],
   "current": {
-    "matrixSourceSha256": "d27aeff39f3ff0c55b9c47eb0950b95bd73234f67ca0bcbf23aaea4e99ac4977",
+    "matrixSourceSha256": "52aeb01348ae0a454f9947c85d639cb752ce0f32183968926d52908cd053c3ca",
     "matrixSliceSha256": "34f97756030b35689e2ba72b5cde1150b9bfb0f330dcbb2975ced30c0cc502b4",
     "legacyCount": 330,
     "declarativeCount": 0,

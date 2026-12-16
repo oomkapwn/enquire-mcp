@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { parseFrontmatter } from "../frontmatter.js";
+import { hasUnterminatedFrontmatterBlock, parseFrontmatter } from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny, lookupFoldedKey } from "../name-fold.js";
 import { INLINE_TAG_RE, scanWikilinkInners, stripCodeAndInline } from "../parser.js";
 import { assertEmbedDbFilePath } from "../persistence-path.js";
@@ -199,6 +199,10 @@ function validationSuggestions(entries: readonly FileEntry[], targets: readonly 
  * excluded destinations; the actual write would then fail at runtime.
  * Pre-write parity with `writeNote` / `createNote` is the new contract.
  *
+ * v4.0.0 (own-diff re-sweep, D-02 F4) — warnings[] also includes
+ * `frontmatter-unterminated` when the proposed content opens a frontmatter block it never
+ * closes: that content parses green, and `obsidian_frontmatter_set` refuses such a note.
+ *
  * @param vault - The vault.
  * @param args - {@link ValidateProposalArgs}. `path` + `content` required.
  * @returns A {@link ValidateProposalResult} with `ok`, `errors`, `warnings`,
@@ -293,6 +297,19 @@ export async function validateNoteProposal(vault: Vault, args: ValidateProposalA
         message:
           "Frontmatter is valid YAML but not a key/value mapping (a bare scalar or list); obsidian_frontmatter_set will refuse to edit it.",
         suggestion: "Use a `key: value` mapping block if you intend to set frontmatter fields."
+      });
+    }
+    // v4.0.0 (own-diff re-sweep, D-02 F4) — an opened-but-unclosed block parses green here:
+    // the rest of the note becomes the YAML block and the body comes back EMPTY, so with a
+    // comment-only rest neither the malformed-YAML nor the non-mapping signal fires and the
+    // proposal validates `ok` before obsidian_frontmatter_set refuses it. Surface it so a
+    // clean validate never hides that later refusal.
+    if (hasUnterminatedFrontmatterBlock(args.content)) {
+      warnings.push({
+        kind: "frontmatter-unterminated",
+        message:
+          "Frontmatter is opened with `---` and never closed; obsidian_frontmatter_set will refuse to edit such a note.",
+        suggestion: "Add the closing `---` line, or remove the opening delimiter."
       });
     }
   } catch (err) {

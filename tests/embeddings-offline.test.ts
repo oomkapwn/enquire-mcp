@@ -162,6 +162,24 @@ describe("embeddings serve-offline enforcement (rc.42 F1)", () => {
           disabledTools: [" obsidian_read_note"]
         })
       ).toThrow(new TypeError("Serve option disabledTools must contain canonical tool names without outer whitespace"));
+      // NEGATIVE control (P1): a blank-only allowlist/denylist strips down to an
+      // empty filter, which must not be accepted as "matches the unrestricted
+      // prepared vault". Before the fix `readPaths: ["   "]` passed validation
+      // and the resulting server kept unrestricted vault visibility.
+      expect(() => buildMcpServer(makeDeps(), { vault: root, readPaths: ["   "] })).toThrow(
+        new TypeError("Serve option readPaths must not contain only blank patterns")
+      );
+      expect(() => buildMcpServer(makeDeps(), { vault: root, excludeGlob: [" "] })).toThrow(
+        new TypeError("Serve option excludeGlob must not contain only blank patterns")
+      );
+      // NEGATIVE control (P2): naming a different vault root than the prepared
+      // deps serve must be refused. Before the fix `opts.vault` was not used at
+      // all in this phase and the server served the prepared vault.
+      const otherVaultRoot = path.join(scratch, "other-vault");
+      await fs.mkdir(otherVaultRoot);
+      expect(() => buildMcpServer(makeDeps(), { vault: otherVaultRoot })).toThrow(
+        new TypeError("Serve option vault does not match the prepared Vault root")
+      );
     } finally {
       await Promise.all([
         narrowedFeatures.close(),

@@ -84,8 +84,8 @@ import {
   SPLIT_VERIFY_STEP_NAMES
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "b1c4a46830d751af4ca5b1221beffc705636198cfb755b63247c5173c04c1a5a";
-const SPLIT_PROJECTION_SHA256 = "396abf6335c6c06c2cbf496832a1f4d7333538410c1c3d2dfbd438425f35840e";
+const SPLIT_FIXTURE_SHA256 = "b05d740dc7eec2bc9e37f00e0ba2b67765cfdc7c43a0be6fae8ba2e88a590edb";
+const SPLIT_PROJECTION_SHA256 = "af015c7a149129441729252a71e4dc74a5dbc282c79c3a4dda8cc9557855e4f3";
 const NPM_CI_CONTRACT_FIXTURE_SHA256 = "69e5f13bde5a016cde09e8037b6c6d3e225cca8c217912f0e6a07db8e44eaad7";
 
 interface WorkflowJob {
@@ -134,7 +134,7 @@ const MUTATED_RAW_GH_READ_DEADLINE_GUARD = `${rawClockGuard(MUTATED_RELEASE_JOB_
             if [ "$remaining" -le 10 ]; then`;
 const GH_READ_GUARD_COUNT = 4;
 const GH_READ_HELPER_COUNT = 5;
-const GH_READ_API_CALL_COUNT = 41;
+const GH_READ_API_CALL_COUNT = 43;
 const RELEASE_DEADLINE_ENV_BINDING_COUNT = 2;
 const RELEASE_FIXTURE_PROXY_UNSET_COUNT = 6;
 const RELEASE_HARDENED_SHELL_COUNT = 9;
@@ -6353,7 +6353,9 @@ function releasePollProblems(workflow: string): string[] {
     [paginationBinding("RECOVERY_RELEASES", "RECOVERY_PAGES", "flatten-pages release"), 1],
     [paginationBinding("RECOVERY_ASSETS", "RECOVERY_ASSET_PAGES", "flatten-pages asset"), 1],
     [paginationBinding("CONFIRM_ASSETS", "CONFIRM_ASSET_PAGES", "flatten-pages asset", '"$RELEASE_EVALUATOR"'), 1],
-    [paginationBinding("POST_ASSETS", "POST_ASSET_PAGES", "flatten-pages asset", '"$RELEASE_EVALUATOR"'), 1]
+    [paginationBinding("POST_ASSETS", "POST_ASSET_PAGES", "flatten-pages asset", '"$RELEASE_EVALUATOR"'), 1],
+    [paginationBinding("FRESH_RUNS", "FRESH_RUN_PAGES", "flatten-field workflow_runs", '"$RELEASE_EVALUATOR"'), 1],
+    [paginationBinding("FRESH_JOBS", "FRESH_JOB_PAGES", "flatten-field jobs", '"$RELEASE_EVALUATOR"'), 1]
   ];
   if (
     strictPaginationBindings.some(
@@ -6361,8 +6363,8 @@ function releasePollProblems(workflow: string): string[] {
     ) ||
     (workflow.match(/flatten-pages release/g) ?? []).length !== 6 ||
     (workflow.match(/flatten-pages asset/g) ?? []).length !== 8 ||
-    (workflow.match(/flatten-field workflow_runs/g) ?? []).length !== 2 ||
-    (workflow.match(/flatten-field jobs/g) ?? []).length !== 2 ||
+    (workflow.match(/flatten-field workflow_runs/g) ?? []).length !== 3 ||
+    (workflow.match(/flatten-field jobs/g) ?? []).length !== 3 ||
     (workflow.match(/flatten-field artifacts/g) ?? []).length !== 1 ||
     (workflow.match(/--paginate --slurp/g) ?? []).length !== 19 ||
     workflow.includes("add // []") ||
@@ -7184,7 +7186,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     sha256(immediatePublicationAuthorizationBlock) ===
     "8b4d3468625685260be550e095dc83c684288487cd6f9447236631d87c71ed3a";
   const hasExactConfirmPublicationAuthorizationBlock =
-    sha256(confirmPublicationAuthorizationBlock) === "0ac17f80d5e5a9e6933c4b68d4aa5dc90fddc73ee377115745bad5cc42f982da";
+    sha256(confirmPublicationAuthorizationBlock) === "b214db785590434ba57f016668d0fbea0270b8983e4bbeebc9c4cf7471af671f";
   const publishFieldsBlock =
     'PUBLISH_FIELDS=(-F draft=false -F "prerelease=$EXPECTED_PRERELEASE")\n' +
     `  if [ "\${{ steps.dist_tag.outputs.tag }}" = "latest" ]; then\n` +
@@ -7360,6 +7362,38 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     finalTagIndex <= latestFailureIndex
   ) {
     problems.push("release publication must be one bounded PATCH followed by exact-ID convergence without replay");
+  }
+  // The gate proves the exact required CI checks once, long before this transaction. A re-run of a
+  // required job after that proof must never reach the single PATCH, so the exact ci.yml main-push
+  // readiness must be re-read and re-evaluated at the publication boundary: after the final snapshot
+  // confirmation and before the stable-channel guard, which stays the last remote read before PATCH.
+  const freshChecksDefinition = "require_fresh_required_checks() {";
+  const freshChecksCall = "\n    require_fresh_required_checks\n";
+  const freshChecksDefinitionIndex = upload.indexOf(freshChecksDefinition);
+  const freshChecksCallIndex = upload.indexOf(freshChecksCall);
+  const freshChecksStableIndex = upload.indexOf(stableChannelComment, publishConfirmErrorIndex);
+  const freshChecksBlock = boundedBlock(upload, freshChecksDefinition, "\n}\n");
+  const freshChecksEvaluatorCall = '"$RELEASE_EVALUATOR" checks "$SOURCE_SHA"';
+  const freshChecksRunsEndpoint =
+    "actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$SOURCE_SHA&per_page=100";
+  const freshChecksJobsEndpoint = "actions/runs/$FRESH_WORKFLOW_RUN_ID/jobs?filter=all&per_page=100";
+  if (
+    mutationMatchCount(upload, freshChecksDefinition) !== 1 ||
+    mutationMatchCount(upload, "require_fresh_required_checks") !== 2 ||
+    (upload.match(/^[ \t]*require_fresh_required_checks[ \t]*$/gmu) ?? []).length !== 1 ||
+    freshChecksDefinitionIndex < 0 ||
+    freshChecksCallIndex < 0 ||
+    freshChecksCallIndex <= freshChecksDefinitionIndex ||
+    freshChecksCallIndex <= publishConfirmErrorIndex ||
+    freshChecksStableIndex < 0 ||
+    freshChecksCallIndex >= freshChecksStableIndex ||
+    freshChecksCallIndex >= patchIndex ||
+    mutationMatchCount(freshChecksBlock, freshChecksEvaluatorCall) !== 1 ||
+    !freshChecksBlock.includes(freshChecksRunsEndpoint) ||
+    !freshChecksBlock.includes(freshChecksJobsEndpoint) ||
+    sha256(freshChecksBlock) !== "37d81864452afc780353cdc403d34f456a218a786f08412f817188596fcc684f"
+  ) {
+    problems.push("publication must re-evaluate the exact required CI checks immediately before the single PATCH");
   }
   if (
     mutationMatchCount(upload, releaseStatePayload) !== 12 ||
@@ -9611,6 +9645,24 @@ done`;
     ];
     for (const releaseStateArgvMutant of releaseStateArgvMutants) {
       expect(githubReleaseTransactionProblems(releaseStateArgvMutant)).toContain(releaseStateArgvProblem);
+    }
+
+    // A required-job re-run after the gate must never reach the publication PATCH: the readiness
+    // re-evaluation is mandatory, must call the reviewed evaluator, and must read the same
+    // all-execution job view the gate read.
+    const freshChecksProblem =
+      "publication must re-evaluate the exact required CI checks immediately before the single PATCH";
+    const freshChecksMutants = [
+      spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, "    require_fresh_required_checks\n", ""),
+      spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, '"$RELEASE_EVALUATOR" checks "$SOURCE_SHA"', "true"),
+      spliceFirstReleaseBodyLiteral(
+        releaseBodyWorkflow,
+        "actions/runs/$FRESH_WORKFLOW_RUN_ID/jobs?filter=all&per_page=100",
+        "actions/runs/$FRESH_WORKFLOW_RUN_ID/jobs?filter=latest&per_page=100"
+      )
+    ];
+    for (const freshChecksMutant of freshChecksMutants) {
+      expect(githubReleaseTransactionProblems(freshChecksMutant)).toContain(freshChecksProblem);
     }
 
     const oracleSource = readFileSync(new URL("./release-integrity.test.ts", import.meta.url), "utf8");

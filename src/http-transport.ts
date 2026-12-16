@@ -875,10 +875,17 @@ export function createSessionRegistry(
         if (!s.writeTracker) continue;
         await s.writeTracker.abortRollbackSafe("Server shutdown exceeded the request-drain deadline");
         await s.writeTracker.waitForAll();
+        // Settled is not rolled back (L4-02): a target whose rollback failed
+        // leaves effects on disk, so teardown reports it instead of implying
+        // every persistent mutation completed or was restored.
+        if ((s.writeTracker.lastAbort?.rollbackFailed ?? 0) > 0) {
+          process.stderr.write("enquire http: a cancelled batch write did not roll back; its effects remain on disk\n");
+        }
       }
       // Close everything regardless — best-effort. After timeoutMs an
       // in-flight READ handler may be stuck and we'd rather hand back the port
-      // than wait forever. Persistent mutations have completed or rolled back.
+      // than wait forever. Persistent mutations have completed, rolled back,
+      // or been reported above as not rolled back.
       // Protocol close is bounded: a hung SDK close must not pin shutdown
       // ahead of TCP force-close.
       await Promise.all(
@@ -1136,6 +1143,15 @@ function createModernHttpLifecycle(
         }
         await writeTracker.abortRollbackSafe("Modern HTTP shutdown exceeded the request-drain deadline");
         await writeTracker.waitForAll();
+        // Settled is not rolled back (L4-02): a target whose rollback failed
+        // leaves effects on disk, so teardown reports it instead of implying
+        // every persistent mutation completed or was restored.
+        if ((writeTracker.lastAbort?.rollbackFailed ?? 0) > 0) {
+          report(
+            "persistent-write rollback did not complete",
+            new Error("a cancelled batch write did not roll back; its effects remain on disk")
+          );
+        }
         const closeTask = Promise.resolve()
           .then(() => (injectedHandlerClose ? injectedHandlerClose() : handler.close()))
           .catch((error) => {
@@ -1411,12 +1427,23 @@ export function createHttpHandler(
               session.closing = false;
             }
             res.setHeader("Retry-After", "1");
+            // A settled target is not a rolled-back one (L4-02). Only a target
+            // that settled as a clean cancellation may be reported as rolled
+            // back; a failed rollback and a target that completed instead of
+            // being cancelled each get their own statement.
+            const abortOutcome = session.writeTracker.lastAbort;
+            const rollbackFailed = abortOutcome?.rollbackFailed ?? 0;
+            const completed = abortOutcome?.completed ?? 0;
             const message =
-              cancellation.finishOnly > 0
-                ? "Session busy: a persistent write is finishing; retry DELETE"
-                : cancellation.aborted > 0
-                  ? "Session busy: a batch write was cancelled and rolled back; retry DELETE"
-                  : "Session busy: a persistent write response is still draining; retry DELETE";
+              rollbackFailed > 0
+                ? "Session busy: a batch write was cancelled but its rollback did NOT complete; retry DELETE"
+                : cancellation.finishOnly > 0
+                  ? "Session busy: a persistent write is finishing; retry DELETE"
+                  : completed > 0
+                    ? "Session busy: a batch write completed instead of being cancelled; retry DELETE"
+                    : cancellation.aborted > 0
+                      ? "Session busy: a batch write was cancelled and rolled back; retry DELETE"
+                      : "Session busy: a persistent write response is still draining; retry DELETE";
             sendJsonRpcError(res, 409, -32001, message);
             return;
           }

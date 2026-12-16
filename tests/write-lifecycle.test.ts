@@ -32,6 +32,36 @@ describe("WriteRequestTracker", () => {
     expect(result).toEqual({ aborted: 1, remaining: 0, finishOnly: 0 });
     expect(observedSignal?.aborted).toBe(true);
     expect(await operation).toBeInstanceOf(WriteRequestAbortedError);
+    // The target settled with the only cancellation error the write tools
+    // raise for a clean cancellation, so it counts as rolled back.
+    expect(tracker.lastAbort).toEqual({ rolledBack: 1, completed: 0, rollbackFailed: 0 });
+
+    // NEGATIVE control (L4-02): settling is not rolling back. A target whose
+    // rollback failed rejects with a plain Error, and a target that returned
+    // normally committed its effects. Before the fix the tracker resolved
+    // every completion promise unconditionally, so both were indistinguishable
+    // from a clean rollback and the HTTP layer could report "cancelled and
+    // rolled back" for them.
+    const mixed = new WriteRequestTracker();
+    const failedRollback = mixed
+      .run(12, new AbortController().signal, "rollback", async (signal) => {
+        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+        throw new Error("rename_note: request cancelled, but rollback failed for 1 file(s): Dest.md");
+      })
+      .then(
+        () => undefined,
+        (error: unknown) => error
+      );
+    const completedAnyway = mixed.run(13, new AbortController().signal, "rollback", async (signal) => {
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+      return "committed";
+    });
+    await Promise.resolve();
+    const mixedResult = await mixed.abortRollbackSafe("deadline");
+    expect(mixedResult).toEqual({ aborted: 2, remaining: 0, finishOnly: 0 });
+    expect(await failedRollback).toBeInstanceOf(Error);
+    expect(await completedAnyway).toBe("committed");
+    expect(mixed.lastAbort).toEqual({ rolledBack: 0, completed: 1, rollbackFailed: 1 });
 
     // A rollback callback accepted by HTTP but dispatched only after the
     // deadline must be rejected before its first effect, not missed because it
@@ -63,6 +93,8 @@ describe("WriteRequestTracker", () => {
     await Promise.resolve();
     const result = await tracker.abortRollbackSafe("deadline");
     expect(result).toEqual({ aborted: 0, remaining: 1, finishOnly: 1 });
+    // No rollback target existed, so no outcome may be attributed to one.
+    expect(tracker.lastAbort).toEqual({ rolledBack: 0, completed: 0, rollbackFailed: 0 });
     expect(observedSignal?.aborted).toBe(false);
     gate.resolve();
     expect(await operation).toBe("committed");

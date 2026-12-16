@@ -91,10 +91,14 @@ running.
   applicable cache, FTS5, and embedding/HNSW stores, then rebuild with the
   filter in place.
 - **Rollback recovery is a narrow internal sink.** With `--enable-write`, if
-  cancellation compensation cannot safely put a pre-rename source or
-  destination snapshot back on its public path, enquire attempts to write its
+  cancellation compensation cannot put a pre-rename source, destination, or
+  rewritten-file snapshot back on its public path — because doing so is unsafe
+  or because the restore itself fails — enquire attempts to write its
   exact raw bytes to
   `<vault>/.enquire-rollback/<128-bit-random-namespace>/<original-basename>`.
+  A basename the write path cannot address (leading or trailing whitespace) is
+  percent-encoded in that path; `decodeURIComponent` of the stored name returns
+  the original one, and the bytes are unchanged.
   The original source/destination path must pass the ordinary lexical and
   canonical visibility checks. After that admission, the derived hidden path
   deliberately does not reapply `--read-paths` or `--exclude-glob`: those
@@ -178,7 +182,7 @@ Hidden and reserved path segments are never part of enquire-mcp's public vault s
 - **Upgrade cleanup is explicit.** Runtime admission blocks stale hidden/reserved rows from tool output, but older FTS5, EmbedDb, HNSW, and parse-cache bytes are not retroactively erased merely by upgrading. Run the documented `clear-index`, `clear-embeddings`, and `clear-cache` flows, then rebuild under the new policy when at-rest removal is required.
 - **Watcher deletion still purges.** Hidden/reserved add and change events cannot enter FTS5, EmbedDb, or HNSW. An exact unlink that reaches the handler is allowed through the early admission gate so stale derived rows can be deleted.
 - **Narrow internal exception.** The Periodic Notes resolver may read exactly the two regular configuration files documented below. Their physical identities must equal those exact paths, so symlinked parents/leaves fail soft to defaults. The reads still obey the user's explicit `--read-paths` / `--exclude-glob` policy; no other `.obsidian` path is admitted publicly.
-- **Same-account filesystem writers are trusted.** These checks reject client-chosen paths and stable aliases; they are not an `openat`-style transaction against another local process swapping or moving path components between syscalls. A process that can already mutate the user's vault is inside the filesystem trust boundary. Two consequences of that boundary are accepted rather than fixed: a batch write whose compensation runs after a mid-run failure can overwrite a save another process made to the same file in between, and the two-step rename can delete a newer version of the source file that another process wrote after the rename started. Do not run a rollback-safe batch tool (`obsidian_rename_note`, `obsidian_replace_in_notes`, `obsidian_archive_note`) against files another process is writing at the same moment.
+- **Same-account filesystem writers are trusted.** These checks reject client-chosen paths and stable aliases; they are not an `openat`-style transaction against another local process swapping or moving path components between syscalls. A process that can already mutate the user's vault is inside the filesystem trust boundary. Since 4.0.0 a rollback-safe batch tool verifies the exact bytes it expects at a target before it overwrites that target — the bytes its plan read for a forward rewrite, the bytes the operation itself published for a compensating restore — and refuses, writing nothing to that target, when another process changed the file in between (`src/tools/write.ts`: `assertSnapshotStillCurrent` and `restoreNoteSnapshots`); a withheld restore keeps its snapshot bytes under `.enquire-rollback/` instead of overwriting the intervening save. One consequence of that boundary is still accepted rather than fixed: the two-step rename can delete a newer version of the source file that another process wrote after the rename started, and the verification itself leaves the window between the check and the write. Do not run a rollback-safe batch tool (`obsidian_rename_note`, `obsidian_replace_in_notes`, `obsidian_archive_note`) against files another process is writing at the same moment.
 
 ## `--read-paths`: strict-allowlist posture
 

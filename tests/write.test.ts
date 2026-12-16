@@ -580,6 +580,19 @@ describe("createNote", () => {
       expect(await fs.readFile(path.join(root, "Source.md"), "utf8")).toBe("SOURCE");
       const after = await fs.readFile(outsideTarget, "utf8");
       expect(after).toBe("BEFORE");
+      // NEGATIVE control (L4-03): an IN-VAULT symlinked source must be refused
+      // as well. Before the fix the canonical source path resolved THROUGH the
+      // alias, so the forward move relocated the physical target (`Original.txt`
+      // moved to `Moved.md`, alias left dangling) and a cancelling reverse move
+      // would have restored that target as `Original.txt.md` while reporting a
+      // successful rollback.
+      await fs.writeFile(path.join(root, "Original.txt"), "ORIGINAL-TARGET");
+      await fs.symlink("Original.txt", path.join(root, "Alias.md"));
+      await expect(renameNote(v, { from: "Alias.md", to: "Moved.md" })).rejects.toThrow(/source is a symlink/);
+      await expect(v.renameFile("Alias.md", "Moved.md")).rejects.toThrow(/source is a symlink/);
+      expect(await fs.readFile(path.join(root, "Original.txt"), "utf8")).toBe("ORIGINAL-TARGET");
+      expect(await fs.readFile(path.join(root, "Alias.md"), "utf8")).toBe("ORIGINAL-TARGET");
+      expect(await statOrNullIfMissing(path.join(root, "Moved.md"))).toBeNull();
     } finally {
       await fs.unlink(path.join(root, "Link.md")).catch(() => {});
       await fs.rm(outside, { recursive: true, force: true });
@@ -938,6 +951,26 @@ describe("renameNote (v1.1)", () => {
     const daily = await fs.readFile(path.join(root, "Daily.md"), "utf8");
     expect(daily).toContain("[[Apollo Project]]");
     expect(daily).toContain("[[Apollo Project|the project]]");
+
+    // NEGATIVE control (L4-04): a backlink peer edited out of process after
+    // the plan was built keeps its edit. Before the fix the snapshot-derived
+    // rewrite was published with overwrite=true and the edit was lost.
+    await fs.writeFile(path.join(root, "Apollo.md"), "Apollo body.\n");
+    await fs.writeFile(path.join(root, "Hub.md"), "See [[Apollo]] for details.\n");
+    const externalHub = "EXTERNAL EDIT — [[Apollo]] must survive\n";
+    const renameFile = v.renameFile.bind(v);
+    let injected = false;
+    v.renameFile = async (...args: Parameters<Vault["renameFile"]>) => {
+      const result = await renameFile(...args);
+      if (!injected) {
+        injected = true;
+        await fs.writeFile(path.join(root, "Hub.md"), externalHub);
+      }
+      return result;
+    };
+    await expect(renameNote(v, { from: "Apollo.md", to: "Apollo Two.md" })).rejects.toThrow(/changed on disk/);
+    v.renameFile = renameFile;
+    expect(await fs.readFile(path.join(root, "Hub.md"), "utf8")).toBe(externalHub);
   });
 
   it("preserves alias / section / block in the rewritten target", async () => {
@@ -1221,6 +1254,36 @@ describe("replaceInNotes (v1.9 bulk find/replace)", () => {
     expect(txt).toContain("Inside fence: GPT-3.5 stays.");
     // Untouched file unchanged.
     expect(await fs.readFile(path.join(root, "Other.md"), "utf8")).toBe("No mention here.\n");
+
+    // NEGATIVE control (L4-04): an out-of-process edit that lands after the
+    // plan read a file and before its write must survive. Before the fix the
+    // snapshot-derived content was published with overwrite=true, silently
+    // discarding the intervening edit.
+    await fs.writeFile(path.join(root, "Doc.md"), "Hello GPT-3.5.\n");
+    await fs.writeFile(path.join(root, "Later.md"), "GPT-3.5 planned.\n");
+    const externalBytes = "EXTERNAL EDIT — GPT-3.5 must survive\n";
+    const writeNote = v.writeNote.bind(v);
+    let injected = false;
+    v.writeNote = async (...args: Parameters<Vault["writeNote"]>) => {
+      if (!injected) {
+        injected = true;
+        // Edit the OTHER planned file, whichever the plan happens to write
+        // first, so the control does not depend on listing order.
+        const other = ["Doc.md", "Later.md"].find((name) => name !== args[0]);
+        if (other === undefined) throw new Error("unexpected write target");
+        await fs.writeFile(path.join(root, other), externalBytes);
+      }
+      return writeNote(...args);
+    };
+    const raced = await replaceInNotes(v, { search: "GPT-3.5", replace: "GPT-4" });
+    v.writeNote = writeNote;
+    expect(raced.files_updated.length).toBe(1);
+    expect(raced.partial).toBe(true);
+    const racedError = raced.errors?.[0];
+    expect(racedError?.message).toMatch(/changed on disk/);
+    const untouched = racedError?.path;
+    if (untouched === undefined) throw new Error("missing external-edit refusal");
+    expect(await fs.readFile(path.join(root, untouched), "utf8")).toBe(externalBytes);
   });
 
   it("dry_run returns the plan without writing", async () => {

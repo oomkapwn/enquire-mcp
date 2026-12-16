@@ -61,6 +61,48 @@ describe("rollback-safe batch write cancellation", () => {
     for (const [name, content] of originals) {
       expect(await fs.readFile(path.join(root, name), "utf8")).toBe(content);
     }
+
+    // NEGATIVE control (L4-04): a rollback is an overwrite too. An
+    // out-of-process edit that lands after this operation wrote a file must
+    // survive its own rollback. Before the fix the snapshot was restored with
+    // an unconditional overwrite and the edit was silently destroyed.
+    await fs.writeFile(path.join(root, "a.md"), "alpha REPLACEME one\n");
+    await fs.writeFile(path.join(root, "b.md"), "beta REPLACEME two\n");
+    const externalEdit = "EXTERNAL EDIT after the forward write\n";
+    const editVault = new Vault(root, { enableWrite: true });
+    await editVault.ensureExists();
+    const editAbort = new AbortController();
+    const editWrite = editVault.writeNote.bind(editVault);
+    let editedPath = "";
+    editVault.writeNote = async (...args: Parameters<Vault["writeNote"]>) => {
+      const result = await editWrite(...args);
+      if (!editAbort.signal.aborted && args[1].includes("REPLACED")) {
+        editedPath = args[0];
+        await fs.writeFile(path.join(root, editedPath), externalEdit);
+        editAbort.abort(new Error("deterministic post-commit cancellation"));
+      }
+      return result;
+    };
+    const editRejection = await replaceInNotes(
+      editVault,
+      { search: "REPLACEME", replace: "REPLACED" },
+      { signal: editAbort.signal }
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(editRejection).toBeInstanceOf(Error);
+    // A failed rollback is a plain Error, never a clean cancellation receipt.
+    expect(editRejection).not.toBeInstanceOf(WriteRequestAbortedError);
+    const editMessage = editRejection instanceof Error ? editRejection.message : String(editRejection);
+    expect(editMessage).toMatch(/rollback failed for 1 file\(s\)/);
+    expect(editMessage).toContain("changed on disk after this operation wrote it");
+    // The external edit survives; the operation's own pre-write bytes are in
+    // the append-only recovery namespace.
+    expect(editedPath).not.toBe("");
+    expect(await fs.readFile(path.join(root, editedPath), "utf8")).toBe(externalEdit);
+    const editedRecovery = recoveryPathIn(editMessage, editedPath);
+    expect(await fs.readFile(path.join(root, editedRecovery), "utf8")).toContain("REPLACEME");
   });
 
   it("rename_note restores source, overwritten destination, and backlinks after post-rename cancellation", async () => {
@@ -855,6 +897,15 @@ describe("rollback-safe batch write cancellation", () => {
     expect(await fs.readFile(path.join(root, first), "utf8")).toBe("first recovery\n");
     expect(await fs.readFile(path.join(root, second), "utf8")).toBe("second recovery\n");
 
+    // NEGATIVE control (L4-01): a snapshot basename the write path cannot
+    // address would have made the recovery write itself fail, so the bytes
+    // would be lost. The copy is stored under the percent-encoded name and
+    // keeps the exact bytes; decoding the basename returns the original name.
+    const spaced = await vault.writeRollbackRecoveryPublic(" Spaced.md", Buffer.from("spaced recovery\n"));
+    expect(path.posix.basename(spaced)).toBe(encodeURIComponent(" Spaced.md"));
+    expect(decodeURIComponent(path.posix.basename(spaced))).toBe(" Spaced.md");
+    expect(await fs.readFile(path.join(root, spaced), "utf8")).toBe("spaced recovery\n");
+
     const filteredRoot = await fs.mkdtemp(path.join(os.tmpdir(), "enquire-recovery-filters-"));
     try {
       await fs.mkdir(path.join(filteredRoot, "Public", "Denied"), { recursive: true });
@@ -1117,9 +1168,17 @@ describe("rollback-safe batch write cancellation", () => {
     };
 
     // Loud failure: the snapshot names a path the write path cannot address.
-    await expect(
-      renameNote(vault, { from: "Source.md", to: " Dest.md", overwrite: true }, { signal: abort.signal })
-    ).rejects.toThrow(/rollback failed for 1 file\(s\)/);
+    const rejection = await renameNote(
+      vault,
+      { from: "Source.md", to: " Dest.md", overwrite: true },
+      { signal: abort.signal }
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(rejection).toBeInstanceOf(Error);
+    const rejectionMessage = rejection instanceof Error ? rejection.message : String(rejection);
+    expect(rejectionMessage).toMatch(/rollback failed for 1 file\(s\)/);
     expect(forwardCount).toBe(1);
     // The source came home, and — the point of the control — the UNRELATED note that the
     // trimmed name collides with kept its own bytes instead of being silently overwritten.
@@ -1127,5 +1186,14 @@ describe("rollback-safe batch write cancellation", () => {
     expect(await fs.readFile(path.join(root, "Dest.md"), "utf8")).toBe(unrelatedBytes);
     const leftovers = (await fs.readdir(root)).filter((name) => name.endsWith(".tmp"));
     expect(leftovers).toEqual([]);
+    // NEGATIVE control (L4-01): refusing the ADDRESS must not discard the BYTES.
+    // Before the fix this snapshot was dropped with no copy anywhere on disk, so
+    // the overwritten destination was permanently lost. Its own pre-rename
+    // content is now preserved under the append-only recovery namespace, under a
+    // percent-encoded name (the write path cannot address a leading space), and
+    // the vacated destination holds nothing of ours to restore.
+    const spacedRecovery = recoveryPathIn(rejectionMessage, encodeURIComponent(" Dest.md"));
+    expect(await fs.readFile(path.join(root, spacedRecovery), "utf8")).toBe(spaceBytes);
+    expect(await statOrNullIfMissing(path.join(root, " Dest.md"))).toBeNull();
   });
 });

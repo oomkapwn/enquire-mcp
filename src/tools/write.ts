@@ -20,6 +20,60 @@ export interface WriteOperationOptions {
 interface NoteSnapshot {
   path: string;
   before: string | Buffer;
+  /**
+   * What this operation expects to find at `path` when the snapshot is
+   * restored: the bytes it published there, `null` when the path must be
+   * vacant, or `undefined` when no precondition is known (L4-04).
+   */
+  expected?: string | Buffer | null;
+}
+
+/**
+ * Current bytes at `relPath`, or `null` when the path is absent.
+ *
+ * Reads through `Vault.readBinaryFile`, which bypasses the mtime-keyed read
+ * cache, so an out-of-process edit is always visible here. `ENOENT` and
+ * `ENOTDIR` prove absence; every other errno propagates so the caller fails
+ * closed instead of treating an unreadable path as unchanged.
+ *
+ * @param vault - The vault to read from.
+ * @param relPath - Vault-relative path to inspect.
+ * @returns The exact bytes on disk, or `null` when nothing is there.
+ */
+async function readSnapshotTargetBytes(vault: Vault, relPath: string): Promise<Buffer | null> {
+  try {
+    return await vault.readBinaryFile(relPath);
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw err;
+  }
+}
+
+/**
+ * Refuse a snapshot-derived write when the target no longer holds the bytes
+ * the plan was computed from (L4-04).
+ *
+ * The bulk tools plan from content they read once and publish later. An
+ * out-of-process writer — Obsidian, a sync service, another server — can save
+ * the same note in between, and an unconditional `overwrite: true` would
+ * silently discard that edit. The comparison is on exact bytes, so it does not
+ * depend on timestamp granularity.
+ *
+ * @param vault - The vault to read from.
+ * @param relPath - Vault-relative path the plan intends to overwrite.
+ * @param expected - Bytes the plan read from this path.
+ * @throws {Error} When the path no longer holds exactly `expected`.
+ */
+async function assertSnapshotStillCurrent(vault: Vault, relPath: string, expected: string | Buffer): Promise<void> {
+  const current = await readSnapshotTargetBytes(vault, relPath);
+  const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
+  if (current === null || !current.equals(expectedBytes)) {
+    throw new Error(
+      `Refusing to overwrite ${relPath} — it changed on disk after this operation read it; ` +
+        `nothing was written to it. Re-run the operation to plan from its current content.`
+    );
+  }
 }
 
 /**
@@ -39,6 +93,11 @@ interface NoteSnapshot {
  * target's admission. Before it, the transport tmp of a name that normalizes
  * away was refused by the note's own filter, so the misaddressed write could
  * not happen — it failed loudly by accident rather than by design.
+ *
+ * The refusal is about the ADDRESS, never about the bytes: `restoreNoteSnapshots`
+ * preserves a refused snapshot under `.enquire-rollback/` and names that copy
+ * in its failure entry, so a destination the write path cannot address is still
+ * recoverable (L4-01).
  */
 function assertRestorableSnapshotPath(relPath: string): void {
   if (relPath !== relPath.trim()) {
@@ -46,18 +105,66 @@ function assertRestorableSnapshotPath(relPath: string): void {
   }
 }
 
+/**
+ * Restore each snapshot onto its own path, in reverse commit order.
+ *
+ * A snapshot whose ordinary restore fails is NEVER simply dropped: its captured
+ * bytes go to the append-only `.enquire-rollback/` namespace and the returned
+ * failure entry names that copy (L4-01). This covers every restore failure —
+ * a path the write path cannot address, a leaf symlink, a permission or I/O
+ * error — because in each case the bytes exist only in this process's memory
+ * once the forward mutation has committed. A failed recovery write is reported
+ * as such: the entry then says the snapshot is not recoverable and carries the
+ * underlying cause, so no caller can read a partial rollback as a clean one.
+ *
+ * A restore is itself an overwrite, so it is subject to the same external-edit
+ * rule as the forward write (L4-04): when the snapshot names what the
+ * operation left at `path` — the bytes it published, or `null` for a path it
+ * vacated — the restore is withheld unless the path still holds exactly that.
+ * An edit made after this operation wrote the file is therefore never
+ * destroyed by its own rollback; the snapshot bytes go to recovery instead.
+ *
+ * @param vault - The vault the snapshots were captured from.
+ * @param snapshots - Captured `{ path, before, expected }` entries, in commit order.
+ * @returns One failure entry per snapshot that was not restored in place.
+ */
 async function restoreNoteSnapshots(vault: Vault, snapshots: readonly NoteSnapshot[]): Promise<string[]> {
   const failures: string[] = [];
   for (const snapshot of [...snapshots].reverse()) {
     try {
       assertRestorableSnapshotPath(snapshot.path);
+      const expected = snapshot.expected;
+      if (expected !== undefined) {
+        const current = await readSnapshotTargetBytes(vault, snapshot.path);
+        const unchanged =
+          expected === null
+            ? current === null
+            : current?.equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8"));
+        if (!unchanged) {
+          throw new Error("the file changed on disk after this operation wrote it (external edit)");
+        }
+      }
       if (Buffer.isBuffer(snapshot.before)) {
         await vault.restoreFileBytesPublic(snapshot.path, snapshot.before);
       } else {
         await vault.writeNote(snapshot.path, snapshot.before, { overwrite: true });
       }
     } catch (err) {
-      failures.push(`${snapshot.path}: ${err instanceof Error ? err.message : String(err)}`);
+      const reason = err instanceof Error ? err.message : String(err);
+      const bytes = Buffer.isBuffer(snapshot.before) ? snapshot.before : Buffer.from(snapshot.before, "utf8");
+      let recoveryRel: string | null = null;
+      let recoveryFailure: string | null = null;
+      try {
+        recoveryRel = await vault.writeRollbackRecoveryPublic(snapshot.path, bytes);
+      } catch (recoveryErr) {
+        recoveryFailure = recoveryErr instanceof Error ? recoveryErr.message : String(recoveryErr);
+      }
+      failures.push(
+        recoveryRel !== null
+          ? `${snapshot.path}: ${reason} — snapshot NOT restored; its bytes are saved at ${recoveryRel}`
+          : `${snapshot.path}: ${reason} — snapshot NOT restored and NOT recoverable` +
+              (recoveryFailure !== null ? ` (recovery write failed: ${recoveryFailure})` : "")
+      );
     }
   }
   return failures;
@@ -244,6 +351,11 @@ export interface RenameNoteResult {
  * validation failures restore the rewritten source snapshot; later
  * partial backlink failures retain the resumable ordering. This is not a
  * transactional guarantee against out-of-process check/use or ABA races.
+ * L4-04 — every snapshot-derived write and every compensating restore now
+ * verifies the exact bytes it expects at its target first and refuses when an
+ * out-of-process edit intervened, so an intervening edit is reported instead
+ * of being silently overwritten. The residual window is the one between that
+ * verification and the write itself.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -262,7 +374,8 @@ export interface RenameNoteResult {
  *   incomplete rollback rather than a successful cancellation. The planning
  *   receipt narrows but cannot eliminate an out-of-process check/use or ABA race.
  * @returns A {@link RenameNoteResult} with per-file rewrites and totals.
- * @throws {Error} If source doesn't exist, a distinct destination exists and
+ * @throws {Error} If source doesn't exist, the source is a symlink, a distinct
+ *   destination exists and
  *   `overwrite` is false, source equals destination, destination is a distinct
  *   hardlink, destination identity is unproven or changed, or destination is
  *   privacy-excluded.
@@ -296,6 +409,14 @@ export async function renameNote(
   // the same path-normalization logic without an existence check.
   const fromAbsCheck = vault.resolveInside(fromRelNorm);
   await vault.stat(fromAbsCheck); // physical containment + privacy before canonicalization I/O.
+  // L4-03 — a symlinked SOURCE is refused before canonicalization follows it.
+  // Otherwise the forward move mutates the symlink's physical target, leaves
+  // the named path dangling, and a cancelling reverse move restores that target
+  // under a different name. `Vault.renameFile` refuses a symlinked source
+  // authoritatively, but it only sees the canonical path computed below, so
+  // this pre-canonicalization probe is what closes the alias case — and it
+  // keeps the refusal ahead of the O(N) rewrite plan.
+  await vault.assertRenameSourceNotSymlinkPublic(fromAbsCheck);
   const fromRel = await vault.canonicalRelForPrivacyCheckPublic(fromAbsCheck);
   const fromAbs = vault.resolveInside(fromRel);
   await vault.stat(fromAbs); // re-check after canonicalization — fail closed on a path race.
@@ -467,6 +588,9 @@ export async function renameNote(
     try {
       throwIfWriteAborted(options.signal);
       if (sourcePlan) {
+        // L4-04 — the plan read this file once; an out-of-process edit since
+        // then must not be overwritten by the snapshot-derived rewrite.
+        await assertSnapshotStillCurrent(vault, sourcePlan.path, sourcePlan.before);
         await vault.writeNote(sourcePlan.path, sourcePlan.after, { overwrite: true });
         sourceCommitted = true;
         throwIfWriteAborted(options.signal);
@@ -486,14 +610,18 @@ export async function renameNote(
       // Request cancellation is stronger: every committed step rolls back.
       for (const p of plan) {
         throwIfWriteAborted(options.signal);
+        // L4-04 — same external-edit rule as the source rewrite above.
+        await assertSnapshotStillCurrent(vault, p.path, p.before);
         await vault.writeNote(p.path, p.after, { overwrite: true });
-        committedBacklinks.push({ path: p.path, before: p.before });
+        committedBacklinks.push({ path: p.path, before: p.before, expected: p.after });
         throwIfWriteAborted(options.signal);
       }
     } catch (err) {
       if (!options.signal?.aborted) {
         if (isRenamePrecommitError(err) && sourcePlan && sourceCommitted) {
-          const failures = await restoreNoteSnapshots(vault, [{ path: sourcePlan.path, before: sourcePlan.before }]);
+          const failures = await restoreNoteSnapshots(vault, [
+            { path: sourcePlan.path, before: sourcePlan.before, expected: sourcePlan.after }
+          ]);
           if (failures.length > 0) {
             throw new Error(
               `rename_note: rename failed before commit, but source rollback failed: ${failures.join("; ")}`,
@@ -586,8 +714,16 @@ export async function renameNote(
           }
         }
         if (!sourceRestoreWithheld) {
+          // L4-04 — what this operation left at the source path: the rewritten
+          // bytes while the note is still there (no move yet, or the reverse
+          // move returned it), a vacated path when the move published and the
+          // reverse did not return.
           const sourceRestoreFailures = await restoreNoteSnapshots(vault, [
-            { path: sourcePlan.path, before: sourcePlan.before }
+            {
+              path: sourcePlan.path,
+              before: sourcePlan.before,
+              expected: !renamed || reverseReturned ? sourcePlan.after : null
+            }
           ]);
           sourceSnapshotRestored = sourceRestoreFailures.length === 0;
           failures.push(...sourceRestoreFailures);
@@ -719,7 +855,16 @@ export async function renameNote(
             );
           }
         } else {
-          failures.push(...(await restoreNoteSnapshots(vault, [destinationBefore])));
+          // L4-04 — after a returned reverse the destination is the path this
+          // operation vacated; when the source was recreated from its snapshot
+          // instead, the destination still holds the rewritten source bytes.
+          // Restoring the destination's own bytes over anything else would
+          // destroy an edit this operation did not make.
+          const destinationSnapshot: NoteSnapshot = {
+            ...destinationBefore,
+            expected: reverseReturned ? null : sourcePlan?.after
+          };
+          failures.push(...(await restoreNoteSnapshots(vault, [destinationSnapshot])));
         }
       }
       throwCancelledAfterRollback("rename_note", options.signal, failures);
@@ -1219,8 +1364,12 @@ export async function replaceInNotes(
           });
           continue;
         }
+        // L4-04 — the plan read this file once; an out-of-process edit since
+        // then must not be overwritten by the snapshot-derived rewrite. The
+        // batch is per-file by contract, so the refusal lands in `errors`.
+        await assertSnapshotStillCurrent(vault, p.path, p.before);
         await vault.writeNote(p.path, bounded.content, { overwrite: true });
-        committed.push({ path: p.path, before: p.before });
+        committed.push({ path: p.path, before: p.before, expected: bounded.content });
         throwIfWriteAborted(options.signal);
         updated.push({ path: p.path, occurrences: p.count });
       } catch (err) {

@@ -1223,7 +1223,8 @@ export async function prepareServerDeps(opts: ServeOptions): Promise<ServerDeps>
  * @returns A freshly registered MCP server.
  * @throws {TypeError} When `opts` is invalid, `opts.vault` does not name the
  *   prepared vault's root, a privacy option does not match the prepared
- *   vault's boundary, or a tool-name set is malformed.
+ *   vault's boundary, a tool-name set is malformed, or `deps.ftsIndex` was
+ *   not constructed for the prepared vault's root.
  */
 
 export function buildMcpServer(deps: ServerDeps, opts: ServeOptions, writeTracker?: WriteRequestTracker): McpServer {
@@ -1234,6 +1235,16 @@ export function buildMcpServer(deps: ServerDeps, opts: ServeOptions, writeTracke
   // two identities must agree before anything is registered.
   if (!deps.vault.isOwnRoot(opts.vault)) {
     throw new TypeError("Serve option vault does not match the prepared Vault root");
+  }
+  // P3 — the FTS index is a second authority over vault content: every lexical
+  // hit it serves is text of the vault it was constructed for. A deps object
+  // that pairs this vault with an index of another root would serve that
+  // vault's indexed text to this session, so the two roots must agree before a
+  // single handler is registered. Only `ftsIndex` is checked here; the other
+  // persistent deps (HNSW context, watcher embed-db, feedback store) are not —
+  // see SECURITY.md for that residual window.
+  if (deps.ftsIndex !== null && !deps.vault.isOwnRoot(deps.ftsIndex.vaultRootPath())) {
+    throw new TypeError("ServerDeps.ftsIndex was not opened for the prepared Vault root");
   }
   if (
     !(deps.disabledTools instanceof Set) ||

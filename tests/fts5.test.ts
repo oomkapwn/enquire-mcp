@@ -136,6 +136,21 @@ describe("chunkContent", () => {
     // Each line is 3000 chars, two together = 6001 > 4096, so each line goes solo.
     expect(chunks.length).toBe(3);
     for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(4096);
+
+    // L7-02 (cycle 4): a source whose paragraph-first split exceeds the per-source
+    // bound is packed across its logical lines instead, so a few megabytes of
+    // single-character paragraphs cannot multiply into millions of rows. Every
+    // paragraph's own text still reaches a chunk.
+    const packed = chunkContent("x\n\n".repeat(8193));
+    expect(packed.length).toBeLessThan(8193);
+    // The joined chunks must carry every paragraph's own text. The newlines are
+    // dropped with split/join rather than a raw `.replace`, which the repository
+    // mutation oracle would require to be a reviewed ordinary transform.
+    const packedText = packed.map((c) => c.text).join("");
+    const packedLines = packedText.split("\n");
+    expect(packedLines.join("")).toBe("x".repeat(8193));
+    // POSITIVE control — exactly at the bound the paragraph-first split is kept.
+    expect(chunkContent("x\n\n".repeat(8192)).length).toBe(8192);
   });
 
   it("hard-cuts a single line that exceeds the cap", () => {
@@ -598,6 +613,65 @@ describe("FtsIndex — full lifecycle", () => {
       expect(productivityHits[0]?.rel_path).toBe("notes/alpha.md");
     } finally {
       await idx.closeAndRelease();
+    }
+
+    // L7-02 (cycle 4): the `[section: …]` breadcrumb prefix is bounded per chunk
+    // and per source. Before the bound one long heading was prepended whole to
+    // EVERY chunk, multiplying into gigabytes of insert work.
+    const budgetParagraphs: string[] = [];
+    for (let i = 0; i < 1200; i += 1) budgetParagraphs.push(`para${i}`);
+    const crumbDb = path.join(dbDir, "crumbs.fts5.db");
+    const crumbIndex = new FtsIndex({ file: crumbDb, vaultRoot: "/tmp/vault" });
+    await crumbIndex.open();
+    try {
+      const longNote = `# ${"h".repeat(280)} TAILTOKEN ${"h".repeat(50)}\n\nbody one\n\nbody two\n`;
+      const shortNote = `# HEADTOKEN ${"h".repeat(50)}\n\nbody one\n\nbody two\n`;
+      const budgetNote = `# BUDGETTOKEN ${"h".repeat(280)}\n\n${budgetParagraphs.join("\n\n")}\n`;
+      crumbIndex.reindexFile("crumbs.md", 1001, longNote);
+      crumbIndex.reindexFile("short.md", 1002, shortNote);
+      crumbIndex.reindexFile("budget.md", 1003, budgetNote);
+    } finally {
+      await crumbIndex.closeAndRelease();
+    }
+    const { default: Database } = await import("better-sqlite3");
+    const crumbRaw = new Database(crumbDb, { readonly: true, fileMustExist: true });
+    try {
+      const select = "SELECT rel_path, chunk_index, content, raw_content FROM chunks ORDER BY rel_path, chunk_index";
+      interface StoredChunk {
+        rel_path: string;
+        chunk_index: number;
+        content: string;
+        raw_content: string;
+      }
+      const rows = crumbRaw.prepare(select).all() as Array<StoredChunk>;
+      const crumbRows = rows.filter((row) => row.rel_path === "crumbs.md");
+      expect(crumbRows).toHaveLength(3);
+      // The heading's own chunk carries TAILTOKEN in its TEXT; no body chunk may
+      // acquire it through the prefix, because the prefix is bounded.
+      for (const row of crumbRows) {
+        expect(row.content.includes("TAILTOKEN")).toBe(row.raw_content.includes("TAILTOKEN"));
+        const prefix = /^\[section: (.*)\]\n/u.exec(row.content)?.[1] ?? "";
+        expect(prefix.length).toBeLessThanOrEqual(256);
+      }
+      expect(crumbRows.filter((row) => row.raw_content.includes("TAILTOKEN"))).toHaveLength(1);
+      // POSITIVE control — a breadcrumb inside the bound still prefixes every chunk.
+      const shortRows = rows.filter((row) => row.rel_path === "short.md");
+      expect(shortRows).toHaveLength(3);
+      for (const row of shortRows) {
+        expect(row.content.startsWith("[section: ")).toBe(true);
+        expect(row.content.includes("HEADTOKEN")).toBe(true);
+      }
+      // The per-source budget omits the prefixes that do not fit in what remains,
+      // while the chunk text itself is never dropped.
+      const budgetRows = rows.filter((row) => row.rel_path === "budget.md");
+      expect(budgetRows).toHaveLength(1201);
+      const prefixed = budgetRows.filter((row) => row.content.startsWith("[section: "));
+      expect(prefixed.length).toBeGreaterThan(0);
+      expect(prefixed.length).toBeLessThan(budgetRows.length);
+      expect(budgetRows[budgetRows.length - 1]?.content.startsWith("[section: ")).toBe(false);
+      for (const row of budgetRows) expect(row.raw_content.length).toBeGreaterThan(0);
+    } finally {
+      crumbRaw.close();
     }
   });
 

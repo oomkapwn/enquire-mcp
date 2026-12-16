@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "58615213edaa7659a130fea20d899a0a3cb6efca312134a601f343fe2fa76ca0";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "4617c78db28eaf2604c5b166e5cff1e2789e1a95f21a9ba36d2be0bf03a12db4";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -237,8 +237,8 @@ const ABS_PATH_SHARED_WRITE_DELEGATE_MUTATIONS = [
   },
   {
     helper: "replaceExactly",
-    label: "binary rollback forced-overwrite delegate",
-    needle: "return this.writeNoteContent(relPath, content, { overwrite: true });",
+    label: "binary rollback conditional-overwrite delegate",
+    needle: "return this.writeNoteContent(relPath, content, { overwrite: opts.exclusive !== true });",
     replacement: "return this.writeNoteContent(relPath, content, { overwrite: false });",
     sourceIdentifier: "realVault"
   }
@@ -282,7 +282,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     "abs-path-leak-invariant.test.ts",
     {
       count: 7 + ABS_PATH_SHARED_WRITE_DELEGATE_MUTATIONS.length,
-      sha256: "250b3ffb66b7722983d6160bca5706e2849bbc900ed5ae52418c5d85a5955747"
+      sha256: "2f940a90290da0e5bb8a35f99e1038fd0f9a1cd601ae8db3192b38a492b8a6f9"
     }
   ],
   ["cli-parity.test.ts", { count: 6, sha256: "5b349c27f85149d25d497e65ba9d40319cde20ceb1bb81f349cecbaf4d27b90b" }],
@@ -304,7 +304,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "embeddings-offline.test.ts",
-    { count: 12, sha256: "620e5f383ca368a91fab78e8ec2afdb53f3f83c74571711113c5b10b60f87b79" }
+    { count: 12, sha256: "bde7427c997bb94536aeed12784aec8ba5fc5a34db373e7f3c9e34303041e25b" }
   ],
   [
     "embed-persistence-coordination.test.ts",
@@ -314,7 +314,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     "fts-persistence-coordination.test.ts",
     { count: 1, sha256: "713c5e208f8b73dbe4423916973e77f95b6de5ecdf50ddf6ddd4d3778925c71d" }
   ],
-  ["fts5.test.ts", { count: 5, sha256: "40d42fb56774acbb821324f0bb341a05be23887e57e322828a7bfd115abdab41" }],
+  ["fts5.test.ts", { count: 5, sha256: "694b3106c961f105f5f3d9256cd601a9d5fe1caa0f2224d3071a4e9536aa3ee9" }],
   ["http-transport.test.ts", { count: 1, sha256: "4a199f3e843d763b7dcd9c1ea40088b3d91ca045b7c7ef6b44cec38fda3cbe5c" }],
   [
     "hnsw-sync-critical-section.test.ts",
@@ -322,7 +322,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "k1-ast-invariant.test.ts",
-    { count: 4, sha256: "b5fd537658ed7f613652f191bc2eae1307413e99dcda343d3f50bbe371b68651" }
+    { count: 4, sha256: "158ed47c7658f2eaf0315efac7625c9e7bd7781235717bb395db0a75c5115353" }
   ],
   [
     "k1-class-invariant.test.ts",
@@ -331,7 +331,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["jsonld.test.ts", { count: 11, sha256: "6f69b9f74c7d3aeabb217046d01bd74b2936ff673f828012a233ed93f0f83513" }],
   [
     "meta-invariant-coverage.test.ts",
-    { count: 57, sha256: "3b85226a429e5b6a5d8bdc5decd636bc90336709472e3d1fe8644e749a08935d" }
+    { count: 57, sha256: "76de0dc8d650a788aba10287eee36c7d054fbc5c2a48a4c66137087748eb52de" }
   ],
   [
     "no-internal-imports.test.ts",
@@ -349,7 +349,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "resource-bound-invariant.test.ts",
-    { count: 1, sha256: "24afd76ab8fe9d609ef40a33d63f3d6a0a48d4f3d8ab9a05d2ecd0e204f81ed7" }
+    { count: 1, sha256: "f722041ac7a71d89cc6982ff9eef750910c78348f5f3f2d7e30aff8125926ffe" }
   ],
   [
     "resource-list-admission.test.ts",
@@ -1034,8 +1034,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["K-1 statement semicolon normalization", "9bb382eb2d071464957b3c6cec271cb2a843dfeeabd9225c92e4497597d839ef"],
   ["K-1 block-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
   ["K-1 line-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
-  ["K-1 module-extension normalization", "3ffa6a75127260109fd0a269ec0101938fecd2c21d1ef8b00e8c9bc27ceb6b29"],
-  ["K-1 source-path separator normalization", "3cf045b1a326df0f7dbbff03f4e9cb1b5d35a9c2486f81a1cfc66232d97f5aca"],
+  ["K-1 module-extension normalization", "668ea6317743600b90dc03ec43b892281b45183c38c11f74cf118c32f578c1ef"],
+  ["K-1 source-path separator normalization", "b53a6e5e6e9a50bdeafc468ad652f0dd18ddec901b03e7ecc0fb814f5da4166d"],
   ["line-terminator block-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["line-terminator line-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["ReDoS source-path separator normalization", "1b31e3478ce12f357ad0de08f669cdd462aef1c92b5e40ea2b7252bf483dc9bd"],
@@ -1050,9 +1050,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "Embed malformed-generation value normalization",
     "d2d4751061087305b4b125064d6330b3a4e9ff28f618c93d06ed5a9e42438bd4"
   ],
-  ["embedding index extension mapping", "2ecf8b51c89a9a3ce5eeaac35452092b5a845d7bb41b66b0212de1837cdca194"],
-  ["FTS route slug normalization", "a0491c850ebdbcb11a602903586303c7ad0c9ad445936741e4a4b13b7d822391"],
-  ["FTS shadow schema fixture extension", "7b47e12f5c91f5e666519b8e44a12a8547fa21e92e0e7c809e550a5318f952cb"],
+  ["embedding index extension mapping", "0bead276f0cf7d3c7d4cfb2fd8e457bde17de0220c23ef2ac8e67776903b89ea"],
+  ["FTS route slug normalization", "65bc8ac755785dc0a73575f12eee06f8f1e5baf357c2da0ec250192f36f99c44"],
+  ["FTS shadow schema fixture extension", "57722375b0192d0dd7538f97a08899baa121b5e8a703b1b3d563e9fef5c5c6b7"],
   [
     "watcher existence-guard whitespace normalization",
     "2e02b86949da126f4b7df90da07e0f01b4a1f40628ae8223f6e401ee10d7af24"
@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "7fda927b8daa7563b3aa652f45929e6286e25af0a26d7708e8c518056a046e6b"],
-  ["release expectation-id normalization", "9a62e2f1107f8467d8528c77765c89ed23a689cba5a6515cc1c6adba33e43a8e"],
-  ["release root-id normalization", "2a74463130a0358a9ecd9e415c4548a929c6ce2e320f4d587cb80aa9e33d2e89"]
+  ["release case-id normalization", "8860b5e0b04d6b3c0fbc50ce81087ccfa5ab0893c15699cc9e41878f5ff26d1b"],
+  ["release expectation-id normalization", "35a431c7e293dcda1775d290d59ac6a49bb5778602e56557496275e96187fab7"],
+  ["release root-id normalization", "130d1b0a7df9d5eefdb36dd38a09c6eb37121e13432f13b3633ed4dc88687707"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES

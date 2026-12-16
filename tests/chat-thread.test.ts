@@ -49,6 +49,16 @@ describe("chat_thread_append (v2.2.0)", () => {
     // Three role headings.
     const roleHeadings = body.match(/^### (user|assistant) · /gm) ?? [];
     expect(roleHeadings.length).toBe(3);
+
+    // G-01 (cycle 4): an existing thread that is not valid UTF-8 cannot be
+    // rewritten losslessly, so the refusal must name that cause instead of
+    // "changed on disk", whose re-run advice could never succeed.
+    const invalidUtf8 = Buffer.from([0x23, 0x20, 0x74, 0xff, 0xfe, 0x0a]);
+    await fs.writeFile(path.join(root, "binary-thread.md"), invalidUtf8);
+    const binaryAppend = chatThreadAppend(v, { note_path: "binary-thread.md", role: "user", content: "hello" });
+    await expect(binaryAppend).rejects.toThrow(/it is not valid UTF-8/);
+    const binaryAfter = await fs.readFile(path.join(root, "binary-thread.md"));
+    expect(binaryAfter.equals(invalidUtf8)).toBe(true);
   });
 
   it("reports line_start/line_end within the written file even with trailing blank lines (rc.50 CODE-2)", async () => {

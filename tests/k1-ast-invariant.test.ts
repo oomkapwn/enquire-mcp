@@ -135,7 +135,7 @@ const PRODUCTION_FILE_PINS: Readonly<Record<string, ProductionFilePin>> = {
       "./fts5.js|discoverFtsIndexConfig|discoverFtsIndexConfig"
     ],
     k1Opens: 3,
-    sha256: "60499352f8ddfcac58817d88225836c015bd1cc1e893495243f299ea2b94eb1d"
+    sha256: "2dd133a6247745bfa0bfdb4e71cc1d9b25c4bfac2bab81c2008384d7ef82e363"
   },
   "src/tools/search.ts": {
     constructors: { EmbedDb: 1, FtsIndex: 0 },

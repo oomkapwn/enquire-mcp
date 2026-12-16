@@ -22,7 +22,7 @@ import {
   offlineModelLoadError,
   setEmbeddingsOffline
 } from "../src/embeddings.js";
-import { defaultIndexFile } from "../src/fts5.js";
+import { defaultIndexFile, FtsIndex } from "../src/fts5.js";
 import {
   armWatcherActivationGuard,
   releaseWatcherActivationGuard,
@@ -180,6 +180,18 @@ describe("embeddings serve-offline enforcement (rc.42 F1)", () => {
       expect(() => buildMcpServer(makeDeps(), { vault: otherVaultRoot })).toThrow(
         new TypeError("Serve option vault does not match the prepared Vault root")
       );
+      // NEGATIVE control (P3): deps that carry an index constructed for ANOTHER
+      // root must be refused. Before the fix `buildMcpServer` verified only
+      // `opts.vault`, so such deps served that other vault's indexed text
+      // through this session's tools.
+      const foreignIndex = new FtsIndex({ file: defaultIndexFile(otherVaultRoot), vaultRoot: otherVaultRoot });
+      expect(() => buildMcpServer({ ...makeDeps(), ftsIndex: foreignIndex }, { vault: root })).toThrow(
+        new TypeError("ServerDeps.ftsIndex was not opened for the prepared Vault root")
+      );
+      // POSITIVE control (P3): the same index constructed for THIS root is admitted.
+      const ownIndex = new FtsIndex({ file: defaultIndexFile(root), vaultRoot: root });
+      const ownIndexServer = buildMcpServer({ ...makeDeps(), ftsIndex: ownIndex }, { vault: root });
+      await ownIndexServer.close();
     } finally {
       await Promise.all([
         narrowedFeatures.close(),

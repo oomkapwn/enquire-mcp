@@ -144,10 +144,12 @@ function mutationLeafProbeProblems(src: string): string[] {
   }
   if (
     !methodBody(src, "restoreFileBytesPublic").includes(
-      "return this.writeNoteContent(relPath, content, { overwrite: true })"
+      "return this.writeNoteContent(relPath, content, { overwrite: opts.exclusive !== true })"
     )
   ) {
-    problems.push("binary rollback must remain a forced-overwrite delegate to the shared guarded write core");
+    problems.push(
+      "binary rollback must remain a delegate to the shared guarded write core, overwriting unless the caller demands exclusive recreation"
+    );
   }
   if (!methodBody(src, "renameFile").includes("canonicalRenameDestinationRelPublic(toAbs)")) {
     problems.push("renameFile must use the operation-aware canonical destination preflight");
@@ -235,11 +237,11 @@ describe("abs-path-leak inventory invariant (rc.49)", () => {
     );
     const rollbackDelegateBypass = replaceExactly(
       realVault,
-      "return this.writeNoteContent(relPath, content, { overwrite: true });",
+      "return this.writeNoteContent(relPath, content, { overwrite: opts.exclusive !== true });",
       "return this.writeNoteContent(relPath, content, { overwrite: false });"
     );
     expect(mutationLeafProbeProblems(rollbackDelegateBypass)).toContain(
-      "binary rollback must remain a forced-overwrite delegate to the shared guarded write core"
+      "binary rollback must remain a delegate to the shared guarded write core, overwriting unless the caller demands exclusive recreation"
     );
 
     const appendBody = methodBody(realVault, "appendNote");

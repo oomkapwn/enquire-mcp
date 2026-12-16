@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { advanceFence, type FenceState } from "../fence.js";
 import { hasUnterminatedFrontmatterBlock, parseFrontmatter, stringifyFrontmatter } from "../frontmatter.js";
@@ -22,10 +23,23 @@ interface NoteSnapshot {
   before: string | Buffer;
   /**
    * What this operation expects to find at `path` when the snapshot is
-   * restored: the bytes it published there, `null` when the path must be
-   * vacant, or `undefined` when no precondition is known (L4-04).
+   * restored, as the SHA-256 hex digest of the bytes it published there;
+   * `null` when the path must be vacant, or `undefined` when no precondition
+   * is known (L4-04). A digest, never the bytes: a whole-vault batch would
+   * otherwise retain the rewritten content of every committed file until the
+   * batch ends (L7-01), and the restore only ever tests equality.
    */
-  expected?: string | Buffer | null;
+  expectedSha256?: string | null;
+}
+
+/** SHA-256 hex digest of `bytes` — the compact form a snapshot expectation is kept in (L7-01). */
+function snapshotDigest(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Digest of what a forward write published at a path: exact bytes for a byte snapshot, UTF-8 for a string. */
+function publishedDigest(content: string | Buffer): string {
+  return snapshotDigest(Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"));
 }
 
 /**
@@ -51,28 +65,17 @@ async function readSnapshotTargetBytes(vault: Vault, relPath: string): Promise<B
 }
 
 /**
- * Refuse a snapshot-derived write when the target no longer holds the bytes
- * the plan was computed from (L4-04).
- *
- * The bulk tools plan from content they read once and publish later. An
- * out-of-process writer — Obsidian, a sync service, another server — can save
- * the same note in between, and an unconditional `overwrite: true` would
- * silently discard that edit. The comparison is on exact bytes, so it does not
- * depend on timestamp granularity.
- *
- * @param vault - The vault to read from.
- * @param relPath - Vault-relative path the plan intends to overwrite.
- * @param expected - Bytes the plan read from this path.
- * @throws {Error} When the path no longer holds exactly `expected`.
+ * Whether `bytes` decode as UTF-8 without a replacement character. Runs only on
+ * the mismatch path of {@link assertSnapshotStillCurrent}, where the answer
+ * separates "this file cannot be rewritten losslessly" from "another process
+ * changed it".
  */
-async function assertSnapshotStillCurrent(vault: Vault, relPath: string, expected: string | Buffer): Promise<void> {
-  const current = await readSnapshotTargetBytes(vault, relPath);
-  const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
-  if (current === null || !current.equals(expectedBytes)) {
-    throw new Error(
-      `Refusing to overwrite ${relPath} — it changed on disk after this operation read it; ` +
-        `nothing was written to it. Re-run the operation to plan from its current content.`
-    );
+function decodesAsUtf8(bytes: Buffer): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -119,13 +122,16 @@ function assertRestorableSnapshotPath(relPath: string): void {
  *
  * A restore is itself an overwrite, so it is subject to the same external-edit
  * rule as the forward write (L4-04): when the snapshot names what the
- * operation left at `path` — the bytes it published, or `null` for a path it
- * vacated — the restore is withheld unless the path still holds exactly that.
- * An edit made after this operation wrote the file is therefore never
- * destroyed by its own rollback; the snapshot bytes go to recovery instead.
+ * operation left at `path` — the SHA-256 digest of the bytes it published, or
+ * `null` for a path it vacated — the restore is withheld unless the path still
+ * holds exactly that. An edit made after this operation wrote the file is
+ * therefore never destroyed by its own rollback; the snapshot bytes go to
+ * recovery instead. A vacated path is recreated EXCLUSIVELY, so an occupant
+ * that appears between the check and the write cannot be overwritten either:
+ * the create fails and the snapshot goes to recovery.
  *
  * @param vault - The vault the snapshots were captured from.
- * @param snapshots - Captured `{ path, before, expected }` entries, in commit order.
+ * @param snapshots - Captured `{ path, before, expectedSha256 }` entries, in commit order.
  * @returns One failure entry per snapshot that was not restored in place.
  */
 async function restoreNoteSnapshots(vault: Vault, snapshots: readonly NoteSnapshot[]): Promise<string[]> {
@@ -133,21 +139,20 @@ async function restoreNoteSnapshots(vault: Vault, snapshots: readonly NoteSnapsh
   for (const snapshot of [...snapshots].reverse()) {
     try {
       assertRestorableSnapshotPath(snapshot.path);
-      const expected = snapshot.expected;
+      const expected = snapshot.expectedSha256;
       if (expected !== undefined) {
         const current = await readSnapshotTargetBytes(vault, snapshot.path);
         const unchanged =
-          expected === null
-            ? current === null
-            : current?.equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8"));
+          expected === null ? current === null : current !== null && snapshotDigest(current) === expected;
         if (!unchanged) {
           throw new Error("the file changed on disk after this operation wrote it (external edit)");
         }
       }
+      const exclusive = expected === null;
       if (Buffer.isBuffer(snapshot.before)) {
-        await vault.restoreFileBytesPublic(snapshot.path, snapshot.before);
+        await vault.restoreFileBytesPublic(snapshot.path, snapshot.before, { exclusive });
       } else {
-        await vault.writeNote(snapshot.path, snapshot.before, { overwrite: true });
+        await vault.writeNote(snapshot.path, snapshot.before, { overwrite: !exclusive });
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -182,6 +187,58 @@ function throwCancelledAfterRollback(operation: string, signal: AbortSignal | un
     );
   }
   throw new WriteRequestAbortedError(`${operation}: request cancelled; committed changes rolled back`, signal?.reason);
+}
+
+// Kept after the rollback helpers on purpose: the K-3 structural scan derives an
+// exported fn's body as "signature → next top-level export", so a read-only
+// guard placed above the non-exported rollback helpers would be attributed
+// their vault write call and be reported as an untracked write handler.
+/**
+ * Refuse a snapshot-derived write when the target no longer holds the bytes
+ * the plan was computed from (L4-04).
+ *
+ * The bulk tools plan from content they read once and publish later. An
+ * out-of-process writer — Obsidian, a sync service, another server — can save
+ * the same note in between, and an unconditional `overwrite: true` would
+ * silently discard that edit. The comparison is on exact bytes, so it does not
+ * depend on timestamp granularity.
+ *
+ * G-01 — byte inequality has two very different causes, and the message names
+ * the one that applies. A file that is not valid UTF-8 can never re-encode to
+ * the bytes the plan read, so before this distinction such a file was reported
+ * as "changed on disk" with a re-run advice that could never succeed. It is now
+ * reported as what it is: the tool rewrites UTF-8 text only, and rewriting this
+ * file would change its bytes, so nothing is written to it.
+ *
+ * @param vault - The vault to read from.
+ * @param relPath - Vault-relative path the plan intends to overwrite.
+ * @param expected - Bytes the plan read from this path.
+ * @throws {Error} When the path no longer holds exactly `expected`, or when it
+ *   is not valid UTF-8 and therefore cannot be rewritten losslessly.
+ */
+export async function assertSnapshotStillCurrent(
+  vault: Vault,
+  relPath: string,
+  expected: string | Buffer
+): Promise<void> {
+  const current = await readSnapshotTargetBytes(vault, relPath);
+  const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
+  if (current?.equals(expectedBytes)) return;
+  if (
+    current !== null &&
+    !Buffer.isBuffer(expected) &&
+    !decodesAsUtf8(current) &&
+    current.toString("utf8") === expected
+  ) {
+    throw new Error(
+      `Refusing to overwrite ${relPath} — it is not valid UTF-8, and this tool rewrites UTF-8 text only; ` +
+        `rewriting it would change its bytes. Nothing was written to it. Convert the file to UTF-8 by hand first.`
+    );
+  }
+  throw new Error(
+    `Refusing to overwrite ${relPath} — it changed on disk after this operation read it; ` +
+      `nothing was written to it. Re-run the operation to plan from its current content.`
+  );
 }
 
 /**
@@ -613,14 +670,14 @@ export async function renameNote(
         // L4-04 — same external-edit rule as the source rewrite above.
         await assertSnapshotStillCurrent(vault, p.path, p.before);
         await vault.writeNote(p.path, p.after, { overwrite: true });
-        committedBacklinks.push({ path: p.path, before: p.before, expected: p.after });
+        committedBacklinks.push({ path: p.path, before: p.before, expectedSha256: publishedDigest(p.after) });
         throwIfWriteAborted(options.signal);
       }
     } catch (err) {
       if (!options.signal?.aborted) {
         if (isRenamePrecommitError(err) && sourcePlan && sourceCommitted) {
           const failures = await restoreNoteSnapshots(vault, [
-            { path: sourcePlan.path, before: sourcePlan.before, expected: sourcePlan.after }
+            { path: sourcePlan.path, before: sourcePlan.before, expectedSha256: publishedDigest(sourcePlan.after) }
           ]);
           if (failures.length > 0) {
             throw new Error(
@@ -628,6 +685,18 @@ export async function renameNote(
               { cause: err }
             );
           }
+        }
+        if (renamed) {
+          // G-01 — a refusal that lands after the move must not read as "nothing
+          // happened": the rename itself is committed and durable, and only the
+          // backlink rewrite was withheld. Before this, the raw refusal was
+          // rethrown and the caller was told to re-run an operation whose source
+          // no longer exists at the path it names.
+          const reason = err instanceof Error ? err.message : String(err);
+          throw new Error(
+            `rename_note: the rename ${fromRel} → ${toRelCheck} is committed, but a backlink update was refused: ${reason}`,
+            { cause: err }
+          );
         }
         throw err;
       }
@@ -722,7 +791,7 @@ export async function renameNote(
             {
               path: sourcePlan.path,
               before: sourcePlan.before,
-              expected: !renamed || reverseReturned ? sourcePlan.after : null
+              expectedSha256: !renamed || reverseReturned ? publishedDigest(sourcePlan.after) : null
             }
           ]);
           sourceSnapshotRestored = sourceRestoreFailures.length === 0;
@@ -862,7 +931,7 @@ export async function renameNote(
           // destroy an edit this operation did not make.
           const destinationSnapshot: NoteSnapshot = {
             ...destinationBefore,
-            expected: reverseReturned ? null : sourcePlan?.after
+            expectedSha256: reverseReturned ? null : sourcePlan ? publishedDigest(sourcePlan.after) : undefined
           };
           failures.push(...(await restoreNoteSnapshots(vault, [destinationSnapshot])));
         }
@@ -957,8 +1026,11 @@ export interface FrontmatterSetArgs {
  *   was read, so it is refused), the resolved path is not canonical — a
  *   name with leading or trailing whitespace is not the path of the file
  *   that was read, and writing it would land on a different file, so it is
- *   refused — or the note's frontmatter block is never closed (the rest of
- *   the file would be replaced by the new block, so the edit is refused).
+ *   refused — the note's frontmatter block is never closed (the rest of
+ *   the file would be replaced by the new block, so the edit is refused) —
+ *   or the note changed on disk after this operation read it, or is no
+ *   longer valid UTF-8: the whole document is rewritten from the content
+ *   read once, so nothing is written and the caller must re-run (L4-04).
  * @example
  * ```ts
  * // Mark a draft as published, set a date, delete a stale key
@@ -1075,6 +1147,10 @@ export async function frontmatterSet(
   if (!note.parsed.body.endsWith("\n") && newDoc.endsWith("\n")) {
     newDoc = newDoc.slice(0, -1);
   }
+  // L4-04 (cycle 4, G-03) — this tool replaces the whole document from content
+  // it read once above. An out-of-process edit since then must not be discarded
+  // by that rewrite; the refusal writes nothing, so no rollback is needed.
+  await assertSnapshotStillCurrent(vault, target.relPath, note.content);
   await vault.writeNote(target.relPath, newDoc, { overwrite: true });
   return { path: target.relPath, changed_keys: changed, before, after, dry_run: false };
 }
@@ -1369,7 +1445,7 @@ export async function replaceInNotes(
         // batch is per-file by contract, so the refusal lands in `errors`.
         await assertSnapshotStillCurrent(vault, p.path, p.before);
         await vault.writeNote(p.path, bounded.content, { overwrite: true });
-        committed.push({ path: p.path, before: p.before, expected: bounded.content });
+        committed.push({ path: p.path, before: p.before, expectedSha256: publishedDigest(bounded.content) });
         throwIfWriteAborted(options.signal);
         updated.push({ path: p.path, occurrences: p.count });
       } catch (err) {

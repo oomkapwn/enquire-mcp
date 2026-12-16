@@ -223,7 +223,7 @@ export async function assertSnapshotStillCurrent(
 ): Promise<void> {
   const current = await readSnapshotTargetBytes(vault, relPath);
   const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
-  if (current !== null && current.equals(expectedBytes)) return;
+  if (current?.equals(expectedBytes)) return;
   if (
     current !== null &&
     !Buffer.isBuffer(expected) &&

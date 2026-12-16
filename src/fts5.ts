@@ -3557,7 +3557,7 @@ function packLogicalLines(lines: readonly ChunkLogicalLine[], maxChars: number):
  * fenced code blocks (where `#` is shell prompt, not heading) are skipped.
  *
  * L7-02: a source whose paragraph-first split exceeds
- * {@link MAX_CHUNKS_PER_NOTE} chunks is packed across its logical lines
+ * `MAX_CHUNKS_PER_NOTE` chunks is packed across its logical lines
  * instead, so the chunk count stays proportional to the source size. Every
  * logical line's text still reaches a chunk; whitespace-only chunks are
  * filtered by the same rule as the paragraph-first path.

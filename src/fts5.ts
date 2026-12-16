@@ -1137,6 +1137,20 @@ export class FtsIndex {
   }
 
   /**
+   * The vault root this index was constructed for (P3).
+   *
+   * No I/O, so a caller that owns both a `Vault` and an index can verify that
+   * the two name the same root before it registers anything — an index opened
+   * for another vault would otherwise serve that vault's indexed content to
+   * this session.
+   *
+   * @returns The exact `vaultRoot` string the constructor received.
+   */
+  vaultRootPath(): string {
+    return this.vaultRoot;
+  }
+
+  /**
    * Open the SQLite database, admit only a fresh or same-vault FTS schema,
    * bootstrap the FTS5 virtual table + helpers, then enable WAL and best-effort
    * tighten file perms to 0o600 on the db + sidecars. A populated foreign, malformed,
@@ -2572,6 +2586,7 @@ export class FtsIndex {
       // with leading/trailing commas for exact-tag matching at query time. It is
       // repeated because filtering is row-local, but admission above bounds the
       // blob to 4 KiB independently of source size and chunk count.
+      let breadcrumbBudget = MAX_FTS_BREADCRUMB_TOTAL_CHARS;
       chunks.forEach((c, i) => {
         // FTS5 column `content` carries an enriched form: original text + a
         // synthetic `[wikilink_targets: …]` meta-line on chunk 0 so a search for
@@ -2582,7 +2597,16 @@ export class FtsIndex {
         // body doesn't repeat it. The unindexed `raw_content` keeps the
         // *original* chunk so the `obsidian://chunk/{n}/{path}` resource
         // can return verbatim text.
-        const breadcrumbPrefix = c.breadcrumb ? `[section: ${c.breadcrumb}]\n` : "";
+        // L7-02 — the breadcrumb is navigable context, not signal: an unbounded
+        // heading stack was prepended to EVERY chunk, so one long heading and
+        // many short paragraphs multiplied into gigabytes of insert work. Each
+        // prefix is bounded, and a prefix that does not fit in the remaining
+        // per-source budget is omitted, so the total never exceeds that budget.
+        // The chunk text itself is never dropped or altered by this bound.
+        const boundedCrumb = boundedBreadcrumbText(c.breadcrumb);
+        const candidatePrefix = boundedCrumb.length > 0 ? `[section: ${boundedCrumb}]\n` : "";
+        const breadcrumbPrefix = candidatePrefix.length <= breadcrumbBudget ? candidatePrefix : "";
+        breadcrumbBudget -= breadcrumbPrefix.length;
         const linksSuffix =
           i === 0 && admittedLinkTargets.length ? `\n[wikilink_targets: ${admittedLinkTargets.join(", ")}]` : "";
         const enriched = `${breadcrumbPrefix}${c.text}${linksSuffix}`;
@@ -3319,6 +3343,41 @@ interface ContentChunk {
 
 const MAX_CHUNK_CHARS = 4096;
 
+/** Longest breadcrumb text placed inside one chunk's `[section: …]` prefix, in UTF-16 units (L7-02). */
+const MAX_FTS_BREADCRUMB_CHARS = 256;
+
+/**
+ * Cumulative `[section: …]` prefix characters one source may receive (L7-02).
+ * A prefix that does not fit in what remains is omitted, so the total never
+ * exceeds this bound; a later, shorter breadcrumb can still be prefixed.
+ */
+const MAX_FTS_BREADCRUMB_TOTAL_CHARS = 262_144;
+
+/**
+ * Most chunks one source may produce before the chunker stops splitting on
+ * blank-line paragraphs (L7-02). A note built from single-character paragraphs
+ * could otherwise produce millions of rows from a few megabytes; above this
+ * bound the same text is packed into `maxChars`-sized chunks instead, so no
+ * content is dropped and the row count stays proportional to the source size.
+ */
+const MAX_CHUNKS_PER_NOTE = 8192;
+
+/**
+ * Breadcrumb text bounded to {@link MAX_FTS_BREADCRUMB_CHARS} UTF-16 units
+ * without splitting a surrogate pair (L7-02). Mirrors the chunker's hard-cut
+ * rule.
+ *
+ * @param breadcrumb - Heading breadcrumb in effect at chunk start.
+ * @returns The breadcrumb, shortened only when it exceeds the bound.
+ */
+function boundedBreadcrumbText(breadcrumb: string): string {
+  if (breadcrumb.length <= MAX_FTS_BREADCRUMB_CHARS) return breadcrumb;
+  let end = MAX_FTS_BREADCRUMB_CHARS;
+  const code = breadcrumb.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff && end > 0) end -= 1;
+  return breadcrumb.slice(0, end);
+}
+
 interface ChunkLogicalLine {
   text: string;
   end: string;
@@ -3426,6 +3485,65 @@ function hardCutChunkLine(line: ChunkLogicalLine, maxChars: number, chunks: Cont
 }
 
 /**
+ * Pack every logical line of a source into `maxChars`-sized chunks, ignoring
+ * blank-line paragraph boundaries (L7-02).
+ *
+ * This is the bounded fallback of {@link chunkContent}: it keeps the same
+ * invariants — exact source slices or exact concatenation across the source's
+ * own unchanged terminators, 1-based line offsets, the breadcrumb in effect at
+ * each chunk's start line — and only gives up the paragraph-first split, so a
+ * pathological source cannot multiply into millions of rows.
+ *
+ * @param lines - Logical-line inventory of the whole source.
+ * @param maxChars - Positive safe-integer UTF-16-unit target per chunk.
+ * @returns Non-empty chunks with source-line and breadcrumb metadata.
+ */
+function packLogicalLines(lines: readonly ChunkLogicalLine[], maxChars: number): ContentChunk[] {
+  const chunks: ContentChunk[] = [];
+  let buf: (ContentChunk & { lastLineIndex: number }) | null = null;
+  for (let currentIndex = 0; currentIndex < lines.length; currentIndex += 1) {
+    const line = lines[currentIndex];
+    if (!line) throw new Error("FTS logical-line inventory ended before the packed source did");
+    if (line.text.length > maxChars) {
+      if (buf) {
+        chunks.push(buf);
+        buf = null;
+      }
+      hardCutChunkLine(line, maxChars, chunks);
+      continue;
+    }
+    if (!buf) {
+      buf = {
+        text: line.text,
+        lineStart: line.line,
+        lineEnd: line.line,
+        breadcrumb: line.breadcrumb,
+        lastLineIndex: currentIndex
+      };
+      continue;
+    }
+    const prior = lines[buf.lastLineIndex];
+    if (!prior) throw new Error("FTS line buffer lost its preceding logical line");
+    if (buf.text.length + prior.end.length + line.text.length > maxChars) {
+      chunks.push(buf);
+      buf = {
+        text: line.text,
+        lineStart: line.line,
+        lineEnd: line.line,
+        breadcrumb: line.breadcrumb,
+        lastLineIndex: currentIndex
+      };
+    } else {
+      buf.text += prior.end + line.text;
+      buf.lineEnd = line.line;
+      buf.lastLineIndex = currentIndex;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+/**
  * Paragraph-first chunker with `blank logical line → logical line → hardcut`
  * fallback. The canonical line authority treats LF, CRLF, CR, U+2028, and
  * U+2029 as terminators. Returned chunk text is always an exact source slice
@@ -3437,6 +3555,12 @@ function hardCutChunkLine(line: ChunkLogicalLine, maxChars: number, chunks: Cont
  * path in effect at chunk start). Preserves Obsidian markdown structure
  * for downstream retrievers without a custom parser. ATX headings only —
  * fenced code blocks (where `#` is shell prompt, not heading) are skipped.
+ *
+ * L7-02: a source whose paragraph-first split exceeds
+ * {@link MAX_CHUNKS_PER_NOTE} chunks is packed across its logical lines
+ * instead, so the chunk count stays proportional to the source size. Every
+ * logical line's text still reaches a chunk; whitespace-only chunks are
+ * filtered by the same rule as the paragraph-first path.
  *
  * @param content - Markdown content to split.
  * @param maxChars - Positive safe-integer UTF-16-unit target per chunk.
@@ -3514,7 +3638,11 @@ export function chunkContent(content: string, maxChars = MAX_CHUNK_CHARS): Conte
     }
     if (buf) chunks.push(buf);
   }
-  return chunks.filter((c) => c.text.trim().length > 0);
+  const paragraphChunks = chunks.filter((c) => c.text.trim().length > 0);
+  if (paragraphChunks.length <= MAX_CHUNKS_PER_NOTE) return paragraphChunks;
+  // L7-02 — the paragraph-first split of this source exceeds the per-source
+  // bound, so the same text is packed across its logical lines instead.
+  return packLogicalLines(lines, maxChars).filter((c) => c.text.trim().length > 0);
 }
 
 /**

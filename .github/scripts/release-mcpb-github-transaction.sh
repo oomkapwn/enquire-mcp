@@ -883,8 +883,8 @@ if [ "$FINAL_ACTION" = "publish_draft" ]; then
     fi
     require_fresh_required_checks
     # The stable-channel guard is deliberately after reserve, tag
-    # proof, and exact-ID refresh so it is the last remote read before
-    # the one allowed publication PATCH.
+    # proof, and exact-ID refresh, so the latest-release read is taken
+    # as late as possible.
     if [ "$MCPB_RELEASE_CHANNEL" = "latest" ]; then
       CURRENT_LATEST_VERSION="-"
       if github_latest_read; then
@@ -900,6 +900,13 @@ if [ "$FINAL_ACTION" = "publish_draft" ]; then
       node "$RELEASE_EVALUATOR" channel-advance \
         "$VERSION" "$CURRENT_LATEST_VERSION" "$MCPB_RELEASE_CHANNEL"
     fi
+    # R1 — the readiness proof above was taken before the latest-release
+    # read. A re-run of a required job that lands during that read must
+    # not reach the publication PATCH, so readiness is evaluated once
+    # more here: this evaluation is the last remote read before the one
+    # allowed publication PATCH. The window between this evaluation and
+    # the PATCH itself is documented in SECURITY.md.
+    require_fresh_required_checks
     PATCH_EXIT=0
     PUBLISHED_RELEASE=""
     set +e

@@ -250,6 +250,43 @@ function isEnquireRollbackRel(relPath: string): boolean {
   return true;
 }
 
+/** Longest percent-encoded recovery basename this vault writes, in bytes (L4-01). */
+const MAX_RECOVERY_BASENAME_BYTES = 200;
+/** Hex characters of the original basename's SHA-256 kept in a bounded recovery name (L4-01). */
+const RECOVERY_BASENAME_DIGEST_HEX = 16;
+
+/**
+ * Percent-encoded recovery basename that always fits a path component (L4-01).
+ *
+ * Percent-encoding inflates: a 104-byte UTF-8 name becomes 306 ASCII bytes, past
+ * the 255-byte component limit of the common filesystems, so the recovery write
+ * fails and the withheld bytes are lost. An over-long encoded name is therefore
+ * shortened to a bounded prefix plus `--<digest of the FULL original basename>`;
+ * the prefix never splits a `%XX` escape, the result stays pure ASCII and
+ * trim-canonical, and the digest keeps the copy bound to its source. The stored
+ * name is deliberately NOT promised to decode back to the original.
+ *
+ * @param snapshotBasename - Basename of the snapshot path, exactly as it is on disk.
+ * @returns An encoded basename of at most {@link MAX_RECOVERY_BASENAME_BYTES} bytes.
+ */
+function boundedEncodedRecoveryBasename(snapshotBasename: string): string {
+  const encoded = encodeURIComponent(snapshotBasename);
+  // `encoded` is pure ASCII, so byte length and string length coincide.
+  if (encoded.length <= MAX_RECOVERY_BASENAME_BYTES) return encoded;
+  const digest = createHash("sha256").update(snapshotBasename, "utf8").digest("hex");
+  const suffix = `--${digest.slice(0, RECOVERY_BASENAME_DIGEST_HEX)}`;
+  const budget = MAX_RECOVERY_BASENAME_BYTES - suffix.length;
+  let prefix = "";
+  for (let i = 0; i < encoded.length; ) {
+    const isEscape = encoded[i] === "%" && /^[0-9a-fA-F]{2}$/u.test(encoded.slice(i + 1, i + 3));
+    const token = isEscape ? encoded.slice(i, i + 3) : (encoded[i] ?? "");
+    if (prefix.length + token.length > budget) break;
+    prefix += token;
+    i += token.length;
+  }
+  return `${prefix}${suffix}`;
+}
+
 /** Result of one resource-bounded vault directory walk. */
 export interface BoundedFileListing {
   /** Admitted regular files, never more than the requested file limit. */
@@ -1803,15 +1840,19 @@ export class Vault {
    *
    * @param relPath - Vault-relative markdown path to restore.
    * @param content - Exact file bytes captured before the forward mutation.
+   * @param opts - `exclusive: true` recreates a path this operation vacated
+   *   with the `wx` flag instead of overwriting, so an occupant that appeared
+   *   after the vacancy check is never destroyed (L4-04).
    * @returns Metadata about the restored file.
    * @throws {Error} Under the same conditions as {@link writeNote}.
    * @internal
    */
   async restoreFileBytesPublic(
     relPath: string,
-    content: Buffer
+    content: Buffer,
+    opts: { exclusive?: boolean } = {}
   ): Promise<{ absPath: string; relPath: string; mtimeMs: number; bytes: number }> {
-    return this.writeNoteContent(relPath, content, { overwrite: true });
+    return this.writeNoteContent(relPath, content, { overwrite: opts.exclusive !== true });
   }
 
   /**
@@ -1833,8 +1874,11 @@ export class Vault {
    *
    * @returns Unique vault-relative recovery path. A snapshot basename the write
    *   path cannot address (leading or trailing whitespace) appears
-   *   percent-encoded in that path; `decodeURIComponent` returns the original
-   *   name. Every other basename is stored unchanged.
+   *   percent-encoded in that path; an encoded name that would exceed a path
+   *   component is shortened to a bounded prefix plus a digest of the full
+   *   original basename, so the copy is always addressable and still bound to
+   *   its source (L4-01). The stored name is not promised to decode back to the
+   *   original one. Every other basename is stored unchanged.
    * @throws {Error} If the vault is read-only, the original snapshot path is
    *   excluded, the derived path is not an enquire-rollback path, the recovery
    *   root is not a real directory, or the exclusive write fails.
@@ -1884,11 +1928,14 @@ export class Vault {
     // (`writeNoteContent` trims, then refuses a name whose trim differs), so a
     // snapshot basename with leading or trailing whitespace would make the
     // recovery write fail and the bytes would be lost. Such a basename is
-    // percent-encoded here: the copy keeps the exact bytes, and
-    // `decodeURIComponent` of the stored name returns the original one. A
-    // canonical basename is stored unchanged.
-    const recoveryBasename =
-      snapshotBasename === snapshotBasename.trim() ? snapshotBasename : encodeURIComponent(snapshotBasename);
+    // percent-encoded here, and an encoding that would overflow a path
+    // component is bounded by `boundedEncodedRecoveryBasename` (L4-01). The
+    // copy keeps the exact bytes, and the failure entry names both the original
+    // snapshot path and the stored copy. A canonical basename is stored
+    // unchanged: it is already the name of a file that exists on this
+    // filesystem, so it is addressable here too.
+    const canonicalBasename = snapshotBasename === snapshotBasename.trim() ? snapshotBasename : null;
+    const recoveryBasename = canonicalBasename ?? boundedEncodedRecoveryBasename(snapshotBasename);
     const recoveryRel = `${namespaceRel}/${recoveryBasename}`;
     if (!isEnquireRollbackRel(recoveryRel)) throw new Error(`Refusing rollback recovery path: ${recoveryRel}`);
     const result = await this.writeNoteContent(recoveryRel, content, {
@@ -2621,13 +2668,20 @@ export class Vault {
    * dev+ino queue also coordinates distinct hardlink paths for one file.
    * Writers in other processes remain outside the `Vault` API contract.
    *
+   * L4-05 — the physical target must itself be a Markdown path. A caller that
+   * classified only the requested name could append Markdown through
+   * `Link.md` into the file it points at (`data.json`) and corrupt it; the
+   * refusal is on the resolved physical identity, after symlink resolution and
+   * before the content-bearing write.
+   *
    * @param relOrAbs - Vault-relative or absolute target path.
    * @param addition - Text to append (UTF-8). Caller is responsible for
    *   including any leading newline.
    * @returns Metadata about the file after the append.
    * @throws {Error} If the vault is read-only, the target does not exist
    *   as a regular in-vault file, is privacy-excluded, changes identity
-   *   during validation, or the append would exceed `maxFileBytes`.
+   *   during validation, is not a Markdown path physically, or the append
+   *   would exceed `maxFileBytes`.
    */
   async appendNote(
     relOrAbs: string,
@@ -2709,6 +2763,15 @@ export class Vault {
           }
         } finally {
           await validationHandle.close();
+        }
+        // L4-05 — the caller classifies the REQUESTED name; behind a Markdown
+        // symlink (`Link.md` → `data.json`) the physical target is a different
+        // file, and appending Markdown to a non-Markdown file corrupts it. The
+        // physical identity, not the requested name, must be a Markdown path.
+        if (!path.basename(realAfterOpen).trim().toLowerCase().endsWith(".md")) {
+          throw new Error(
+            `Refusing to append — the physical target is not a Markdown note: ${vaultRelative(this.root, realAfterOpen)}`
+          );
         }
         if (before.size + additionBytes > this.maxFileBytes) {
           throw new Error(`Refusing to grow ${vaultRelative(this.root, abs)} past ${this.maxFileBytes} bytes`);

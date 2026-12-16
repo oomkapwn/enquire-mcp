@@ -199,6 +199,18 @@ describe("frontmatter_set", () => {
     const closedAfter = await fs.readFile(path.join(root, "closed-comments.md"), "utf8");
     expect(closedAfter).toContain("status: done");
     expect(closedAfter).toContain("Body.");
+
+    // G-01 (cycle 4): a target that is not valid UTF-8 can never re-encode to
+    // the bytes this tool read, so the refusal must name THAT cause. Before the
+    // distinction it was reported as "changed on disk", whose re-run advice
+    // could never succeed.
+    const invalidUtf8 = Buffer.from([0x23, 0x20, 0x62, 0x69, 0x6e, 0xff, 0xfe, 0x0a]);
+    await fs.writeFile(path.join(root, "binary.md"), invalidUtf8);
+    await expect(frontmatterSet(v, { path: "binary.md", set: { status: "done" } })).rejects.toThrow(
+      /it is not valid UTF-8/
+    );
+    const binaryAfter = await fs.readFile(path.join(root, "binary.md"));
+    expect(binaryAfter.equals(invalidUtf8)).toBe(true);
   });
 });
 

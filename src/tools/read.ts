@@ -8,7 +8,7 @@ import { countLineBreaks, splitLines, stripTrailingNewlines } from "../wildcard-
 import { listExactScanEntries, MAX_SCAN_NOTES } from "./limits.js";
 import { findBestMatch, normalizeTag, stripMd } from "./meta.js";
 import { sliceSnippet } from "./search.js";
-import { extractFrontmatterTagsLower, resolveTarget } from "./write.js";
+import { assertSnapshotStillCurrent, extractFrontmatterTagsLower, resolveTarget } from "./write.js";
 
 /**
  * Lightweight metadata row used by listing endpoints ({@link listNotes},
@@ -1347,6 +1347,10 @@ export async function chatThreadAppend(
   // free of off-by-N). `existed` ⇒ overwrite; new note ⇒ create (no clobber).
   const trimmed = existed ? stripTrailingNewlines(body) : "";
   const newBody = trimmed + toAppend;
+  // L4-04 (cycle 4, G-03) — an existing thread is rewritten from content read
+  // once above. An out-of-process edit since then must not be discarded by that
+  // rewrite; the refusal writes nothing, so no rollback is needed.
+  if (existed) await assertSnapshotStillCurrent(vault, targetRel, body);
   const result = await vault.writeNote(targetRel, newBody, { overwrite: existed });
   const headingMarker = `### ${role} · ${timestamp}`;
   // v3.10.0-rc.58 (CT-LASTINDEXOF-COLLISION) — anchor the offset to the APPENDED block, not

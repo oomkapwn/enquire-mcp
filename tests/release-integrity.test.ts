@@ -84,8 +84,8 @@ import {
   SPLIT_VERIFY_STEP_NAMES
 } from "./release-split-contract-fixtures.ts";
 
-const SPLIT_FIXTURE_SHA256 = "b05d740dc7eec2bc9e37f00e0ba2b67765cfdc7c43a0be6fae8ba2e88a590edb";
-const SPLIT_PROJECTION_SHA256 = "af015c7a149129441729252a71e4dc74a5dbc282c79c3a4dda8cc9557855e4f3";
+const SPLIT_FIXTURE_SHA256 = "2f9e37530b055c620847914911f8bc1c5a139cf3c5dbdfe43020f3d58c5301f7";
+const SPLIT_PROJECTION_SHA256 = "a559a3b44f98deba5ff9a0299a2c3296b9b965369761bf63cdd90db1ae16ccf9";
 const NPM_CI_CONTRACT_FIXTURE_SHA256 = "69e5f13bde5a016cde09e8037b6c6d3e225cca8c217912f0e6a07db8e44eaad7";
 
 interface WorkflowJob {
@@ -7365,12 +7365,15 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   }
   // The gate proves the exact required CI checks once, long before this transaction. A re-run of a
   // required job after that proof must never reach the single PATCH, so the exact ci.yml main-push
-  // readiness must be re-read and re-evaluated at the publication boundary: after the final snapshot
-  // confirmation and before the stable-channel guard, which stays the last remote read before PATCH.
+  // readiness is re-read and re-evaluated twice at the publication boundary: once after the final
+  // snapshot confirmation and before the stable-channel guard, and once more after that guard, where
+  // the second evaluation is the last remote read before PATCH.
   const freshChecksDefinition = "require_fresh_required_checks() {";
   const freshChecksCall = "\n    require_fresh_required_checks\n";
+  const freshChecksFinalCall = "    require_fresh_required_checks\n    PATCH_EXIT=0\n";
   const freshChecksDefinitionIndex = upload.indexOf(freshChecksDefinition);
   const freshChecksCallIndex = upload.indexOf(freshChecksCall);
+  const freshChecksFinalCallIndex = upload.indexOf(freshChecksFinalCall, latestAdvanceIndex);
   const freshChecksStableIndex = upload.indexOf(stableChannelComment, publishConfirmErrorIndex);
   const freshChecksBlock = boundedBlock(upload, freshChecksDefinition, "\n}\n");
   const freshChecksEvaluatorCall = '"$RELEASE_EVALUATOR" checks "$SOURCE_SHA"';
@@ -7379,8 +7382,9 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
   const freshChecksJobsEndpoint = "actions/runs/$FRESH_WORKFLOW_RUN_ID/jobs?filter=all&per_page=100";
   if (
     mutationMatchCount(upload, freshChecksDefinition) !== 1 ||
-    mutationMatchCount(upload, "require_fresh_required_checks") !== 2 ||
-    (upload.match(/^[ \t]*require_fresh_required_checks[ \t]*$/gmu) ?? []).length !== 1 ||
+    mutationMatchCount(upload, "require_fresh_required_checks") !== 3 ||
+    (upload.match(/^[ \t]*require_fresh_required_checks[ \t]*$/gmu) ?? []).length !== 2 ||
+    mutationMatchCount(upload, freshChecksFinalCall) !== 1 ||
     freshChecksDefinitionIndex < 0 ||
     freshChecksCallIndex < 0 ||
     freshChecksCallIndex <= freshChecksDefinitionIndex ||
@@ -7388,6 +7392,8 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     freshChecksStableIndex < 0 ||
     freshChecksCallIndex >= freshChecksStableIndex ||
     freshChecksCallIndex >= patchIndex ||
+    freshChecksFinalCallIndex <= latestAdvanceIndex ||
+    freshChecksFinalCallIndex >= patchIndex ||
     mutationMatchCount(freshChecksBlock, freshChecksEvaluatorCall) !== 1 ||
     !freshChecksBlock.includes(freshChecksRunsEndpoint) ||
     !freshChecksBlock.includes(freshChecksJobsEndpoint) ||
@@ -9550,6 +9556,11 @@ done`;
       expect(start, `release-body control anchor must exist: ${needle}`).toBeGreaterThanOrEqual(0);
       return source.slice(0, start) + replacement + source.slice(start + needle.length);
     };
+    const spliceLastReleaseBodyLiteral = (source: string, needle: string, replacement: string) => {
+      const start = source.lastIndexOf(needle);
+      expect(start, `release-body control anchor must exist: ${needle}`).toBeGreaterThanOrEqual(0);
+      return source.slice(0, start) + replacement + source.slice(start + needle.length);
+    };
     expect(githubReleaseTransactionProblems(releaseBodyWorkflow)).toEqual([]);
     const releaseBodyProducerStart = releaseBodyWorkflow.indexOf(
       "      - name: Materialize bounded GitHub Release body"
@@ -9647,13 +9658,14 @@ done`;
       expect(githubReleaseTransactionProblems(releaseStateArgvMutant)).toContain(releaseStateArgvProblem);
     }
 
-    // A required-job re-run after the gate must never reach the publication PATCH: the readiness
-    // re-evaluation is mandatory, must call the reviewed evaluator, and must read the same
+    // A required-job re-run after the gate must never reach the publication PATCH: both readiness
+    // re-evaluations are mandatory, must call the reviewed evaluator, and must read the same
     // all-execution job view the gate read.
     const freshChecksProblem =
       "publication must re-evaluate the exact required CI checks immediately before the single PATCH";
     const freshChecksMutants = [
       spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, "    require_fresh_required_checks\n", ""),
+      spliceLastReleaseBodyLiteral(releaseBodyWorkflow, "    require_fresh_required_checks\n", ""),
       spliceFirstReleaseBodyLiteral(releaseBodyWorkflow, '"$RELEASE_EVALUATOR" checks "$SOURCE_SHA"', "true"),
       spliceFirstReleaseBodyLiteral(
         releaseBodyWorkflow,

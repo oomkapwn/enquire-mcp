@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -103,6 +104,19 @@ describe("rollback-safe batch write cancellation", () => {
     expect(await fs.readFile(path.join(root, editedPath), "utf8")).toBe(externalEdit);
     const editedRecovery = recoveryPathIn(editMessage, editedPath);
     expect(await fs.readFile(path.join(root, editedRecovery), "utf8")).toContain("REPLACEME");
+
+    // L7-01 (cycle 4): a committed snapshot keeps a DIGEST of what the operation
+    // published, never the published bytes themselves — a whole-vault batch
+    // would otherwise retain the rewritten content of every committed file
+    // until the batch ends. Restore semantics are unchanged (the comparison is
+    // digest equality), so this is the structural half of the claim; the
+    // behavioural half is the external-edit control above.
+    const writeSource = await fs.readFile(path.resolve("src/tools/write.ts"), "utf8");
+    expect(writeSource).toContain("expectedSha256?: string | null;");
+    expect(writeSource).not.toContain("expected?: string | Buffer | null;");
+    expect(writeSource).not.toMatch(/expected:\s*(?:p\.after|bounded\.content|sourcePlan\.after)/u);
+    expect(writeSource.match(/expectedSha256: /gu) ?? []).toHaveLength(5);
+    expect(writeSource).toContain("function publishedDigest(");
   });
 
   it("rename_note restores source, overwritten destination, and backlinks after post-rename cancellation", async () => {
@@ -1195,5 +1209,121 @@ describe("rollback-safe batch write cancellation", () => {
     const spacedRecovery = recoveryPathIn(rejectionMessage, encodeURIComponent(" Dest.md"));
     expect(await fs.readFile(path.join(root, spacedRecovery), "utf8")).toBe(spaceBytes);
     expect(await statOrNullIfMissing(path.join(root, " Dest.md"))).toBeNull();
+
+    // L4-04 (cycle 4): a snapshot whose path this operation VACATED is recreated
+    // exclusively. An occupant that appears after the vacancy check must survive
+    // the compensating write; before the fix the restore always overwrote and
+    // that occupant was silently destroyed. The occupant is planted inside the
+    // restore call itself, so the vacancy check has already passed when it
+    // appears — the exact ordering the race produces.
+    const takenBytes = "# Taken\n\nTAKEN-PRE-RENAME-SENTINEL\n";
+    const occupantBytes = "# Occupant\n\nOCCUPANT-MUST-SURVIVE\n";
+    const moverBytes = "# Mover\n\nno self reference\n";
+    await fs.writeFile(path.join(root, "Mover.md"), moverBytes);
+    await fs.writeFile(path.join(root, "Taken.md"), takenBytes);
+    const occupantVault = new Vault(root, { enableWrite: true });
+    await occupantVault.ensureExists();
+    const occupantAbort = new AbortController();
+    const occupantRenameFile = occupantVault.renameFile.bind(occupantVault);
+    let occupantForward = 0;
+    occupantVault.renameFile = async (...args: Parameters<Vault["renameFile"]>) => {
+      const result = await occupantRenameFile(...args);
+      if (occupantForward === 0 && args[1] === "Taken.md") {
+        occupantForward += 1;
+        occupantAbort.abort(new Error("deterministic post-forward cancellation"));
+      }
+      return result;
+    };
+    const occupantWrite = occupantVault.writeNote.bind(occupantVault);
+    occupantVault.writeNote = async (...args: Parameters<Vault["writeNote"]>) => {
+      if (path.basename(args[0]) === "Taken.md" && args[2]?.overwrite === false) {
+        await fs.writeFile(path.join(root, "Taken.md"), occupantBytes);
+      }
+      return occupantWrite(...args);
+    };
+    const occupantRestore = occupantVault.restoreFileBytesPublic.bind(occupantVault);
+    occupantVault.restoreFileBytesPublic = async (...args: Parameters<Vault["restoreFileBytesPublic"]>) => {
+      if (path.basename(args[0]) === "Taken.md" && args[2]?.exclusive === true) {
+        await fs.writeFile(path.join(root, "Taken.md"), occupantBytes);
+      }
+      return occupantRestore(...args);
+    };
+    const occupantError = await renameNote(
+      occupantVault,
+      { from: "Mover.md", to: "Taken.md", overwrite: true },
+      { signal: occupantAbort.signal }
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(occupantError).toBeInstanceOf(Error);
+    const occupantMessage = occupantError instanceof Error ? occupantError.message : String(occupantError);
+    expect(occupantMessage).toMatch(/rollback failed for 1 file\(s\)/);
+    expect(occupantMessage).toContain("Note already exists");
+    expect(occupantForward).toBe(1);
+    // The occupant survives the compensating restore, the renamed source is back
+    // at its own path, and the operation's own pre-rename destination bytes are
+    // preserved under the append-only recovery namespace.
+    expect(await fs.readFile(path.join(root, "Taken.md"), "utf8")).toBe(occupantBytes);
+    expect(await fs.readFile(path.join(root, "Mover.md"), "utf8")).toBe(moverBytes);
+    const occupantRecovery = recoveryPathIn(occupantMessage, "Taken.md");
+    expect(await fs.readFile(path.join(root, occupantRecovery), "utf8")).toBe(takenBytes);
+
+    // L4-01 (cycle 4): the same refusal with a basename whose percent-encoding
+    // overflows a path component. Before the bound the recovery write failed
+    // with ENAMETOOLONG and the entry said "NOT recoverable", so the overwritten
+    // destination bytes were lost with no copy anywhere on disk.
+    const longBasename = ` ${"é".repeat(104)}.md`;
+    const longDestBytes = "# Long destination\n\nLONG-DEST-SENTINEL\n";
+    const longSourceBytes = "# Long source\n\nLONG-SOURCE-SENTINEL\n";
+    expect(Buffer.byteLength(longBasename, "utf8")).toBeLessThanOrEqual(255);
+    expect(encodeURIComponent(longBasename).length).toBeGreaterThan(255);
+    await fs.writeFile(path.join(root, longBasename), longDestBytes);
+    await fs.writeFile(path.join(root, "Source2.md"), longSourceBytes);
+    const longVault = new Vault(root, { enableWrite: true });
+    await longVault.ensureExists();
+    const longAbort = new AbortController();
+    const longRenameFile = longVault.renameFile.bind(longVault);
+    let longForward = 0;
+    longVault.renameFile = async (...args: Parameters<Vault["renameFile"]>) => {
+      const result = await longRenameFile(...args);
+      if (longForward === 0 && args[1] === longBasename) {
+        longForward += 1;
+        longAbort.abort(new Error("deterministic post-forward cancellation"));
+      }
+      return result;
+    };
+    const longRejection = await renameNote(
+      longVault,
+      { from: "Source2.md", to: longBasename, overwrite: true },
+      { signal: longAbort.signal }
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(longRejection).toBeInstanceOf(Error);
+    const longMessage = longRejection instanceof Error ? longRejection.message : String(longRejection);
+    expect(longMessage).toMatch(/rollback failed for 1 file\(s\)/);
+    expect(longMessage).not.toContain("NOT recoverable");
+    expect(longForward).toBe(1);
+    expect(await fs.readFile(path.join(root, "Source2.md"), "utf8")).toBe(longSourceBytes);
+    const storedRel = /\.enquire-rollback\/[0-9a-f]{32}\/[^\s;)]+/u.exec(longMessage)?.[0];
+    expect(storedRel).toBeDefined();
+    const storedBasename = path.posix.basename(storedRel ?? "");
+    // The stored name fits a path component, stays pure ASCII, never splits a
+    // percent escape, and is bound to its source by a digest of the FULL
+    // original basename.
+    expect(Buffer.byteLength(storedBasename, "utf8")).toBeLessThanOrEqual(200);
+    expect(storedBasename).toMatch(/^[A-Za-z0-9_.!~*'()%-]+$/u);
+    expect(storedBasename).not.toBe(encodeURIComponent(longBasename));
+    const storedPrefix = storedBasename.slice(0, -18);
+    expect(encodeURIComponent(longBasename).startsWith(storedPrefix)).toBe(true);
+    expect(storedPrefix).not.toMatch(/%[0-9a-fA-F]?$/u);
+    const expectedSuffix = `--${createHash("sha256").update(longBasename, "utf8").digest("hex").slice(0, 16)}`;
+    expect(storedBasename.endsWith(expectedSuffix)).toBe(true);
+    // The bytes are the pre-rename destination content, and the vacated
+    // destination holds nothing of ours.
+    expect(await fs.readFile(path.join(root, storedRel ?? ""), "utf8")).toBe(longDestBytes);
+    expect(await statOrNullIfMissing(path.join(root, longBasename))).toBeNull();
   });
 });

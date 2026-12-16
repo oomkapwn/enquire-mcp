@@ -887,11 +887,30 @@ describe("appendToNote", () => {
     expect((await fs.stat(target)).size).toBe(12);
   });
 
-  it("append never creates a missing note (NEGATIVE control for the old O_CREAT flag)", async () => {
+  it("append never creates a missing note (NEGATIVE control for the old O_CREAT flag)", async (ctx) => {
     const v = new Vault(root, { enableWrite: true });
     await v.ensureExists();
     await expect(v.appendNote("Missing.md", "must not be created")).rejects.toThrow();
     expect(await fs.stat(path.join(root, "Missing.md")).catch(() => null)).toBeNull();
+
+    // L4-05 (cycle 4): the REQUESTED name is Markdown, the PHYSICAL target is
+    // not. `resolveSafePath` returns the resolved physical path, so an append
+    // through `Link.md` used to land Markdown inside `data.json` and corrupt it.
+    const jsonBytes = '{"sentinel":"JSON-MUST-SURVIVE"}\n';
+    await fs.writeFile(path.join(root, "data.json"), jsonBytes);
+    await fs.symlink(path.join(root, "data.json"), path.join(root, "Link.md")).catch(() => null);
+    if (!(await fs.lstat(path.join(root, "Link.md")).catch(() => null))) return ctx.skip();
+    await expect(v.appendNote("Link.md", "\nAPPENDED-MARKDOWN\n")).rejects.toThrow(
+      /the physical target is not a Markdown note/
+    );
+    expect(await fs.readFile(path.join(root, "data.json"), "utf8")).toBe(jsonBytes);
+    // POSITIVE control: the same append through a Markdown symlink is allowed,
+    // so the refusal keys on the physical target, not on "the path is a symlink".
+    await fs.writeFile(path.join(root, "real.md"), "# Real\n");
+    await fs.symlink(path.join(root, "real.md"), path.join(root, "Alias.md")).catch(() => null);
+    if (!(await fs.lstat(path.join(root, "Alias.md")).catch(() => null))) return ctx.skip();
+    await v.appendNote("Alias.md", "\nAPPENDED-OK\n");
+    expect(await fs.readFile(path.join(root, "real.md"), "utf8")).toBe("# Real\n\nAPPENDED-OK\n");
   });
 
   it("append cannot create a missing leaf through an out-of-vault parent symlink", async (ctx) => {

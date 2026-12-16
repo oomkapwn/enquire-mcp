@@ -1244,7 +1244,7 @@ jobs:
         run: |-
           set -euo pipefail
           {
-            printf '%s  %s\n' '5d9bea57f07906c5726fc0b9f441450525fee97e0891960eddfcf93a0396a1a1' '.github/scripts/release-mcpb-github-transaction.sh'
+            printf '%s  %s\n' 'fb60779a7c3194362489968c729a18c2b8c47601554719cdf5dfd5877b49514c' '.github/scripts/release-mcpb-github-transaction.sh'
             printf '%s  %s\n' '0220761b69c597596b5190ef2bf26377182ef794c9c646af91818dc16ceae656' 'scripts/check-release-integrity.mjs'
             printf '%s  %s\n' '31e3b1af3bf48c88149b20cd71fa948e492e8e0db45551ae7271a01c36d37b1b' 'scripts/lib/entrypoint.mjs'
           } | sha256sum -c -

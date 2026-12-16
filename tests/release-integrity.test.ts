@@ -6779,7 +6779,7 @@ function githubReleaseTransactionProblems(workflow: string, splitReleaseTransact
     sha256(preflightLatestHelper) !== "46b6a5d80735d489f616088c0bfb839adb89332e86a3edc23df20aa3dbbab817" ||
     sha256(preflightLatestCaller) !== "454974092ffab8215eadcf379d249cf79f7f6f70e0de22590c2f325e397a61e8" ||
     sha256(uploadLatestHelper) !== "3ff4d38b6abb734fd8cb602da3bee64942e4d086912946856943a2ec76601224" ||
-    sha256(uploadLatestCaller) !== "cf1b541a23bccf326d04456e9497f82f0b06fe07367d0d16576dfb4059cf2418"
+    sha256(uploadLatestCaller) !== "859ebf84eb1b5356db705e60ee07537d65699a8cd881d627ba6122f4a8d636d3"
   ) {
     problems.push("GitHub latest-release absence must be one strict HTTP identity, never stderr text");
   }

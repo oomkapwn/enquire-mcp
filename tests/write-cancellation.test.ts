@@ -1312,14 +1312,15 @@ describe("rollback-safe batch write cancellation", () => {
     const storedBasename = path.posix.basename(storedRel ?? "");
     // The stored name fits a path component, stays pure ASCII, never splits a
     // percent escape, and is bound to its source by a digest of the FULL
-    // original basename.
+    // original basename. It carries the `.md` extension the write path appends
+    // to a name without one, so the 200-byte bound is the STORED length.
     expect(Buffer.byteLength(storedBasename, "utf8")).toBeLessThanOrEqual(200);
     expect(storedBasename).toMatch(/^[A-Za-z0-9_.!~*'()%-]+$/u);
     expect(storedBasename).not.toBe(encodeURIComponent(longBasename));
-    const storedPrefix = storedBasename.slice(0, -18);
+    const expectedSuffix = `--${createHash("sha256").update(longBasename, "utf8").digest("hex").slice(0, 16)}.md`;
+    const storedPrefix = storedBasename.slice(0, -expectedSuffix.length);
     expect(encodeURIComponent(longBasename).startsWith(storedPrefix)).toBe(true);
     expect(storedPrefix).not.toMatch(/%[0-9a-fA-F]?$/u);
-    const expectedSuffix = `--${createHash("sha256").update(longBasename, "utf8").digest("hex").slice(0, 16)}`;
     expect(storedBasename.endsWith(expectedSuffix)).toBe(true);
     // The bytes are the pre-rename destination content, and the vacated
     // destination holds nothing of ours.

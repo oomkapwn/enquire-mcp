@@ -143,7 +143,12 @@ describe("chunkContent", () => {
     // paragraph's own text still reaches a chunk.
     const packed = chunkContent("x\n\n".repeat(8193));
     expect(packed.length).toBeLessThan(8193);
-    expect(packed.map((c) => c.text).join("").replace(/\n/gu, "")).toBe("x".repeat(8193));
+    expect(
+      packed
+        .map((c) => c.text)
+        .join("")
+        .replace(/\n/gu, "")
+    ).toBe("x".repeat(8193));
     // POSITIVE control — exactly at the bound the paragraph-first split is kept.
     expect(chunkContent("x\n\n".repeat(8192)).length).toBe(8192);
   });

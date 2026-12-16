@@ -266,15 +266,24 @@ const RECOVERY_BASENAME_DIGEST_HEX = 16;
  * trim-canonical, and the digest keeps the copy bound to its source. The stored
  * name is deliberately NOT promised to decode back to the original.
  *
+ * The bound is on the name that reaches the filesystem, not on an intermediate
+ * one: `writeNoteContent` appends `.md` to a name without that extension, so the
+ * returned name always carries it and the write path stores it unchanged.
+ *
  * @param snapshotBasename - Basename of the snapshot path, exactly as it is on disk.
- * @returns An encoded basename of at most {@link MAX_RECOVERY_BASENAME_BYTES} bytes.
+ * @returns An encoded basename, ending in `.md`, of at most
+ *   {@link MAX_RECOVERY_BASENAME_BYTES} bytes — exactly what the write path stores.
  */
 function boundedEncodedRecoveryBasename(snapshotBasename: string): string {
   const encoded = encodeURIComponent(snapshotBasename);
-  // `encoded` is pure ASCII, so byte length and string length coincide.
-  if (encoded.length <= MAX_RECOVERY_BASENAME_BYTES) return encoded;
+  // The write path appends `.md` to a name without that extension, so the bound
+  // is applied to the name that is actually stored — never to one that would
+  // grow by three more bytes on the way to disk.
+  const stored = encoded.toLowerCase().endsWith(".md") ? encoded : `${encoded}.md`;
+  // `stored` is pure ASCII, so byte length and string length coincide.
+  if (stored.length <= MAX_RECOVERY_BASENAME_BYTES) return stored;
   const digest = createHash("sha256").update(snapshotBasename, "utf8").digest("hex");
-  const suffix = `--${digest.slice(0, RECOVERY_BASENAME_DIGEST_HEX)}`;
+  const suffix = `--${digest.slice(0, RECOVERY_BASENAME_DIGEST_HEX)}.md`;
   const budget = MAX_RECOVERY_BASENAME_BYTES - suffix.length;
   let prefix = "";
   for (let i = 0; i < encoded.length; ) {
@@ -1877,8 +1886,10 @@ export class Vault {
    *   percent-encoded in that path; an encoded name that would exceed a path
    *   component is shortened to a bounded prefix plus a digest of the full
    *   original basename, so the copy is always addressable and still bound to
-   *   its source (L4-01). The stored name is not promised to decode back to the
-   *   original one. Every other basename is stored unchanged.
+   *   its source (L4-01). Such a stored basename is at most
+   *   {@link MAX_RECOVERY_BASENAME_BYTES} bytes and always ends in `.md`. The
+   *   stored name is not promised to decode back to the original one. Every
+   *   other basename is stored unchanged.
    * @throws {Error} If the vault is read-only, the original snapshot path is
    *   excluded, the derived path is not an enquire-rollback path, the recovery
    *   root is not a real directory, or the exclusive write fails.

@@ -314,7 +314,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     "fts-persistence-coordination.test.ts",
     { count: 1, sha256: "713c5e208f8b73dbe4423916973e77f95b6de5ecdf50ddf6ddd4d3778925c71d" }
   ],
-  ["fts5.test.ts", { count: 5, sha256: "84a8d2f83cc5f29b0137f322c8d4a4092f33800bf503d12f202d0c65996b3ac9" }],
+  ["fts5.test.ts", { count: 5, sha256: "82dcf866b15907f0446f036f2d4e163246e3ba43835a28b2e06c14502bc9376f" }],
   ["http-transport.test.ts", { count: 1, sha256: "4a199f3e843d763b7dcd9c1ea40088b3d91ca045b7c7ef6b44cec38fda3cbe5c" }],
   [
     "hnsw-sync-critical-section.test.ts",
@@ -1051,8 +1051,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "d2d4751061087305b4b125064d6330b3a4e9ff28f618c93d06ed5a9e42438bd4"
   ],
   ["embedding index extension mapping", "0bead276f0cf7d3c7d4cfb2fd8e457bde17de0220c23ef2ac8e67776903b89ea"],
-  ["FTS route slug normalization", "ea8543524029a5da3fb8a842af33a06f8339de40594dbfe8713e530ab4e70633"],
-  ["FTS shadow schema fixture extension", "7a88e8942b8ee0246a10efa1ffc525660541c3438c989c59dfa99aaa1157bb93"],
+  ["FTS route slug normalization", "27bd82f1f0e9fc8cae22e4a45a3c6b0f92c712dfc7c5707c800f215001f3ecf0"],
+  ["FTS shadow schema fixture extension", "5fa1c65e302855c82120f3b4e1b02f10274958f458364ff0d236435c7a351068"],
   [
     "watcher existence-guard whitespace normalization",
     "2e02b86949da126f4b7df90da07e0f01b4a1f40628ae8223f6e401ee10d7af24"

@@ -80,54 +80,6 @@ function decodesAsUtf8(bytes: Buffer): boolean {
 }
 
 /**
- * Refuse a snapshot-derived write when the target no longer holds the bytes
- * the plan was computed from (L4-04).
- *
- * The bulk tools plan from content they read once and publish later. An
- * out-of-process writer — Obsidian, a sync service, another server — can save
- * the same note in between, and an unconditional `overwrite: true` would
- * silently discard that edit. The comparison is on exact bytes, so it does not
- * depend on timestamp granularity.
- *
- * G-01 — byte inequality has two very different causes, and the message names
- * the one that applies. A file that is not valid UTF-8 can never re-encode to
- * the bytes the plan read, so before this distinction such a file was reported
- * as "changed on disk" with a re-run advice that could never succeed. It is now
- * reported as what it is: the tool rewrites UTF-8 text only, and rewriting this
- * file would change its bytes, so nothing is written to it.
- *
- * @param vault - The vault to read from.
- * @param relPath - Vault-relative path the plan intends to overwrite.
- * @param expected - Bytes the plan read from this path.
- * @throws {Error} When the path no longer holds exactly `expected`, or when it
- *   is not valid UTF-8 and therefore cannot be rewritten losslessly.
- */
-export async function assertSnapshotStillCurrent(
-  vault: Vault,
-  relPath: string,
-  expected: string | Buffer
-): Promise<void> {
-  const current = await readSnapshotTargetBytes(vault, relPath);
-  const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
-  if (current !== null && current.equals(expectedBytes)) return;
-  if (
-    current !== null &&
-    !Buffer.isBuffer(expected) &&
-    !decodesAsUtf8(current) &&
-    current.toString("utf8") === expected
-  ) {
-    throw new Error(
-      `Refusing to overwrite ${relPath} — it is not valid UTF-8, and this tool rewrites UTF-8 text only; ` +
-        `rewriting it would change its bytes. Nothing was written to it. Convert the file to UTF-8 by hand first.`
-    );
-  }
-  throw new Error(
-    `Refusing to overwrite ${relPath} — it changed on disk after this operation read it; ` +
-      `nothing was written to it. Re-run the operation to plan from its current content.`
-  );
-}
-
-/**
  * A rollback snapshot must address exactly the file it was captured from.
  *
  * `Vault.writeNoteContent` normalizes the path it is handed — it trims it
@@ -235,6 +187,58 @@ function throwCancelledAfterRollback(operation: string, signal: AbortSignal | un
     );
   }
   throw new WriteRequestAbortedError(`${operation}: request cancelled; committed changes rolled back`, signal?.reason);
+}
+
+// Kept after the rollback helpers on purpose: the K-3 structural scan derives an
+// exported fn's body as "signature → next top-level export", so a read-only
+// guard placed above the non-exported rollback helpers would be attributed
+// their vault write call and be reported as an untracked write handler.
+/**
+ * Refuse a snapshot-derived write when the target no longer holds the bytes
+ * the plan was computed from (L4-04).
+ *
+ * The bulk tools plan from content they read once and publish later. An
+ * out-of-process writer — Obsidian, a sync service, another server — can save
+ * the same note in between, and an unconditional `overwrite: true` would
+ * silently discard that edit. The comparison is on exact bytes, so it does not
+ * depend on timestamp granularity.
+ *
+ * G-01 — byte inequality has two very different causes, and the message names
+ * the one that applies. A file that is not valid UTF-8 can never re-encode to
+ * the bytes the plan read, so before this distinction such a file was reported
+ * as "changed on disk" with a re-run advice that could never succeed. It is now
+ * reported as what it is: the tool rewrites UTF-8 text only, and rewriting this
+ * file would change its bytes, so nothing is written to it.
+ *
+ * @param vault - The vault to read from.
+ * @param relPath - Vault-relative path the plan intends to overwrite.
+ * @param expected - Bytes the plan read from this path.
+ * @throws {Error} When the path no longer holds exactly `expected`, or when it
+ *   is not valid UTF-8 and therefore cannot be rewritten losslessly.
+ */
+export async function assertSnapshotStillCurrent(
+  vault: Vault,
+  relPath: string,
+  expected: string | Buffer
+): Promise<void> {
+  const current = await readSnapshotTargetBytes(vault, relPath);
+  const expectedBytes = Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8");
+  if (current !== null && current.equals(expectedBytes)) return;
+  if (
+    current !== null &&
+    !Buffer.isBuffer(expected) &&
+    !decodesAsUtf8(current) &&
+    current.toString("utf8") === expected
+  ) {
+    throw new Error(
+      `Refusing to overwrite ${relPath} — it is not valid UTF-8, and this tool rewrites UTF-8 text only; ` +
+        `rewriting it would change its bytes. Nothing was written to it. Convert the file to UTF-8 by hand first.`
+    );
+  }
+  throw new Error(
+    `Refusing to overwrite ${relPath} — it changed on disk after this operation read it; ` +
+      `nothing was written to it. Re-run the operation to plan from its current content.`
+  );
 }
 
 /**
@@ -1022,8 +1026,11 @@ export interface FrontmatterSetArgs {
  *   was read, so it is refused), the resolved path is not canonical — a
  *   name with leading or trailing whitespace is not the path of the file
  *   that was read, and writing it would land on a different file, so it is
- *   refused — or the note's frontmatter block is never closed (the rest of
- *   the file would be replaced by the new block, so the edit is refused).
+ *   refused — the note's frontmatter block is never closed (the rest of
+ *   the file would be replaced by the new block, so the edit is refused) —
+ *   or the note changed on disk after this operation read it, or is no
+ *   longer valid UTF-8: the whole document is rewritten from the content
+ *   read once, so nothing is written and the caller must re-run (L4-04).
  * @example
  * ```ts
  * // Mark a draft as published, set a date, delete a stale key

@@ -1289,7 +1289,11 @@ const CHAT_THREAD_TITLE_RE = /^## Chat: (.+?)\s*$/m;
  * @throws {Error} If `note_path` or `content` is empty, `role` is not
  *   a valid value, or `note_path` is not canonical — a name with leading
  *   or trailing whitespace is not the path of the file that was read, and
- *   writing it would land on a different file, so it is refused.
+ *   writing it would land on a different file, so it is refused. When the
+ *   thread already exists it is also refused if its content changed on disk
+ *   after this operation read it, or is no longer valid UTF-8: the thread is
+ *   rewritten from the content read once, so nothing is written and the
+ *   caller must re-run (L4-04).
  * @example
  * ```ts
  * await chatThreadAppend(vault, {

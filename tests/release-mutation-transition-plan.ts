@@ -310,7 +310,7 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   },
   "release.m662": {
     caseNodeSha256: "d4ab24adba66307a373666d3ec737c564cab1ba2ddca7a45339be12eb9e48dfc",
-    logicalProjectionSha256: "08f7c7a23c8d98f322eba339adc296556232ffa711583831bc0f4023194fcc70",
+    logicalProjectionSha256: "2b8b25b255839eb9c9efc0c4bee7f4da3afaa0cc0b38d438570b9fad3f400a1b",
     nodeSha256: "b1ec1b3f8761a1d9aaa15077fdfa117ea26240d2247b60cb2cec90e9ddb4a9bd"
   },
   "release.m663": {
@@ -320,7 +320,7 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   },
   "release.m664": {
     caseNodeSha256: "d4ab24adba66307a373666d3ec737c564cab1ba2ddca7a45339be12eb9e48dfc",
-    logicalProjectionSha256: "adf0b08089de3b20aa55f3e8d21c8ee598e3a7e1c65c6a9264e5e10b9771d598",
+    logicalProjectionSha256: "7cb8a33621cac7a58a40ed1521314f003e0af18225996823cceb91499a38a800",
     nodeSha256: "35cc85f24f1bb4fcc56d5c1a9dad6332d73a86a8f84717378f2084070039fe67"
   },
   "release.m665": {
@@ -330,7 +330,7 @@ const RELEASE_MUTATION_V3_SUCCESSOR_TARGET_WITNESSES: Readonly<
   },
   "release.m666": {
     caseNodeSha256: "d4ab24adba66307a373666d3ec737c564cab1ba2ddca7a45339be12eb9e48dfc",
-    logicalProjectionSha256: "6188f250461af0e901c1b14471fc6f347d754c7b278a802cf997aadf26b2f457",
+    logicalProjectionSha256: "c09a0d0451c56970f82d33784326589f8fb6242e4722ab85d1b4111928548e67",
     nodeSha256: "b5b0ec694663b025c288c49c8254f5ec9abd9f8ac24d05225e6842aa0317b6da"
   },
   "release.m667": {

@@ -67,7 +67,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:7f2f2986eb158994ec66c45e70d85d62545b1f5803797287bcd735cda9be2abd",
-        "to": "sha256:59a0b5799ae17f57d6cd6450a2754220a42d4aa2346e94649fd96582637cad26"
+        "to": "sha256:d1146dc89f7a757a334547d60d2c24191d92feede5cdb092fa90e08050b0801e"
       }
     },
     {
@@ -78,7 +78,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:21a5263ce68c6bb3055324205f1c514309f93e52d16bf6f971730ad4b170a591",
-        "to": "sha256:b73a3cf4b9d08b5c9e03fb2d663f8670a87d4df51cd9a73e0bb4abd60bdfe710"
+        "to": "sha256:872e5c73a6479a211983be5351ab9ed1bfa3a023960e7e2b760b6dbf55168867"
       }
     },
     {
@@ -199,7 +199,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:ccccb48bf5cf1d24ae9c64d4bb8eac7b7ded90fcbb7453dbb72b3dea981e12ea",
-        "to": "sha256:4ea647b61c1990b0cb168467cb5e7776dd75a100ca520de71cfe6b47b1eb9371"
+        "to": "sha256:0439d2c1a09ba225db2be22652566b8d7b1c2c8042392822fd9e96cab060b011"
       }
     },
     {

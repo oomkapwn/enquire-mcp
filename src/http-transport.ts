@@ -879,9 +879,7 @@ export function createSessionRegistry(
         // leaves effects on disk, so teardown reports it instead of implying
         // every persistent mutation completed or was restored.
         if ((s.writeTracker.lastAbort?.rollbackFailed ?? 0) > 0) {
-          process.stderr.write(
-            "enquire http: a cancelled batch write did not roll back; its effects remain on disk\n"
-          );
+          process.stderr.write("enquire http: a cancelled batch write did not roll back; its effects remain on disk\n");
         }
       }
       // Close everything regardless — best-effort. After timeoutMs an

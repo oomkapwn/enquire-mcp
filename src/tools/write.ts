@@ -139,8 +139,7 @@ async function restoreNoteSnapshots(vault: Vault, snapshots: readonly NoteSnapsh
         const unchanged =
           expected === null
             ? current === null
-            : current !== null &&
-              current.equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8"));
+            : current?.equals(Buffer.isBuffer(expected) ? expected : Buffer.from(expected, "utf8"));
         if (!unchanged) {
           throw new Error("the file changed on disk after this operation wrote it (external edit)");
         }

@@ -237,8 +237,8 @@ const ABS_PATH_SHARED_WRITE_DELEGATE_MUTATIONS = [
   },
   {
     helper: "replaceExactly",
-    label: "binary rollback forced-overwrite delegate",
-    needle: "return this.writeNoteContent(relPath, content, { overwrite: true });",
+    label: "binary rollback conditional-overwrite delegate",
+    needle: "return this.writeNoteContent(relPath, content, { overwrite: opts.exclusive !== true });",
     replacement: "return this.writeNoteContent(relPath, content, { overwrite: false });",
     sourceIdentifier: "realVault"
   }
@@ -314,7 +314,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     "fts-persistence-coordination.test.ts",
     { count: 1, sha256: "713c5e208f8b73dbe4423916973e77f95b6de5ecdf50ddf6ddd4d3778925c71d" }
   ],
-  ["fts5.test.ts", { count: 5, sha256: "82dcf866b15907f0446f036f2d4e163246e3ba43835a28b2e06c14502bc9376f" }],
+  ["fts5.test.ts", { count: 5, sha256: "694b3106c961f105f5f3d9256cd601a9d5fe1caa0f2224d3071a4e9536aa3ee9" }],
   ["http-transport.test.ts", { count: 1, sha256: "4a199f3e843d763b7dcd9c1ea40088b3d91ca045b7c7ef6b44cec38fda3cbe5c" }],
   [
     "hnsw-sync-critical-section.test.ts",
@@ -331,7 +331,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ["jsonld.test.ts", { count: 11, sha256: "6f69b9f74c7d3aeabb217046d01bd74b2936ff673f828012a233ed93f0f83513" }],
   [
     "meta-invariant-coverage.test.ts",
-    { count: 57, sha256: "3b85226a429e5b6a5d8bdc5decd636bc90336709472e3d1fe8644e749a08935d" }
+    { count: 57, sha256: "76de0dc8d650a788aba10287eee36c7d054fbc5c2a48a4c66137087748eb52de" }
   ],
   [
     "no-internal-imports.test.ts",
@@ -1051,8 +1051,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "d2d4751061087305b4b125064d6330b3a4e9ff28f618c93d06ed5a9e42438bd4"
   ],
   ["embedding index extension mapping", "0bead276f0cf7d3c7d4cfb2fd8e457bde17de0220c23ef2ac8e67776903b89ea"],
-  ["FTS route slug normalization", "27bd82f1f0e9fc8cae22e4a45a3c6b0f92c712dfc7c5707c800f215001f3ecf0"],
-  ["FTS shadow schema fixture extension", "5fa1c65e302855c82120f3b4e1b02f10274958f458364ff0d236435c7a351068"],
+  ["FTS route slug normalization", "65bc8ac755785dc0a73575f12eee06f8f1e5baf357c2da0ec250192f36f99c44"],
+  ["FTS shadow schema fixture extension", "57722375b0192d0dd7538f97a08899baa121b5e8a703b1b3d563e9fef5c5c6b7"],
   [
     "watcher existence-guard whitespace normalization",
     "2e02b86949da126f4b7df90da07e0f01b4a1f40628ae8223f6e401ee10d7af24"

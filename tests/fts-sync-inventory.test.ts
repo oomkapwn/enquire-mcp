@@ -7,7 +7,10 @@ import {
   type Vault
 } from "../src/vault.js";
 
-function fakeVault(receipt: BoundedFileListing, ownRoot = "/vault-a"): {
+function fakeVault(
+  receipt: BoundedFileListing,
+  ownRoot = "/vault-a"
+): {
   vault: Vault;
   list: ReturnType<typeof vi.fn>;
 } {
@@ -24,7 +27,10 @@ function fakeVault(receipt: BoundedFileListing, ownRoot = "/vault-a"): {
   };
 }
 
-function fakeIndex(retainedPath: string, vaultRoot = "/vault-a"): {
+function fakeIndex(
+  retainedPath: string,
+  vaultRoot = "/vault-a"
+): {
   index: FtsIndex;
   retained: Set<string>;
   diff: ReturnType<typeof vi.fn>;

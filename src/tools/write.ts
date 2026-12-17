@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { advanceFence, type FenceState } from "../fence.js";
-import { hasUnterminatedFrontmatterBlock, parseFrontmatter, stringifyFrontmatter } from "../frontmatter.js";
+import {
+  hasUnterminatedFrontmatterBlock,
+  parseFrontmatter,
+  stringifyFrontmatter,
+  stringifyFrontmatterPreservingComments
+} from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
 import { resolvePeriodicNoteName } from "../periodic.js";
 import type { FileEntry, Vault } from "../vault.js";
@@ -413,6 +418,11 @@ export interface RenameNoteResult {
  * out-of-process edit intervened, so an intervening edit is reported instead
  * of being silently overwritten. The residual window is the one between that
  * verification and the write itself.
+ * L4-08 — backlink and self-reference rewrites now replace only the source
+ * span the parser admitted for each link (`sourceStart` / `sourceEnd`), so
+ * matching text inside inline code, in a YAML frontmatter value, or in a prose
+ * example stays verbatim. A link to the renamed note whose span cannot be
+ * located exactly refuses the rename before any write.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -434,8 +444,9 @@ export interface RenameNoteResult {
  * @throws {Error} If source doesn't exist, the source is a symlink, a distinct
  *   destination exists and
  *   `overwrite` is false, source equals destination, destination is a distinct
- *   hardlink, destination identity is unproven or changed, or destination is
- *   privacy-excluded.
+ *   hardlink, destination identity is unproven or changed, destination is
+ *   privacy-excluded, or a link to the renamed note cannot be located exactly
+ *   in a file that references it (L4-08).
  * @throws {VaultPathError} If either path resolves outside the vault.
  * @example
  * ```ts
@@ -554,29 +565,53 @@ export async function renameNote(
     if (isDest && !isSource) continue;
     const { content, parsed } = await vault.readNote(e.absPath, e.mtimeMs);
 
-    // Find every wikilink + embed whose target resolves to fromAbs. Group by
-    // raw inner text — multiple identical literals in the same file rewrite
-    // together.
-    const oldRawsToNew = new Map<string, { kind: "wikilink" | "embed"; newRaw: string }>();
-    const candidates: Array<{ raw: string; target: string; kind: "wikilink" | "embed" }> = [
-      ...parsed.wikilinks.map((l) => ({ raw: l.raw, target: l.target, kind: "wikilink" as const })),
-      ...parsed.embeds.map((l) => ({ raw: l.raw, target: l.target, kind: "embed" as const }))
+    // Find every wikilink + embed whose target resolves to fromAbs, and plan a
+    // rewrite for exactly the source span the parser admitted for each one.
+    // L4-08 — the previous literal search replaced every occurrence outside
+    // fenced code blocks, so matching text inside inline code, in a YAML
+    // frontmatter value, or in a prose example the parser never admitted as a
+    // link was rewritten too. Only admitted spans are rewritten now, and a
+    // span that no longer holds its own link source refuses the whole rename
+    // before a single byte is written.
+    const candidates: AdmittedLinkCandidate[] = [
+      ...parsed.wikilinks.map((l) => ({
+        raw: l.raw,
+        target: l.target,
+        kind: "wikilink" as const,
+        sourceStart: l.sourceStart,
+        sourceEnd: l.sourceEnd
+      })),
+      ...parsed.embeds.map((l) => ({
+        raw: l.raw,
+        target: l.target,
+        kind: "embed" as const,
+        sourceStart: l.sourceStart,
+        sourceEnd: l.sourceEnd
+      }))
     ];
+    // One resolution per distinct raw inner text (the raw determines the
+    // target), then one admitted span per occurrence.
+    const newRawByRaw = new Map<string, string>();
+    const rewrites: LinkSpanRewrite[] = [];
     for (const c of candidates) {
-      if (oldRawsToNew.has(c.raw)) continue; // already mapped
-      const m = findBestMatch(entries, c.target, e.relPath);
-      if (!m || m.absPath !== fromAbs) continue;
-      const newRaw = rewriteRawTarget(c.raw, c.target, newBasename, newDir);
-      if (newRaw === c.raw) continue; // already correct (e.g., basename happened to match)
-      oldRawsToNew.set(c.raw, { kind: c.kind, newRaw });
+      let newRaw = newRawByRaw.get(c.raw);
+      if (newRaw === undefined) {
+        const m = findBestMatch(entries, c.target, e.relPath);
+        newRaw = m && m.absPath === fromAbs ? rewriteRawTarget(c.raw, c.target, newBasename, newDir) : c.raw;
+        newRawByRaw.set(c.raw, newRaw);
+      }
+      if (newRaw === c.raw) continue; // another note's link, or already correct
+      const span = admittedLinkSpan(content, c, e.relPath);
+      rewrites.push({
+        start: span.start,
+        end: span.end,
+        replacement: `${c.kind === "embed" ? "![[" : "[["}${newRaw}]]`
+      });
     }
 
-    if (oldRawsToNew.size === 0) continue;
+    if (rewrites.length === 0) continue;
 
-    // Apply the replacements with a code-fence-aware line walker so wikilinks
-    // inside ``` / ~~~ blocks (which the parser ignores) stay verbatim.
-    const { content: newContent, count } = rewriteOutsideCodeFences(content, oldRawsToNew);
-    if (count === 0) continue;
+    const { content: newContent, count } = spliceLinkSpanRewrites(content, rewrites, e.relPath);
 
     // v4.0.0-rc.8 (FA-01 re-sweep, forward direction) — a peer whose on-disk name is
     // not the canonical form the write path resolves (e.g. a leading-space ` Dest.md`)
@@ -1016,6 +1051,12 @@ export interface FrontmatterSetArgs {
  * already matches) are skipped — the response still reports the empty diff.
  * WRITE TOOL — only registered with `--enable-write`.
  *
+ * L4-07 — a canonical dump drops every author comment, so a note whose
+ * frontmatter block carries comments is rebuilt by
+ * `stringifyFrontmatterPreservingComments`, which keeps the same canonical data
+ * and re-attaches the block's real comments. When those comments cannot be
+ * preserved verifiably the edit is REFUSED and nothing is written.
+ *
  * @param vault - The vault. Must allow writes.
  * @param args - {@link FrontmatterSetArgs}. `set` must be non-empty.
  * @returns `{ path, changed_keys, before, after, dry_run }` — `before`
@@ -1028,8 +1069,9 @@ export interface FrontmatterSetArgs {
  *   that was read, and writing it would land on a different file, so it is
  *   refused — the note's frontmatter block is never closed (the rest of
  *   the file would be replaced by the new block, so the edit is refused) —
- *   or the note changed on disk after this operation read it, or is no
- *   longer valid UTF-8: the whole document is rewritten from the content
+ *   the block's comments cannot be preserved verifiably (L4-07, nothing is
+ *   written) — or the note changed on disk after this operation read it, or is
+ *   no longer valid UTF-8: the whole document is rewritten from the content
  *   read once, so nothing is written and the caller must re-run (L4-04).
  * @example
  * ```ts
@@ -1138,7 +1180,14 @@ export async function frontmatterSet(
     return { path: target.relPath, changed_keys: changed, before, after, dry_run: args.dry_run === true };
   }
   // Round-trip via the shared frontmatter serializer — same writer pattern as createNote.
-  let newDoc = stringifyFrontmatter(note.parsed.body, after);
+  // L4-07 — the canonical dump drops every author comment, so a block that carries
+  // comments is rebuilt by the comment-preserving serializer instead. It returns
+  // `null` for a block without comments (the canonical writer below stays
+  // authoritative there) and THROWS when the comments cannot be preserved
+  // verifiably, so that refusal writes nothing.
+  let newDoc =
+    stringifyFrontmatterPreservingComments(note.content, note.parsed.body, after) ??
+    stringifyFrontmatter(note.parsed.body, after);
   // v3.10.0-rc.48 (roundtrip-serialization-fidelity) — `stringifyFrontmatter` always
   // appends a trailing "\n" to the body (the behavior ported from gray-matter). The parser's `.body`
   // faithfully preserves the original body's trailing-newline state, so if the body had NO
@@ -1524,6 +1573,96 @@ export function rewriteRawTarget(raw: string, oldTarget: string, newBasename: st
   return `${newTargetBare}${suffix}`;
 }
 
+/** One parser-admitted link occurrence the rename planner may rewrite. */
+interface AdmittedLinkCandidate {
+  raw: string;
+  target: string;
+  kind: "wikilink" | "embed";
+  sourceStart: number | undefined;
+  sourceEnd: number | undefined;
+}
+
+/** One exact source span to replace, with the text that replaces it. */
+interface LinkSpanRewrite {
+  start: number;
+  end: number;
+  replacement: string;
+}
+
+/**
+ * Exact source span of one parser-admitted link, or a refusal.
+ *
+ * L4-08 — a rewrite may replace only the bytes the parser admitted for that
+ * link (`sourceStart` / `sourceEnd`), never whatever a literal search finds.
+ * The canonical parser masks inline code inside a payload while preserving
+ * offsets, so its `raw` can differ from the source bytes; a span that does not
+ * hold exactly this link's source text is therefore not rewritable, and the
+ * rename refuses before any write instead of editing the wrong bytes or
+ * silently leaving a stale backlink behind.
+ *
+ * @param content - Full file content the span offsets index into.
+ * @param candidate - One parsed wikilink / embed occurrence.
+ * @param relPath - Vault-relative path named in the refusal.
+ * @returns The half-open `[start, end)` span of this link in `content`.
+ * @throws {Error} When the span is missing, out of range, does not hold
+ *   exactly this link's source text, or a wikilink span is preceded by `!`
+ *   in the source (the parser classified the kind from masked text, so the
+ *   kind is not proven there).
+ */
+function admittedLinkSpan(
+  content: string,
+  candidate: AdmittedLinkCandidate,
+  relPath: string
+): { start: number; end: number } {
+  const expected = `${candidate.kind === "embed" ? "![[" : "[["}${candidate.raw}]]`;
+  const { sourceStart, sourceEnd } = candidate;
+  if (
+    typeof sourceStart !== "number" ||
+    typeof sourceEnd !== "number" ||
+    !Number.isSafeInteger(sourceStart) ||
+    !Number.isSafeInteger(sourceEnd) ||
+    sourceStart < 0 ||
+    sourceEnd <= sourceStart ||
+    sourceEnd > content.length ||
+    content.slice(sourceStart, sourceEnd) !== expected ||
+    (candidate.kind === "wikilink" && sourceStart > 0 && content[sourceStart - 1] === "!")
+  ) {
+    throw new Error(
+      `Refusing to rename — a link to the renamed note could not be located exactly in ${relPath}: ${expected}. ` +
+        `Fix that link by hand, then retry.`
+    );
+  }
+  return { start: sourceStart, end: sourceEnd };
+}
+
+/**
+ * Apply exact link-span rewrites to `content`.
+ *
+ * @param content - Full file content.
+ * @param rewrites - Spans to replace, in any order; they must not overlap.
+ * @param relPath - Vault-relative path named in the refusal.
+ * @returns The rewritten content and the number of spans replaced.
+ * @throws {Error} When two spans overlap.
+ */
+function spliceLinkSpanRewrites(
+  content: string,
+  rewrites: readonly LinkSpanRewrite[],
+  relPath: string
+): { content: string; count: number } {
+  const ordered = [...rewrites].sort((left, right) => left.start - right.start);
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const rewrite of ordered) {
+    if (rewrite.start < cursor) {
+      throw new Error(`Refusing to rename — overlapping link spans in ${relPath}`);
+    }
+    parts.push(content.slice(cursor, rewrite.start), rewrite.replacement);
+    cursor = rewrite.end;
+  }
+  parts.push(content.slice(cursor));
+  return { content: parts.join(""), count: ordered.length };
+}
+
 /**
  * Walk file content line-by-line and rewrite wikilink / embed literals
  * outside fenced code blocks.
@@ -1531,7 +1670,11 @@ export function rewriteRawTarget(raw: string, oldTarget: string, newBasename: st
  * Toggles `inFence` at any line opening or closing a ` ``` ` or `~~~`
  * block; lines inside a fence are passed through verbatim. Outside fences,
  * each entry in `oldRawsToNew` produces a `[[old]]` → `[[new]]` or
- * `![[old]]` → `![[new]]` rewrite (per `kind`). Used by {@link renameNote}.
+ * `![[old]]` → `![[new]]` rewrite (per `kind`). No production caller since
+ * L4-08: {@link renameNote} rewrites only parser-admitted link spans, because
+ * a literal search also rewrites matching text inside inline code and YAML
+ * frontmatter. Retained as the exported literal rewriter its fence and
+ * line-terminator controls pin.
  *
  * @internal
  * @param content - Full file content.
@@ -2081,6 +2224,34 @@ function isMarkdownPath(candidate: string): boolean {
 }
 
 /**
+ * Resolve one basename title for a WRITE caller: the single note that has it,
+ * or `null` when none does.
+ *
+ * L4-06 — every alias-shaped fallback on the write side (a literal title, a
+ * folder-less periodic basename, the legacy `today` / `weekly` / `monthly`
+ * alias) resolves through this one rule. `Vault.findByTitle` returns the first
+ * walk-order match, so before this the legacy alias could hand a write the
+ * wrong same-basename note whenever the configured periodic path did not exist.
+ *
+ * @param vault - The vault.
+ * @param title - Title without `.md` (case-insensitive basename match).
+ * @returns The single matching entry, or `null` when no note has that basename.
+ * @throws {Error} When more than one note shares the basename.
+ */
+async function findWriteTargetByTitle(vault: Vault, title: string): Promise<FileEntry | null> {
+  const all = await vault.findAllByTitle(title);
+  if (all.length > 1) {
+    const shown = all.slice(0, 8);
+    const candidates = shown.map((e) => e.relPath).join(", ");
+    throw new Error(
+      `Ambiguous title "${title}" — ${all.length} notes share that basename: ${candidates}. ` +
+        `Pass an explicit \`path\` argument instead (e.g. \`path: "${all[0]?.relPath ?? "..."}"\` for the first match).`
+    );
+  }
+  return all[0] ?? null;
+}
+
+/**
  * Resolve a note target by either `path` or `title`, with periodic-alias and
  * fuzzy-suggestion fallbacks.
  *
@@ -2099,7 +2270,8 @@ function isMarkdownPath(candidate: string): boolean {
  *   both are set, `path` takes precedence.
  * @returns A `FileEntry` pointing at the resolved file on disk.
  * @throws {Error} If neither is set, or no note matches (with did-you-mean
- *   hints in the message).
+ *   hints in the message), or — for a write caller — more than one note
+ *   shares the basename an alias fallback resolved to.
  * @throws {VaultPathError} If `path` traverses outside the vault.
  * @example
  * ```ts
@@ -2144,6 +2316,13 @@ function isMarkdownPath(candidate: string): boolean {
  * `Refusing to write — the target path is not canonical` refusal reaches the
  * caller instead of being preempted here. Read callers keep the historical
  * raw classification.
+ *
+ * L4-06 — every alias-shaped fallback (literal title, folder-less periodic
+ * basename, legacy `today` / `weekly` / `monthly` alias) resolves through one
+ * ambiguity rule for write callers, and a configured periodic FOLDER ends
+ * resolution on a miss instead of falling through to the basename-wide legacy
+ * alias. Before this, a write whose configured periodic path did not exist
+ * could land in the first same-basename note anywhere in the vault.
  */
 export async function resolveTarget(
   vault: Vault,
@@ -2251,29 +2430,22 @@ export async function resolveTarget(
     // permissive behavior because they don't mutate — returning a
     // single best-effort match is what users expect for read APIs.
     // Write callers pass `opts.strictOnAmbiguousTitle: true`.
-    if (opts.strictOnAmbiguousTitle === true) {
-      const literalAll = await vault.findAllByTitle(args.title);
-      if (literalAll.length > 1) {
-        const candidates = literalAll
-          .slice(0, 8)
-          .map((e) => e.relPath)
-          .join(", ");
-        throw new Error(
-          `Ambiguous title "${args.title}" — ${literalAll.length} notes share that basename: ${candidates}. ` +
-            `Pass an explicit \`path\` argument instead (e.g. \`path: "${literalAll[0]?.relPath ?? "..."}"\` for the first match).`
-        );
-      }
-      const literal = literalAll[0] ?? null;
-      if (literal) return accept(literal);
-    } else {
-      const literal = await vault.findByTitle(args.title);
-      if (literal) return accept(literal);
-    }
+    // L4-06 — the same ambiguity rule now governs EVERY alias-shaped fallback
+    // below, not only this literal branch.
+    const strictTitle = opts.strictOnAmbiguousTitle === true;
+    const literal = await (strictTitle ? findWriteTargetByTitle(vault, args.title) : vault.findByTitle(args.title));
+    if (literal) return accept(literal);
     // v1.10: try the user's Daily / Periodic Notes plugin config first. The
     // user may have configured `Daily Notes/YYYY-MM-DD` or a custom format —
     // honor that before the v0.11 hard-coded defaults.
     const periodicConfig = await vault.getPeriodicConfig();
     const periodicResolved = resolvePeriodicNoteName(args.title, periodicConfig);
+    // L4-06 — a configured periodic FOLDER ends resolution on a miss. The
+    // legacy alias below resolves by BASENAME anywhere in the vault, which is
+    // the very hazard the v2.0.0-beta.2 P1 fix closed for the basename
+    // fallback: it would hand a write (or a read) a note the user never
+    // configured, and a write caller would then mutate that foreign note.
+    let periodicFolderConfigured = false;
     if (periodicResolved) {
       // The user's config produced a vault-relative path stem. Look it up by
       // path (with .md appended); if THAT misses, fall back to basename match
@@ -2310,17 +2482,26 @@ export async function resolveTarget(
       // file named `2026-05-08.md`, basename match would surface that
       // unrelated note as "today".
       const periodicHasFolder = periodicResolved.relPath.includes("/");
-      if (!periodicHasFolder) {
-        const basenameMatch = await vault.findByTitle(path.basename(periodicResolved.relPath));
+      if (periodicHasFolder) {
+        periodicFolderConfigured = true;
+      } else {
+        const basenameTitle = path.basename(periodicResolved.relPath);
+        const basenameMatch = strictTitle
+          ? await findWriteTargetByTitle(vault, basenameTitle)
+          : await vault.findByTitle(basenameTitle);
         if (basenameMatch) return accept(basenameMatch);
       }
     }
     // Last-resort: legacy v0.11 hard-coded alias resolver, in case the user
     // has neither plugin configured but expects the default formats to work.
-    const aliased = resolvePeriodicAlias(args.title);
-    if (aliased) {
-      const aliasMatch = await vault.findByTitle(aliased);
-      if (aliasMatch) return accept(aliasMatch);
+    if (!periodicFolderConfigured) {
+      const aliased = resolvePeriodicAlias(args.title);
+      if (aliased) {
+        const aliasMatch = strictTitle
+          ? await findWriteTargetByTitle(vault, aliased)
+          : await vault.findByTitle(aliased);
+        if (aliasMatch) return accept(aliasMatch);
+      }
     }
     const suggestions = await suggestSimilar(vault, args.title);
     const hint = suggestions.length ? `. Did you mean: ${suggestions.join(", ")}?` : "";

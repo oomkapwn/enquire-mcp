@@ -55,6 +55,12 @@
 // not a behavior change from the migration. On a throw, callers (`parseNote`) fall back
 // to treating the whole file as body — the frontmatter TEXT is still indexed/searchable
 // (no data loss), it just isn't parsed into structured `data`. Pinned in tests.
+//
+// COMMENTS (L4-07) — `stringifyFrontmatter` re-emits the whole block from a canonical dump and
+// drops every comment, so a `frontmatter_set` edit silently deleted author comments.
+// `stringifyFrontmatterPreservingComments` rebuilds that same canonical dump and re-attaches the
+// block's REAL comments (each comment-looking occurrence is classified by re-parsing the block
+// without it), or refuses without writing when that cannot be verified.
 
 import { dump, load } from "js-yaml";
 
@@ -293,4 +299,380 @@ export function stringifyFrontmatter(content: string, data: Record<string, unkno
   const dumped = dump(normalizeDateOnly(data) as Record<string, unknown>).trim();
   const block = dumped !== "{}" ? withNewline(OPEN) + withNewline(dumped) + withNewline(OPEN) : "";
   return block + withNewline(content);
+}
+
+/** One comment occurrence collected from a raw frontmatter block. */
+interface FrontmatterComment {
+  /** Comment text with surrounding whitespace removed; always starts with `#`. */
+  text: string;
+  /** Top-level key it was attached to, or `null` when it belongs to no key. */
+  key: string | null;
+  /** True when it followed that key's line instead of preceding it. */
+  trailing: boolean;
+  /** Position in the original block, so re-emitted comments keep their order. */
+  seq: number;
+}
+
+/** A column-0 `key:` / `key: value` logical line (a quoted key is unquoted by {@link unquoteYamlKey}). */
+const TOP_LEVEL_KEY_RE = /^([^\s#][^:]*):(?:\s|$)/;
+
+/** One logical line of a raw frontmatter block. */
+interface BlockLine {
+  /** The line without its terminator. */
+  text: string;
+  /** The line exactly as it appears in the block, terminator included. */
+  raw: string;
+}
+
+/** Hard ceiling on a frontmatter block whose comments the rebuild preserves. */
+const MAX_COMMENT_BLOCK_CHARS = 64 * 1024;
+
+/** Hard ceiling on comment-looking occurrences one block may classify (one YAML parse each). */
+const MAX_CLASSIFIED_COMMENTS = 64;
+
+/** Split `block` into logical lines, each keeping its terminator. */
+function blockLogicalLines(block: string): BlockLine[] {
+  const lines: BlockLine[] = [];
+  let start = 0;
+  while (start < block.length) {
+    const line = logicalLineAt(block, start);
+    const next = line.next <= start ? block.length : line.next;
+    lines.push({ text: block.slice(start, line.textEnd), raw: block.slice(start, next) });
+    start = next;
+  }
+  return lines;
+}
+
+/** Logical line texts of `block`, each without its terminator. */
+function blockLines(block: string): string[] {
+  return blockLogicalLines(block).map((line) => line.text);
+}
+
+/** Strip a plain YAML key's surrounding quotes; a wrong result only moves a comment to the block footer. */
+function unquoteYamlKey(captured: string): string {
+  if (captured.length >= 2 && captured.startsWith('"') && captured.endsWith('"')) {
+    return captured.slice(1, -1).split('\\"').join('"').split("\\\\").join("\\");
+  }
+  if (captured.length >= 2 && captured.startsWith("'") && captured.endsWith("'")) {
+    return captured.slice(1, -1).split("''").join("'");
+  }
+  return captured;
+}
+
+/** One comment-LOOKING occurrence of a raw block, before it is proven to be a comment. */
+interface CommentCandidate {
+  /** Index of the logical line it sits on. */
+  line: number;
+  /** Offset inside that line's text where the candidate starts, or -1 for a full-line candidate. */
+  at: number;
+  /** Candidate text, trimmed at both ends; always starts with `#`. */
+  text: string;
+}
+
+/**
+ * Every comment-LOOKING occurrence of `lines`: a line whose first non-space
+ * character is `#`, or the first whitespace-preceded `#` of a line.
+ *
+ * This is a superset of the real comments — a `#` inside a block scalar or a
+ * quoted scalar looks exactly the same — so each occurrence is classified by
+ * {@link classifyComments} before it is treated as a comment.
+ */
+function commentCandidates(lines: readonly BlockLine[]): CommentCandidate[] {
+  const out: CommentCandidate[] = [];
+  for (const [index, line] of lines.entries()) {
+    const trimmed = line.text.trim();
+    if (trimmed.startsWith("#")) {
+      out.push({ line: index, at: -1, text: trimmed });
+      continue;
+    }
+    for (let i = 1; i < line.text.length; i += 1) {
+      const prev = line.text.charCodeAt(i - 1);
+      if (line.text.charCodeAt(i) === 0x23 && (prev === 0x20 || prev === 0x09)) {
+        out.push({ line: index, at: i, text: line.text.slice(i).trimEnd() });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Stable JSON signature of a raw block's top-level mapping, mirroring
+ * {@link parseFrontmatter}'s admission (a comment-only block yields `{}`).
+ *
+ * @param block - Raw frontmatter block (no delimiters).
+ * @returns The signature two blocks share when they parse to the same mapping.
+ * @throws {Error} When the block is not valid YAML or its document is not a mapping.
+ */
+function blockSignature(block: string): string {
+  const loaded = hasYamlContent(block) ? load(block) : {};
+  if (!isPlainObject(loaded)) throw new Error("the block is not a YAML mapping");
+  return JSON.stringify(loaded);
+}
+
+/**
+ * Prove which comment-looking occurrences of a raw block are REAL comments.
+ *
+ * L4-07 — a `#` inside a block scalar or a multi-line quoted scalar is CONTENT:
+ * re-emitting it at column 0 would fabricate a comment the author never wrote,
+ * and dropping it would silently change a value. The test is exact — an
+ * occurrence is a comment iff the block still parses to the same mapping
+ * without it — and an occurrence whose removal does not parse is REFUSED
+ * rather than guessed.
+ *
+ * @param rawBlock - The original frontmatter block.
+ * @param lines - {@link blockLogicalLines} of `rawBlock`.
+ * @param candidates - {@link commentCandidates} of `lines`.
+ * @returns One boolean per candidate, in candidate order.
+ * @throws {Error} When the block itself does not parse to a mapping, or when a
+ *   candidate's removal leaves text that does not parse.
+ */
+function classifyComments(
+  rawBlock: string,
+  lines: readonly BlockLine[],
+  candidates: readonly CommentCandidate[]
+): boolean[] {
+  const baseline = blockSignature(rawBlock);
+  return candidates.map((candidate) => {
+    const variantLines = lines.map((line, index) => {
+      if (index !== candidate.line) return line.raw;
+      if (candidate.at === -1) return "";
+      return `${line.text.slice(0, candidate.at).trimEnd()}${line.raw.slice(line.text.length)}`;
+    });
+    const variant = variantLines.join("");
+    let signature: string;
+    try {
+      signature = blockSignature(variant);
+    } catch {
+      const shown = lines[candidate.line]?.text.trim() ?? "";
+      throw new Error(`a "#" on this line may or may not be a comment: ${shown}`);
+    }
+    return signature === baseline;
+  });
+}
+
+/**
+ * Collect the REAL comments of a raw frontmatter block, each attached to the
+ * top-level key it belongs to.
+ *
+ * A full-line comment directly above a key leads that key; a comment that
+ * follows a key's line (or follows content) trails it; a comment with no key
+ * at all keeps `key: null` and is re-emitted in the block footer.
+ *
+ * @param rawBlock - The original frontmatter block (no delimiters).
+ * @returns Comments in source order; empty when the block carries none.
+ * @throws {Error} When the block is too long to classify, carries more
+ *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, or an
+ *   occurrence cannot be classified.
+ */
+function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
+  const lines = blockLogicalLines(rawBlock);
+  const candidates = commentCandidates(lines);
+  if (candidates.length === 0) return [];
+  if (rawBlock.length > MAX_COMMENT_BLOCK_CHARS) {
+    throw new Error(`the block is longer than ${MAX_COMMENT_BLOCK_CHARS} characters`);
+  }
+  if (candidates.length > MAX_CLASSIFIED_COMMENTS) {
+    throw new Error(
+      `the block carries ${candidates.length} comment-looking lines (the limit is ${MAX_CLASSIFIED_COMMENTS})`
+    );
+  }
+  const real = classifyComments(rawBlock, lines, candidates);
+  const realByLine = new Map<number, CommentCandidate>();
+  for (const [index, candidate] of candidates.entries()) {
+    if (real[index] === true) realByLine.set(candidate.line, candidate);
+  }
+  const comments: FrontmatterComment[] = [];
+  let currentKey: string | null = null;
+  let pending: FrontmatterComment[] = [];
+  let contentSinceKey = false;
+  let seq = 0;
+  const flush = (nextKey: string | null): void => {
+    const contiguous = !contentSinceKey;
+    for (const comment of pending) {
+      if (contiguous && nextKey !== null) {
+        comments.push({ ...comment, key: nextKey, trailing: false });
+      } else {
+        comments.push({ ...comment, key: currentKey, trailing: currentKey !== null });
+      }
+    }
+    pending = [];
+    contentSinceKey = false;
+  };
+  for (const [index, line] of lines.entries()) {
+    const candidate = realByLine.get(index);
+    if (candidate?.at === -1) {
+      seq += 1;
+      pending.push({ text: candidate.text, key: null, trailing: false, seq });
+      continue;
+    }
+    const keyMatch = TOP_LEVEL_KEY_RE.exec(line.text);
+    if (keyMatch?.[1] !== undefined) {
+      const key = unquoteYamlKey(keyMatch[1]);
+      flush(key);
+      currentKey = key;
+    } else {
+      contentSinceKey = true;
+    }
+    if (candidate !== undefined) {
+      seq += 1;
+      comments.push({ text: candidate.text, key: currentKey, trailing: true, seq });
+    }
+  }
+  flush(null);
+  return comments;
+}
+
+/** Split a canonical dump into its top-level key regions (one region per column-0 key line). */
+function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: string[] }> {
+  const regions: Array<{ key: string | null; lines: string[] }> = [];
+  for (const line of blockLines(text)) {
+    const match = TOP_LEVEL_KEY_RE.exec(line);
+    const last = regions[regions.length - 1];
+    if (match?.[1] !== undefined || last === undefined) {
+      regions.push({ key: match?.[1] !== undefined ? unquoteYamlKey(match[1]) : null, lines: [line] });
+    } else {
+      last.lines.push(line);
+    }
+  }
+  return regions;
+}
+
+/**
+ * Serialize `data` over the frontmatter block of `source` while preserving the
+ * block's author comments (L4-07).
+ *
+ * `stringifyFrontmatter` re-emits the whole block from a canonical dump, which
+ * silently drops every comment. This rebuild emits that same canonical dump —
+ * so the data is identical — and re-attaches each REAL comment of the ORIGINAL
+ * block next to the key it was attached to, at column 0 so no comment can be
+ * absorbed into a block scalar. Comments whose key no longer exists go to the
+ * block footer, in source order. Nothing is written by this function; the
+ * caller writes only what it returns.
+ *
+ * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
+ * comment: every comment-looking occurrence is classified by re-parsing the
+ * block without it (an identical mapping proves it is a comment), so no comment
+ * is ever fabricated and none is ever dropped. An occurrence that cannot be
+ * classified that way refuses the rewrite instead of guessing.
+ *
+ * The result is verified before it is returned: the rebuilt document must
+ * re-parse to exactly `data` with `coerced === false`, its body must equal
+ * `body`, and every classified comment must still be present. Any failure
+ * throws, so the caller refuses without writing.
+ *
+ * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
+ * @param body - The exact post-frontmatter body the result must end with.
+ * @param data - Target frontmatter object.
+ * @returns The rebuilt document, or `null` when `source` has no frontmatter
+ *   block or that block carries no comment — the caller then uses
+ *   {@link stringifyFrontmatter}.
+ * @throws {Error} When the block's comments cannot be preserved verifiably: a
+ *   `#` that may or may not be a comment, a block that is never closed, a block
+ *   longer than {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
+ *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, or a rebuild
+ *   that fails re-parse, data, body or comment-retention verification.
+ * @example
+ * ```ts
+ * const doc = stringifyFrontmatterPreservingComments(
+ *   "---\n# keep me\nstatus: draft\n---\nBody.\n",
+ *   "Body.\n",
+ *   { status: "published" }
+ * );
+ * // → "---\n# keep me\nstatus: published\n---\nBody.\n"
+ * ```
+ */
+export function stringifyFrontmatterPreservingComments(
+  source: string,
+  body: string,
+  data: Record<string, unknown>
+): string | null {
+  const bom = source.charCodeAt(0) === 0xfeff ? "\ufeff" : "";
+  const input = bom === "" ? source : source.slice(1);
+  if (input === "") return null;
+  const bounds = frontmatterBounds(input);
+  if (bounds === null) return null;
+  const { matterStart, closeStart } = bounds;
+  const rawBlock = input.slice(matterStart, closeStart === -1 ? input.length : closeStart);
+  let collected: FrontmatterComment[];
+  try {
+    collected = collectFrontmatterComments(rawBlock);
+  } catch (err) {
+    throw new Error(
+      "Refusing to rewrite frontmatter — its comments cannot be preserved verifiably: " +
+        `${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+  if (collected.length === 0) return null;
+  if (closeStart === -1) {
+    throw new Error("Refusing to rewrite frontmatter — the block is never closed, so its comments cannot be preserved");
+  }
+  const openingLine = logicalLineAt(input, 0);
+  const eol = input.slice(openingLine.textEnd, matterStart);
+  const dumped = dump(normalizeDateOnly(data) as Record<string, unknown>).trim();
+  const regions = dumped === "{}" ? [] : splitTopLevelRegions(dumped);
+
+  const byKey = new Map<string, { leading: FrontmatterComment[]; trailing: FrontmatterComment[] }>();
+  const footer: FrontmatterComment[] = [];
+  for (const comment of collected) {
+    if (comment.key === null) {
+      footer.push(comment);
+      continue;
+    }
+    const bucket = byKey.get(comment.key) ?? { leading: [], trailing: [] };
+    if (comment.trailing) bucket.trailing.push(comment);
+    else bucket.leading.push(comment);
+    byKey.set(comment.key, bucket);
+  }
+
+  const emittedKeys = new Set<string>();
+  const lines: string[] = [];
+  for (const region of regions) {
+    const bucket = region.key === null ? undefined : byKey.get(region.key);
+    if (region.key !== null && bucket !== undefined) {
+      for (const comment of bucket.leading) lines.push(comment.text);
+      emittedKeys.add(region.key);
+    }
+    lines.push(...region.lines);
+    if (bucket !== undefined) {
+      for (const comment of bucket.trailing) lines.push(comment.text);
+    }
+  }
+  const leftovers = [...footer];
+  for (const [key, bucket] of byKey) {
+    if (emittedKeys.has(key)) continue;
+    leftovers.push(...bucket.leading, ...bucket.trailing);
+  }
+  leftovers.sort((left, right) => left.seq - right.seq);
+  for (const comment of leftovers) lines.push(comment.text);
+
+  const newBlock = lines.length === 0 ? "" : `${lines.join(eol)}${eol}`;
+  const newDoc = `${bom}${input.slice(0, matterStart)}${newBlock}${input.slice(closeStart)}`;
+
+  let reparsed: Frontmatter;
+  try {
+    reparsed = parseFrontmatter(newDoc);
+  } catch {
+    throw new Error("Refusing to rewrite frontmatter — the comment-preserving rebuild is not valid YAML");
+  }
+  if (reparsed.coerced || JSON.stringify(reparsed.data) !== JSON.stringify(normalizeDateOnly(data))) {
+    throw new Error(
+      "Refusing to rewrite frontmatter — the comment-preserving rebuild does not parse back to the requested frontmatter"
+    );
+  }
+  if (reparsed.content !== body) {
+    throw new Error("Refusing to rewrite frontmatter — the comment-preserving rebuild would change the note body");
+  }
+  const available = new Map<string, number>();
+  for (const candidate of commentCandidates(blockLogicalLines(newBlock))) {
+    available.set(candidate.text, (available.get(candidate.text) ?? 0) + 1);
+  }
+  for (const comment of collected) {
+    const left = available.get(comment.text) ?? 0;
+    if (left === 0) {
+      throw new Error(`Refusing to rewrite frontmatter — this comment would be lost: ${comment.text}`);
+    }
+    available.set(comment.text, left - 1);
+  }
+  return newDoc;
 }

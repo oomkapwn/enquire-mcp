@@ -1070,6 +1070,38 @@ describe("renameNote (v1.1)", () => {
     expect(doc).toContain("Outside ref [[Bar]]");
     expect(doc).toContain("Inside code [[Foo]] should stay verbatim"); // preserved
     expect(doc).toContain("Another outside [[Bar]]");
+
+    // L4-08 — the fence walker was a LITERAL search, so matching text the
+    // parser never admitted as a link was rewritten too: inside an inline code
+    // span and inside a YAML frontmatter value. Only the exact spans the parser
+    // admitted are rewritten now. (Pre-fix, both untouched assertions below
+    // fail and the rewrite count is 3.)
+    await fs.writeFile(path.join(root, "Target.md"), "target body\n");
+    const mixedBody = "Inline `[[Target]]` stays, and [[Target]] is rewritten.";
+    const mixed = ["---", 'related: "[[Target]]"', "---", mixedBody, ""].join("\n");
+    await fs.writeFile(path.join(root, "Mixed.md"), mixed);
+    const mixedOut = await renameNote(v, { from: "Target.md", to: "Renamed.md" });
+    expect(mixedOut.total_links_rewritten).toBe(1);
+    const mixedAfter = await fs.readFile(path.join(root, "Mixed.md"), "utf8");
+    expect(mixedAfter).toContain('related: "[[Target]]"');
+    expect(mixedAfter).toContain("Inline `[[Target]]` stays");
+    expect(mixedAfter).toContain("[[Renamed]] is rewritten");
+    expect(mixedAfter).not.toContain("[[Target]] is rewritten");
+
+    // A link to the renamed note whose exact source span cannot be located —
+    // the parser masks inline code inside the payload, so its raw text differs
+    // from the bytes on disk — refuses the rename before any write, instead of
+    // editing the wrong bytes or leaving a stale backlink behind silently.
+    // (Pre-fix the rename resolved and left the stale backlink.)
+    await fs.writeFile(path.join(root, "Second.md"), "second body\n");
+    const masked = "Alias form [[Second|`the second`]] here.\n";
+    await fs.writeFile(path.join(root, "Masked.md"), masked);
+    await expect(renameNote(v, { from: "Second.md", to: "Second Renamed.md" })).rejects.toThrow(
+      /could not be located exactly/u
+    );
+    expect(await fs.readFile(path.join(root, "Masked.md"), "utf8")).toBe(masked);
+    expect(await fs.readFile(path.join(root, "Second.md"), "utf8")).toBe("second body\n");
+    expect(await statOrNullIfMissing(path.join(root, "Second Renamed.md"))).toBeNull();
   });
 
   it("refuses if `to` already exists (without overwrite)", async () => {

@@ -32,7 +32,7 @@ jobs:
         run: |
           set -u
           manifest=.github/trusted-vitest-bootstrap.sha256
-          expected_manifest_sha=25985ebad33065df9990fd893656131233a4183d31aef0d99df7af65d30a7554
+          expected_manifest_sha=406be64ffc489719c7502cfc694f7d86cb1abf469a1b8a7ee0c68a78dde08c4a
           expected_path_sha=5581eea048d9360a3fff43c79e1d55d40492a082ee468ee74c3738f60c2f82f9
           workflow=.github/workflows/ci.yml
           [[ -d .github && ! -L .github ]]

@@ -1347,8 +1347,13 @@ describe("FtsIndex — full lifecycle", () => {
       await straySeed.closeAndRelease();
       const strayRaw = new Database(strayFile);
       // Stamp the database back to the last schema without the v7 family, so
-      // the rebuild path is what would otherwise run.
-      strayRaw.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(FTS_SCHEMA_VERSION - 1));
+      // the rebuild path is what would otherwise run. The stamp is the LITERAL
+      // 6 on purpose: `FTS_SCHEMA_VERSION - 1` has been v7 since the v8
+      // ownership bump, and v7 legitimately owns `chunk_parts`, so a derived
+      // stamp would turn this fixture into the schema-contradiction case the
+      // block above already covers instead of the unprovable-declaration case
+      // it pins.
+      strayRaw.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run("6");
       strayRaw.exec("DROP TABLE chunk_parts;");
       strayRaw.exec(ddl);
       strayRaw.close();
@@ -2705,6 +2710,25 @@ describe("FtsIndex — PDF chunks (v2.8.0)", () => {
           indexed_at TEXT NOT NULL
         );
       `);
+      if (version >= 7) {
+        // v7 owns the sibling identifier-parts family: a v7-stamped database
+        // without `chunk_parts` is refused by admission instead of being
+        // rebuilt, so the physical shape must match the stamp.
+        legacy.exec(`
+          CREATE VIRTUAL TABLE chunk_parts USING fts5(
+            content,
+            parts,
+            scope_tokens,
+            rel_path UNINDEXED,
+            chunk_index UNINDEXED,
+            line_start UNINDEXED,
+            line_end UNINDEXED,
+            tags UNINDEXED,
+            kind UNINDEXED,
+            tokenize='unicode61 remove_diacritics 2'
+          );
+        `);
+      }
       legacy.prepare("INSERT INTO meta VALUES ('schema_version', ?)").run(String(version));
       legacy.prepare("INSERT INTO meta VALUES ('vault_root', '/v')").run();
       legacy.prepare("INSERT INTO meta VALUES ('tokenize_mode', 'unicode61')").run();
@@ -3334,5 +3358,109 @@ call buildPeptideChain here`,
         await idx.closeAndRelease();
       }
     })();
+  });
+});
+
+describe("L3-01 / L3-02 — FTS ownership identity and inherited indexes", () => {
+  it("stores an ABSOLUTE vault root when the caller passes a relative one (L3-02)", async () => {
+    if (!canRunFts5) return;
+    const idx = new FtsIndex({ file: dbFile, vaultRoot: "." });
+    await idx.open();
+    idx.reindexFile("a.md", 1000, "marker-A");
+    expect(idx.vaultRootPath()).toBe(path.resolve("."));
+    await idx.closeAndRelease();
+    const meta = await peekFtsMetaSafe(dbFile);
+    expect(meta?.vault_root).toBe(path.resolve("."));
+    expect(path.isAbsolute(meta?.vault_root ?? "")).toBe(true);
+  });
+
+  it("refuses to reopen the same index from ANOTHER working directory with the same relative root (L3-02)", async () => {
+    if (!canRunFts5) return;
+    const seed = new FtsIndex({ file: dbFile, vaultRoot: "." });
+    await seed.open();
+    seed.reindexFile("a.md", 1000, "marker-A");
+    await seed.closeAndRelease();
+    const ownerRoot = path.resolve(".");
+    const otherCwd = await fs.mkdtemp(path.join(os.tmpdir(), "enquire-fts5-cwd-"));
+    const originalCwd = process.cwd();
+    try {
+      process.chdir(otherCwd);
+      const foreign = new FtsIndex({ file: dbFile, vaultRoot: "." });
+      const rejection = await foreign.open().then(
+        () => null,
+        (error: unknown) => error
+      );
+      expect(rejection).toBeInstanceOf(Error);
+      const message = rejection instanceof Error ? rejection.message : "";
+      expect(message).toMatch(/owned by a different vault root/u);
+      expect(message).not.toContain(dbFile);
+      expect(message).not.toContain(ownerRoot);
+      expect(message).not.toContain(otherCwd);
+      await foreign.closeAndRelease();
+    } finally {
+      process.chdir(originalCwd);
+      await fs.rm(otherCwd, { recursive: true, force: true });
+    }
+    // The refusal preserved the owner's own rows.
+    const owner = new FtsIndex({ file: dbFile, vaultRoot: ownerRoot });
+    await owner.open();
+    expect(owner.totalChunks()).toBeGreaterThan(0);
+    await owner.closeAndRelease();
+  });
+
+  it("refuses an index whose stored vault root is not absolute, and never launders it through the peek (L3-02)", async () => {
+    if (!canRunFts5) return;
+    const { default: Database } = await import("better-sqlite3");
+    const seed = new FtsIndex({ file: dbFile, vaultRoot: path.resolve(".") });
+    await seed.open();
+    seed.reindexFile("a.md", 1000, "marker-A");
+    await seed.closeAndRelease();
+    const raw = new Database(dbFile);
+    raw.prepare("UPDATE meta SET value = ? WHERE key = 'vault_root'").run(".");
+    raw.close();
+    expect(await peekFtsMetaSafe(dbFile)).toBeNull();
+    expect(await peekFtsMetaSafe(dbFile, path.resolve("."))).toBeNull();
+    const legacy = new FtsIndex({ file: dbFile, vaultRoot: path.resolve(".") });
+    const rejection = await legacy.open().then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(rejection).toBeInstanceOf(Error);
+    const message = rejection instanceof Error ? rejection.message : "";
+    expect(message).toMatch(/stored vault root is not an absolute path/u);
+    expect(message).not.toContain(dbFile);
+    await legacy.closeAndRelease();
+  });
+
+  it("rebuilds an inherited v7 index instead of serving its rows (L3-01)", async () => {
+    if (!canRunFts5) return;
+    const { default: Database } = await import("better-sqlite3");
+    // v7 is the last schema a build could stamp while its ownership identity
+    // still depended on the working directory. v8 has the same physical shape,
+    // so stamping the current index back to 7 yields a genuine v7 index that
+    // carries rows this vault never wrote.
+    const seed = new FtsIndex({ file: dbFile, vaultRoot: "/v" });
+    await seed.open();
+    seed.reindexFile("foreign.md", 1000, "foreignmarker content");
+    await seed.closeAndRelease();
+    const raw = new Database(dbFile);
+    raw.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run("7");
+    raw.close();
+
+    // A read-only caller never treats the inherited index as current.
+    const discovered = await discoverFtsIndexConfig(dbFile, "/v");
+    expect(discovered).toEqual({
+      kind: "owned",
+      meta: { schema_version: "7", vault_root: "/v", tokenize_mode: "unicode61" }
+    });
+    expect(discovered.kind === "owned" && discovered.meta.schema_version !== String(FTS_SCHEMA_VERSION)).toBe(true);
+
+    // A synchronizing open rebuilds it and discards every inherited row.
+    const rebuilt = new FtsIndex({ file: dbFile, vaultRoot: "/v" });
+    await rebuilt.open();
+    expect(rebuilt.totalChunks()).toBe(0);
+    expect(rebuilt.search("foreignmarker")).toEqual([]);
+    await rebuilt.closeAndRelease();
+    expect((await peekFtsMetaSafe(dbFile))?.schema_version).toBe(String(FTS_SCHEMA_VERSION));
   });
 });

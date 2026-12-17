@@ -707,6 +707,26 @@ const FTS_CHUNK_COLUMNS_BY_SCHEMA = new Map<number, readonly string[]>([
       "raw_content",
       "kind"
     ]
+  ],
+  // v8 — the same physical shape as v7. The version exists for the OWNERSHIP
+  // identity, not for a column: every index stamped below v8 was written by a
+  // build that could store a relative `vault_root`, so it is rebuilt (or left
+  // unopened) instead of being trusted.
+  [
+    8,
+    [
+      "content",
+      "title",
+      "aliases",
+      "scope_tokens",
+      "rel_path",
+      "chunk_index",
+      "line_start",
+      "line_end",
+      "tags",
+      "raw_content",
+      "kind"
+    ]
   ]
 ]);
 // v7 — the sibling identifier-parts table. `content` is repeated for the chunks
@@ -807,7 +827,8 @@ const FTS_SOURCE_STATE_CREATE_SQL_BY_SCHEMA = new Map<number, string>([
   [4, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
   [5, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
   [6, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
-  [7, FTS_SOURCE_STATE_CURRENT_CREATE_SQL]
+  [7, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
+  [8, FTS_SOURCE_STATE_CURRENT_CREATE_SQL]
 ]);
 const FTS_SOURCE_QUARANTINE_COLUMNS: readonly ExpectedSqliteColumn[] = [
   { name: "rel_path", type: "TEXT", notnull: 1, dflt_value: null, pk: 1 },
@@ -1122,7 +1143,8 @@ export class FtsIndex {
   private readonly vaultRoot: string;
 
   /**
-   * @param opts - Exact `.fts5.db` file, owning vault root, and optional tokenizer.
+   * @param opts - Exact `.fts5.db` file, owning vault root (resolved to an
+   *   absolute path), and optional tokenizer.
    * @throws {TypeError} If `opts.file` is outside the exact FTS namespace.
    * @throws {Error} If the tokenizer is not exactly `unicode61` or `trigram`.
    */
@@ -1132,7 +1154,13 @@ export class FtsIndex {
     this.indexBasename = path.basename(path.resolve(opts.file));
     this.leaseTarget = ftsPersistenceLeaseTarget(opts.file);
     this.requestedFile = opts.file;
-    this.vaultRoot = opts.vaultRoot;
+    // L3-02 — the owner identity must not depend on the process working
+    // directory. A relative root ("." / "vault") used to be stored in
+    // `vault_root` and compared verbatim, so the same index file reopened from
+    // ANOTHER vault's directory matched its own metadata and served that
+    // vault's rows. Resolving here makes the stored identity absolute at
+    // creation, and a stored root that is not absolute is refused at open.
+    this.vaultRoot = path.resolve(opts.vaultRoot);
     this.tokenize = assertTokenizeMode(opts.tokenize === undefined ? "unicode61" : opts.tokenize);
   }
 
@@ -1144,7 +1172,10 @@ export class FtsIndex {
    * for another vault would otherwise serve that vault's indexed content to
    * this session.
    *
-   * @returns The exact `vaultRoot` string the constructor received.
+   * L3-02 — the returned path is ABSOLUTE (the constructor resolves it), so
+   * the comparison holds across processes and working directories.
+   *
+   * @returns The absolute `vaultRoot` the constructor resolved.
    */
   vaultRootPath(): string {
     return this.vaultRoot;
@@ -1665,6 +1696,9 @@ export class FtsIndex {
    * tokenizer, and an exact historically shipped core shape through
    * {@link FTS_SCHEMA_VERSION}. Legacy/config mismatches for the same vault are
    * returned as intentional rebuild reasons.
+   * L3-02 — ownership is the ABSOLUTE vault root: a stored `vault_root` that is
+   * not absolute is refused, because it could only have been written by a build
+   * whose identity depended on the working directory.
    * The bounded signature covers the complete non-SQLite inventory: the core
    * tables, all five engine-owned FTS5 shadows with exact CREATE tokens and
    * bounded `pragma_table_xinfo` shapes, and only the optional additive
@@ -1783,6 +1817,16 @@ export class FtsIndex {
     const storedTokenize = meta.get("tokenize_mode");
     if (storedRoot === undefined || storedVersion === undefined || storedTokenize === undefined) {
       throw new Error("Refusing to open a populated SQLite database without valid FTS ownership metadata");
+    }
+    // L3-02 — historical metadata whose meaning depended on the working
+    // directory of the process that wrote it cannot prove ownership. The
+    // constructor now stores an absolute root, so a relative stored value is
+    // never equal to it; this names the ambiguity instead of reporting a
+    // foreign root. The remedy is `clear-index`, which rebuilds the index.
+    if (!path.isAbsolute(storedRoot)) {
+      throw new Error(
+        "Refusing to open an FTS index whose stored vault root is not an absolute path — its owner cannot be proven; run clear-index for this vault to rebuild it"
+      );
     }
     if (storedRoot !== this.vaultRoot) {
       throw new Error("Refusing to open an FTS index owned by a different vault root");
@@ -3870,7 +3914,9 @@ export async function planCachePruneOnDisk(
  * leaves collapse to `refused` under the stable-parent boundary.
  *
  * @param file - Configured `.fts5.db` path.
- * @param expectedVaultRoot - Exact canonical vault root expected to own it.
+ * @param expectedVaultRoot - Exact canonical vault root expected to own it
+ *   (resolved to an absolute path; a stored root that is not absolute is
+ *   refused, L3-02).
  * @returns `missing` or genuinely schema-`empty` when caller defaults are safe,
  *   `owned` with the physically proven stored tokenizer, or generic `refused`.
  * @throws {TypeError} If `file` is outside the exact `.fts5.db` namespace.
@@ -3940,7 +3986,8 @@ export async function discoverFtsIndexConfig(file: string, expectedVaultRoot: st
  *
  * @param file - Absolute path to a `.fts5.db` file.
  * @param expectedVaultRoot - When supplied, return metadata only when its
- *   exact stored owner matches this vault root.
+ *   exact stored owner matches this vault root, resolved to an absolute path;
+ *   a stored root that is not absolute never matches (L3-02).
  * @returns Bounded metadata when readable and root-compatible, otherwise
  *   `null`. This is not a substitute for {@link FtsIndex.open}'s admission.
  * @throws {TypeError} If `file` is outside the exact `.fts5.db` namespace.
@@ -4006,7 +4053,11 @@ export async function peekFtsMetaSafe(
     if (meta.schema_version === undefined || meta.vault_root === undefined || meta.tokenize_mode === undefined) {
       return null;
     }
-    if (expectedVaultRoot !== undefined && meta.vault_root !== expectedVaultRoot) return null;
+    // L3-02 — the diagnostic must not launder a working-directory-dependent
+    // identity either: a stored root that is not absolute never matches, and an
+    // expected root is compared as the absolute path it resolves to.
+    if (!path.isAbsolute(meta.vault_root)) return null;
+    if (expectedVaultRoot !== undefined && meta.vault_root !== path.resolve(expectedVaultRoot)) return null;
     return meta;
   } catch {
     return null;

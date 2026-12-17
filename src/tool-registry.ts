@@ -1422,7 +1422,7 @@ export function registerWriteTools(server: McpServer, vault: Vault, writeTracker
     {
       title: "Rename note (with backlink rewrite)",
       description:
-        "Atomically rename a note AND rewrite every [[wikilink]] / ![[embed]] in the rest of the vault that resolves to it — preserving |alias, #section, ^block, and the user's chosen path-qualification convention (bare basename vs path). Code-fence-aware: wikilinks inside ``` / ~~~ blocks are left verbatim. Use dry_run=true to preview which files would change without touching disk. Returns per-file rewrite counts + total. WRITE TOOL — only available when the server is started with --enable-write.",
+        "Atomically rename a note AND rewrite every [[wikilink]] / ![[embed]] in the rest of the vault that resolves to it — preserving |alias, #section, ^block, and the user's chosen path-qualification convention (bare basename vs path). Code-fence-aware: wikilinks inside ``` / ~~~ blocks are left verbatim. Use dry_run=true to preview which files would change without touching disk. Resolves every link against the post-rename vault first and refuses the whole rename before any write when a rewritten or existing link would resolve to a different note. Returns per-file rewrite counts + total. WRITE TOOL — only available when the server is started with --enable-write.",
       annotations: { ...WRITE, title: "Rename note" },
       inputSchema: RENAME_NOTE_INPUT_SCHEMA
     },

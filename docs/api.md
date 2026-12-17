@@ -71,7 +71,7 @@ Canonical list of every registered MCP tool. The `Kind` column splits read/write
 |---|---|---|---|
 | `obsidian_create_note` | write | `--enable-write` | Create a new note (refuses to overwrite unless `overwrite=true`). |
 | `obsidian_append_to_note` | write | `--enable-write` | Append a markdown block to the end of an existing note. |
-| `obsidian_rename_note` | write | `--enable-write` | Atomically rename a note AND rewrite every `[[wikilink]]` / `![[embed]]` pointing at it (code-fence-aware). Resolves every link against the post-rename vault first and refuses the whole rename before any write when a rewritten or existing link would resolve to a different note. |
+| `obsidian_rename_note` | write | `--enable-write` | Atomically rename a note AND rewrite every `[[wikilink]]` / `![[embed]]` pointing at it (code-fence-aware). Every link that currently resolves to a note is checked against the post-rename vault first, and the whole rename is refused before any write when a rewritten link would not resolve to the renamed note, or when an untouched link would resolve to a different note or become ambiguous; a link that resolves to nothing today, a link that stops resolving, and a link into a destination an explicit `overwrite` replaces are left as they are. |
 | `obsidian_replace_in_notes` | write | `--enable-write` | Bulk find/replace across notes outside fenced code blocks. |
 | `obsidian_archive_note` | write | `--enable-write` | Move a note into `Archive/` and rewrite backlinks (`rename_note` wrapper). |
 | `obsidian_chat_thread_append` | write | `--enable-write` | Append a user/assistant/system message to a note's `## Chat: <title>` block. |

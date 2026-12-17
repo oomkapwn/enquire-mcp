@@ -423,9 +423,9 @@ export interface RenameNoteResult {
  * matching text inside inline code, in a YAML frontmatter value, or in a prose
  * example stays verbatim. A link to the renamed note whose span cannot be
  * located exactly refuses the rename before any write.
- * L4-10 — every admitted link that currently resolves to a note is additionally
- * resolved against the vault AS IT WILL BE after the move. A rewritten link that
- * would not resolve to the renamed note itself, and an untouched link that would
+ * L4-10 — every admitted link that currently resolves to a note is checked
+ * against the vault AS IT WILL BE after the move. A rewritten link that would
+ * not resolve to the renamed note itself, and an untouched link that would
  * resolve to a different note or become ambiguous, both refuse the whole rename
  * before the first write instead of merging two destinations irreversibly.
  * Three cases are deliberately NOT refused, because none of them moves an
@@ -545,13 +545,14 @@ export async function renameNote(
   const isDestinationEntry = (entry: FileEntry): boolean =>
     entry.absPath === toAbsCheck || vault.toRel(entry.absPath) === canonicalToRel;
 
-  // L4-10 — the vault as it will be AFTER the move, so every link the plan
-  // touches is resolved against that state before a byte is written.
+  // L4-10 — the vault as it will be AFTER the move, so every link that currently
+  // resolves to a note is checked against that state before a byte is written.
   // `findBestMatch` resolves a bare target by basename and prefers the
   // candidate in the referencing note's own folder, so a rewritten `[[Bar]]`
   // could silently start pointing at a DIFFERENT `Bar.md` once the renamed note
-  // joins the candidates — and an untouched `[[Bar]]` could start pointing at
-  // the renamed note. Both are refused before any write.
+  // joins the candidates — and an untouched `[[Bar]]` that resolves today could
+  // start pointing at the renamed note. Both are refused before any write; the
+  // three exemptions are documented on planLinkTargetAfterRename.
   const postRenameModel = buildPostRenameModel(entries, {
     fromAbs,
     toAbs: toAbsCheck,

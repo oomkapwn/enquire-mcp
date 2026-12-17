@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chatThreadAppend } from "../src/tools/read.js";
-import { appendToNote, createNote, frontmatterSet } from "../src/tools/write.js";
+import { appendToNote, createNote, frontmatterSet, resolvePeriodicAlias } from "../src/tools/write.js";
 import { Vault } from "../src/vault.js";
 
 // FA-11 — a write path that is not the canonical path of its own file.
@@ -111,6 +111,55 @@ describe("FA-11: a write path that is not the canonical path of its own file", (
     );
     expect(await fs.readFile(path.join(root, "Lonely"), "utf8")).toBe("LONELY-SENTINEL\n");
     expect(await fileExists(path.join(root, "Lonely.md"))).toBe(false);
+
+    // L4-06 — a WRITE through a periodic alias must never land in a note the
+    // user did not configure. `resolveTarget` resolved the legacy
+    // `today` / `weekly` / `monthly` alias by BASENAME anywhere in the vault,
+    // so when the configured periodic path did not exist the write mutated
+    // whichever same-basename note the walk returned first.
+    const today = resolvePeriodicAlias("today");
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    await fs.mkdir(path.join(root, ".obsidian"), { recursive: true });
+    await fs.writeFile(
+      path.join(root, ".obsidian", "daily-notes.json"),
+      JSON.stringify({ folder: "Daily", format: "YYYY-MM-DD" })
+    );
+    await fs.mkdir(path.join(root, "Archive"), { recursive: true });
+    const foreign = path.join(root, "Archive", `${today}.md`);
+    await fs.writeFile(foreign, "# Foreign\n\nFOREIGN-SENTINEL\n");
+    const periodic = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    // NEGATIVE control: the configured periodic path does not exist, so the
+    // pre-fix legacy alias resolved by basename and mutated this foreign note.
+    await expect(frontmatterSet(periodic, { title: "today", set: { status: "changed" } })).rejects.toThrow(
+      /No note found with title: today/u
+    );
+    expect(await fs.readFile(foreign, "utf8")).toBe("# Foreign\n\nFOREIGN-SENTINEL\n");
+    // POSITIVE control: the configured path itself still resolves and is written.
+    await fs.mkdir(path.join(root, "Daily"), { recursive: true });
+    await fs.writeFile(path.join(root, "Daily", `${today}.md`), "# Daily\n\nDAILY-SENTINEL\n");
+    const dailyResult = await frontmatterSet(periodic, { title: "today", set: { status: "changed" } });
+    expect(dailyResult.path).toBe(`Daily/${today}.md`);
+    const dailyAfter = await fs.readFile(path.join(root, "Daily", `${today}.md`), "utf8");
+    expect(dailyAfter).toContain("status: changed");
+    expect(dailyAfter).toContain("DAILY-SENTINEL");
+    expect(await fs.readFile(foreign, "utf8")).toBe("# Foreign\n\nFOREIGN-SENTINEL\n");
+
+    // The other half: with no configured FOLDER the legacy alias is still
+    // reachable, and a write must refuse an ambiguous basename instead of
+    // mutating whichever note the walk returned first.
+    await fs.writeFile(
+      path.join(root, ".obsidian", "daily-notes.json"),
+      JSON.stringify({ folder: "", format: "DD-MM-YYYY" })
+    );
+    await fs.mkdir(path.join(root, "Inbox"), { recursive: true });
+    const inbox = path.join(root, "Inbox", `${today}.md`);
+    await fs.writeFile(inbox, "# Inbox\n\nINBOX-SENTINEL\n");
+    const legacy = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    await expect(frontmatterSet(legacy, { title: "today", set: { status: "changed" } })).rejects.toThrow(
+      /Ambiguous title/u
+    );
+    expect(await fs.readFile(foreign, "utf8")).toBe("# Foreign\n\nFOREIGN-SENTINEL\n");
+    expect(await fs.readFile(inbox, "utf8")).toBe("# Inbox\n\nINBOX-SENTINEL\n");
   });
 
   it("NEGATIVE: the write primitive refuses a padded path instead of replacing the trimmed file", async () => {

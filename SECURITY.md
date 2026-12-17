@@ -225,7 +225,7 @@ Mitigations already in place:
 - **`--exclude-glob` honored** — both `from` and `to` are checked against the exclude list. A rename whose source or destination matches a privacy-filtered pattern is refused.
 - **Refuses overwrite by default** — `to` already exists → throws unless the caller passes `overwrite: true` explicitly.
 - **Refuses `from === to`** — a same-path rename is treated as an error rather than a silent no-op.
-- **Code-fence-aware rewrite** — wikilinks inside ` ``` ` / `~~~` blocks are left verbatim. An attacker can't smuggle a payload like `[[Foo]]` inside a code block to force unrelated files to be rewritten — only outside-fence wikilinks resolved by the parser are touched.
+- **Span-exact rewrite** — a backlink or self-reference is rewritten only at the exact source span the parser admitted for that link (`sourceStart` / `sourceEnd`), so matching text inside a ` ``` ` / `~~~` fence, inside an inline code span, or inside a YAML frontmatter value stays verbatim. An attacker can't smuggle a payload like `[[Foo]]` into a code block, a code span, or a frontmatter value to force unrelated bytes to be rewritten. A link to the renamed note whose span does not hold exactly that link's source text — the parser masks inline code inside a payload, so its raw text differs from the bytes on disk — refuses the whole rename before a single byte is written, instead of editing the wrong bytes or silently leaving a stale backlink behind.
 - **Atomicity & recovery posture** — after the read-only plan, execution order
   is: (1) rewrite the source's self-references at its old path when needed,
   (2) commit the classified old→new filesystem move, then (3) rewrite
@@ -254,7 +254,7 @@ Out of scope:
   `COPYFILE_EXCL` followed by source unlink. That copy/delete fallback is not
   atomic: a failed unlink leaves both entries and raises a partial-commit error
   instead of claiming a completed move.
-- A note that contains identical literal `[[X]]` strings inside AND outside a code fence where only the outside ones should be rewritten — the parser excludes code-fenced wikilinks, so the rewrite plan correctly only includes outside-fence ones, and the line-walker skips fence lines during the actual replacement.
+- A note that contains identical literal `[[X]]` strings inside AND outside a code fence where only the outside ones should be rewritten — the parser excludes code-fenced wikilinks, so the rewrite plan contains only the admitted outside-fence spans, and each replacement is applied to exactly that span. The exported literal rewriter `rewriteOutsideCodeFences` keeps its fence and line-terminator controls for its own callers, but `obsidian_rename_note` no longer uses it.
 
 ## `--watch`: live-watcher posture
 

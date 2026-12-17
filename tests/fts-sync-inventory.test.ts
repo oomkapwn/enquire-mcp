@@ -7,18 +7,30 @@ import {
   type Vault
 } from "../src/vault.js";
 
-function fakeVault(receipt: BoundedFileListing): {
+function fakeVault(
+  receipt: BoundedFileListing,
+  ownRoot = "/vault-a"
+): {
   vault: Vault;
   list: ReturnType<typeof vi.fn>;
 } {
   const list = vi.fn(async () => receipt);
   return {
-    vault: { listFilesByExtensionsBounded: list } as unknown as Vault,
+    vault: {
+      listFilesByExtensionsBounded: list,
+      // L3-01 — both exported synchronizations now prove the vault/index pair
+      // before any side effect, with the same no-I/O root identity
+      // `buildMcpServer` applies at registration.
+      isOwnRoot: (candidate: string) => candidate === ownRoot
+    } as unknown as Vault,
     list
   };
 }
 
-function fakeIndex(retainedPath: string): {
+function fakeIndex(
+  retainedPath: string,
+  vaultRoot = "/vault-a"
+): {
   index: FtsIndex;
   retained: Set<string>;
   diff: ReturnType<typeof vi.fn>;
@@ -38,7 +50,8 @@ function fakeIndex(retainedPath: string): {
     index: {
       diff,
       dropFile,
-      totalChunks: () => retained.size
+      totalChunks: () => retained.size,
+      vaultRootPath: () => vaultRoot
     } as unknown as FtsIndex,
     retained,
     diff,
@@ -103,5 +116,25 @@ describe("FTS destructive-diff inventory receipts", () => {
     expect(pdfIndex.retained.size).toBe(0);
     expect(markdownIndex.dropFile).toHaveBeenCalledOnce();
     expect(pdfIndex.dropFile).toHaveBeenCalledOnce();
+
+    // L3-01 — an index opened for ANOTHER vault's root still holds that
+    // vault's retained rows, so a diff against THIS vault's inventory would
+    // report them as deletions and publish two stores' data into one file.
+    // The refusal must land before the inventory walk and before any index
+    // mutation, even though this receipt is complete and would otherwise
+    // commit the deletions above. (Pre-fix, both calls resolved and dropped
+    // the retained row.)
+    const foreignVault = fakeVault(receipt, "/vault-a");
+    const foreignIndex = fakeIndex("retained.md", "/vault-b");
+    await expect(syncFtsIndex(foreignVault.vault, foreignIndex.index)).rejects.toThrow(
+      /was not opened for this vault's root/
+    );
+    await expect(syncPdfFtsIndex(foreignVault.vault, foreignIndex.index)).rejects.toThrow(
+      /was not opened for this vault's root/
+    );
+    expect(foreignVault.list).not.toHaveBeenCalled();
+    expect(foreignIndex.diff).not.toHaveBeenCalled();
+    expect(foreignIndex.dropFile).not.toHaveBeenCalled();
+    expect(foreignIndex.retained).toEqual(new Set(["retained.md"]));
   });
 });

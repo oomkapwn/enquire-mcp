@@ -3032,6 +3032,27 @@ class ReadonlyFtsAdmissionInspector extends FtsIndex {
 }
 
 /**
+ * Refuse a vault/index pair whose roots disagree, before any synchronization
+ * work touches the index.
+ *
+ * L3-01 — an index opened for another vault's root still holds that vault's
+ * retained rows, so a diff against THIS vault's inventory would report them as
+ * deletions and publish two stores' data into one file. The comparison is the
+ * same no-I/O root identity `buildMcpServer` applies at registration
+ * (`Vault.isOwnRoot` against `FtsIndex.vaultRootPath`), so a caller that
+ * paired them wrongly fails closed here instead of after the first write.
+ *
+ * @param vault - Vault whose inventory the caller is about to synchronize.
+ * @param idx - Index the caller intends to mutate.
+ * @throws {Error} When the index was not opened for this vault's root.
+ */
+function assertIndexBelongsToVault(vault: Vault, idx: FtsIndex): void {
+  if (!vault.isOwnRoot(idx.vaultRootPath())) {
+    throw new Error("Refusing to synchronize an FTS index that was not opened for this vault's root");
+  }
+}
+
+/**
  * Incrementally synchronize Markdown notes into an opened FTS5 index.
  *
  * Product startup uses the default fail-soft mode so one unreadable note does
@@ -3045,8 +3066,9 @@ class ReadonlyFtsAdmissionInspector extends FtsIndex {
  * @returns Raw counters. Strict mode also returns the full physical audit and
  *   manifest; fail-soft mode marks `audited:false`, leaves audit counters at
  *   zero, and returns a null manifest to avoid an O(all rows) startup scan.
- * @throws {Error} In strict mode when a file cannot be indexed or the final
- *   audit is incomplete.
+ * @throws {Error} When `idx` was not opened for `vault`'s root — refused
+ *   before the inventory walk and before any index mutation (L3-01). In strict
+ *   mode also when a file cannot be indexed or the final audit is incomplete.
  * @example
  * ```ts
  * const report = await syncFtsIndex(vault, index, { mode: "strict" });
@@ -3058,6 +3080,7 @@ export async function syncFtsIndex(
   idx: FtsIndex,
   opts: { mode?: FtsSyncMode } = {}
 ): Promise<FtsSyncReport> {
+  assertIndexBelongsToVault(vault, idx);
   const mode = opts.mode ?? "fail-soft";
   const listing = await vault.listFilesByExtensionsBounded(
     [".md"],
@@ -3202,8 +3225,10 @@ export interface PdfFtsSyncReport {
  * @param vault - Vault whose complete admitted PDF inventory is synchronized.
  * @param idx - Open FTS index receiving committed PDF generations.
  * @returns Counters for actual commits, authoritative textless skips, and failures.
- * @throws {Error} When the bounded source inventory is incomplete, the
- *   optional extraction module cannot load, or deletion itself fails.
+ * @throws {Error} When `idx` was not opened for `vault`'s root — refused
+ *   before the inventory walk and before any index mutation (L3-01). Also
+ *   when the bounded source inventory is incomplete, the optional extraction
+ *   module cannot load, or deletion itself fails.
  * @example
  * ```ts
  * const report = await syncPdfFtsIndex(vault, index);
@@ -3211,6 +3236,7 @@ export interface PdfFtsSyncReport {
  * ```
  */
 export async function syncPdfFtsIndex(vault: Vault, idx: FtsIndex): Promise<PdfFtsSyncReport> {
+  assertIndexBelongsToVault(vault, idx);
   const listing = await vault.listFilesByExtensionsBounded(
     [".pdf"],
     MAX_INDEX_SYNC_FILES,

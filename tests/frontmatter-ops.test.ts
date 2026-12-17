@@ -190,15 +190,16 @@ describe("frontmatter_set", () => {
 
     // POSITIVE control — a CLOSED comment-only block must NOT be over-refused: the guard keys
     // on the MISSING closing delimiter, never on "the block has no mapping". The edit lands
-    // and the BODY survives. (Comment-only YAML lines are not round-tripped by
-    // `stringifyFrontmatter` — pre-existing gray-matter parity, unchanged by this guard, so it
-    // is deliberately not asserted here.)
+    // and the BODY survives.
     const closedComments = "---\n# only a comment\n---\nBody.\n";
     await fs.writeFile(path.join(root, "closed-comments.md"), closedComments);
     await frontmatterSet(v, { path: "closed-comments.md", set: { status: "done" } });
     const closedAfter = await fs.readFile(path.join(root, "closed-comments.md"), "utf8");
     expect(closedAfter).toContain("status: done");
     expect(closedAfter).toContain("Body.");
+    // L4-07 — the canonical dump used to drop every comment; the rebuild keeps
+    // this one (it belongs to no key, so it moves to the block footer).
+    expect(closedAfter).toContain("# only a comment");
 
     // G-01 (cycle 4): a target that is not valid UTF-8 can never re-encode to
     // the bytes this tool read, so the refusal must name THAT cause. Before the
@@ -211,6 +212,40 @@ describe("frontmatter_set", () => {
     );
     const binaryAfter = await fs.readFile(path.join(root, "binary.md"));
     expect(binaryAfter.equals(invalidUtf8)).toBe(true);
+
+    // L4-07 — author comments must survive a frontmatter_set edit. The
+    // canonical dump re-emits the whole block and dropped every comment; the
+    // rebuild keeps the same data and re-attaches each REAL comment next to the
+    // key it belongs to. (Pre-fix, both comment assertions below fail.)
+    const commented = "---\n# keep me\nstatus: draft # inline note\ntags: [project]\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "commented.md"), commented);
+    const commentedResult = await frontmatterSet(v, { path: "commented.md", set: { status: "done" } });
+    expect(commentedResult.changed_keys).toEqual(["~status"]);
+    const commentedAfter = await fs.readFile(path.join(root, "commented.md"), "utf8");
+    expect(commentedAfter).toContain("# keep me");
+    expect(commentedAfter).toContain("# inline note");
+    expect(commentedAfter).toContain("status: done");
+    expect(commentedAfter).toContain("Body.");
+
+    // A `#` inside a block scalar is CONTENT, not a comment: it must stay part
+    // of the value and must never be re-emitted as a comment the author never
+    // wrote.
+    const scalarHash = "---\n# real comment\nnote: |\n  # not a comment\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "scalar-hash.md"), scalarHash);
+    const scalarResult = await frontmatterSet(v, { path: "scalar-hash.md", set: { status: "done" } });
+    expect(scalarResult.after.note).toBe("# not a comment\n");
+    const scalarAfter = await fs.readFile(path.join(root, "scalar-hash.md"), "utf8");
+    expect(scalarAfter).toContain("# real comment");
+    expect(scalarAfter).not.toMatch(/^# not a comment$/mu);
+
+    // A `#` that may or may not be a comment is REFUSED rather than guessed,
+    // and the refusal writes nothing.
+    const ambiguous = "---\n# keep\ntitle: 'Issue # 5'\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "ambiguous-hash.md"), ambiguous);
+    await expect(frontmatterSet(v, { path: "ambiguous-hash.md", set: { status: "done" } })).rejects.toThrow(
+      /cannot be preserved verifiably/u
+    );
+    expect(await fs.readFile(path.join(root, "ambiguous-hash.md"), "utf8")).toBe(ambiguous);
   });
 });
 

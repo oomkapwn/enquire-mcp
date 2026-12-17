@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "4617c78db28eaf2604c5b166e5cff1e2789e1a95f21a9ba36d2be0bf03a12db4";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "81300288304b229c04a77861cc9cc052cc713ae2df6f3080cfe7e2020698150d";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -314,7 +314,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
     "fts-persistence-coordination.test.ts",
     { count: 1, sha256: "713c5e208f8b73dbe4423916973e77f95b6de5ecdf50ddf6ddd4d3778925c71d" }
   ],
-  ["fts5.test.ts", { count: 5, sha256: "694b3106c961f105f5f3d9256cd601a9d5fe1caa0f2224d3071a4e9536aa3ee9" }],
+  ["fts5.test.ts", { count: 5, sha256: "fd60ddb5cfe3f0081948e749c5aadb53374d09b44bebf5c3b24ed573ee0e040c" }],
   ["http-transport.test.ts", { count: 1, sha256: "4a199f3e843d763b7dcd9c1ea40088b3d91ca045b7c7ef6b44cec38fda3cbe5c" }],
   [
     "hnsw-sync-critical-section.test.ts",
@@ -1051,8 +1051,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "d2d4751061087305b4b125064d6330b3a4e9ff28f618c93d06ed5a9e42438bd4"
   ],
   ["embedding index extension mapping", "0bead276f0cf7d3c7d4cfb2fd8e457bde17de0220c23ef2ac8e67776903b89ea"],
-  ["FTS route slug normalization", "65bc8ac755785dc0a73575f12eee06f8f1e5baf357c2da0ec250192f36f99c44"],
-  ["FTS shadow schema fixture extension", "57722375b0192d0dd7538f97a08899baa121b5e8a703b1b3d563e9fef5c5c6b7"],
+  ["FTS route slug normalization", "63e7f78b106d7e28038f4031ef3dbb1dab6f08cbaa238f438c2ae5e0a7b102af"],
+  ["FTS shadow schema fixture extension", "a0a64cc90ffb11306daaa4500e231e2d723d7e503fab9ddde127ace9f1ff004c"],
   [
     "watcher existence-guard whitespace normalization",
     "2e02b86949da126f4b7df90da07e0f01b4a1f40628ae8223f6e401ee10d7af24"

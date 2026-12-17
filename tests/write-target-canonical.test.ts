@@ -267,4 +267,71 @@ describe("FA-11: a write path that is not the canonical path of its own file", (
     expect(written).toContain("status: changed");
     expect(written).toContain("INTERIOR-SENTINEL");
   });
+
+  it("L4-06 / L4-09: a write through a periodic alias refuses the ONLY foreign same-named note", async () => {
+    // The configured periodic path does not exist and exactly ONE note in the
+    // vault carries the basename the alias resolves to. Pre-fix both fallback
+    // branches — the configured basename and the legacy v0.11 alias — accepted
+    // that single foreign match, so `today` mutated an archive note the user
+    // never configured. L4-06 and L4-09 are two numbers of that one defect, so
+    // one control set covers both branches.
+    const today = resolvePeriodicAlias("today");
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    const foreignBytes = "# Foreign\n\nFOREIGN-SENTINEL\n";
+    await fs.mkdir(path.join(root, ".obsidian"), { recursive: true });
+    await fs.mkdir(path.join(root, "Archive"), { recursive: true });
+
+    // (a) folder-less configuration, format YYYY-MM-DD — the configured
+    // basename branch and the legacy alias branch both resolve to this note.
+    await fs.writeFile(
+      path.join(root, ".obsidian", "daily-notes.json"),
+      JSON.stringify({ folder: "", format: "YYYY-MM-DD" })
+    );
+    const foreign = path.join(root, "Archive", `${today}.md`);
+    await fs.writeFile(foreign, foreignBytes);
+    const vaultA = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    const refusal = await frontmatterSet(vaultA, { title: "today", set: { status: "changed" } }).then(
+      () => "resolved",
+      (error: Error) => error.message
+    );
+    expect(refusal).toMatch(/Refusing to resolve the periodic alias "today" for a write operation/u);
+    expect(refusal).toContain(`Archive/${today}.md`);
+    expect(await fs.readFile(foreign, "utf8")).toBe(foreignBytes);
+    // The second write caller refuses identically.
+    await expect(appendToNote(vaultA, { title: "today", content: "APPENDED" })).rejects.toThrow(
+      /Refusing to resolve the periodic alias "today"/u
+    );
+    expect(await fs.readFile(foreign, "utf8")).toBe(foreignBytes);
+
+    // (b) folder-less configuration, legacy format DD-MM-YYYY — only the
+    // configured basename branch matches, and it is still exactly one note.
+    const [year, month, day] = today.split("-");
+    const legacyName = `${day}-${month}-${year}`;
+    await fs.rm(foreign);
+    await fs.writeFile(
+      path.join(root, ".obsidian", "daily-notes.json"),
+      JSON.stringify({ folder: "", format: "DD-MM-YYYY" })
+    );
+    const legacyForeign = path.join(root, "Archive", `${legacyName}.md`);
+    await fs.writeFile(legacyForeign, foreignBytes);
+    const vaultB = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    const legacyRefusal = await frontmatterSet(vaultB, { title: "today", set: { status: "changed" } }).then(
+      () => "resolved",
+      (error: Error) => error.message
+    );
+    expect(legacyRefusal).toMatch(/Refusing to resolve the periodic alias "today" for a write operation/u);
+    expect(legacyRefusal).toContain(`Archive/${legacyName}.md`);
+    expect(await fs.readFile(legacyForeign, "utf8")).toBe(foreignBytes);
+
+    // POSITIVE control — the alias resolves to the vault-root note once that
+    // note exists, and the write lands there and nowhere else.
+    await fs.writeFile(path.join(root, `${legacyName}.md`), "# Root\n\nROOT-SENTINEL\n");
+    const vaultC = new Vault(root, { enableWrite: true, readPaths: ["**/*"] });
+    const result = await frontmatterSet(vaultC, { title: "today", set: { status: "changed" } });
+    expect(result.path).toBe(`${legacyName}.md`);
+    const rootAfter = await fs.readFile(path.join(root, `${legacyName}.md`), "utf8");
+    expect(rootAfter).toContain("status: changed");
+    expect(rootAfter).toContain("ROOT-SENTINEL");
+    expect(await fs.readFile(legacyForeign, "utf8")).toBe(foreignBytes);
+  });
 });

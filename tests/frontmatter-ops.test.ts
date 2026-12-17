@@ -247,6 +247,40 @@ describe("frontmatter_set", () => {
     );
     expect(await fs.readFile(path.join(root, "ambiguous-hash.md"), "utf8")).toBe(ambiguous);
   });
+
+  it("L4-07: refuses an edit whose comment is attached to a NESTED element, before any write", async () => {
+    const v = new Vault(root, { enableWrite: true });
+    await v.ensureExists();
+    const refuse = async (name: string, note: string): Promise<void> => {
+      await fs.writeFile(path.join(root, name), note);
+      await expect(frontmatterSet(v, { path: name, set: { status: "done" } })).rejects.toThrow(
+        /attached to a nested element/u
+      );
+      expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note);
+    };
+    // Re-emitting such a comment next to the top-level key keeps its text and
+    // loses which element it describes: `- Анна # не звонить` and
+    // `- Борис # не звонить` would collapse into one footer note.
+    await refuse("nested-inline.md", "---\npeople:\n  - Анна # не звонить\n  - Борис\nstatus: draft\n---\nBody.\n");
+    // An indented full-line comment inside a nested block.
+    await refuse("nested-indented.md", "---\npeople:\n  # не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
+    // A column-0 comment that still has nested content after it sits INSIDE a
+    // nested block, so it belongs to a nested element too.
+    await refuse("nested-column0.md", "---\npeople:\n# не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
+
+    // POSITIVE control — top-level comments (leading, trailing on a key line,
+    // footer) are unchanged: the edit lands and every comment survives.
+    const topLevel = "---\n# keep me\nstatus: draft # inline note\ntags: [project]\n# footer\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "top-level.md"), topLevel);
+    const result = await frontmatterSet(v, { path: "top-level.md", set: { status: "done" } });
+    expect(result.changed_keys).toEqual(["~status"]);
+    const after = await fs.readFile(path.join(root, "top-level.md"), "utf8");
+    expect(after).toContain("# keep me");
+    expect(after).toContain("# inline note");
+    expect(after).toContain("# footer");
+    expect(after).toContain("status: done");
+    expect(after).toContain("Body.");
+  });
 });
 
 describe("frontmatter_search", () => {

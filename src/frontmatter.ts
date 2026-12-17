@@ -459,11 +459,19 @@ function classifyComments(
  * follows a key's line (or follows content) trails it; a comment with no key
  * at all keeps `key: null` and is re-emitted in the block footer.
  *
+ * L4-07 — a comment whose attachment is a NESTED element cannot be re-attached
+ * by a canonical dump, so it is refused instead of moved: an indented
+ * full-line comment, a column-0 comment that still has nested content after it
+ * (it sits inside a nested block), and an inline comment on a line that is not
+ * a top-level key line. Top-level comments — leading, trailing on a key line,
+ * and footer — are unchanged.
+ *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
  * @throws {Error} When the block is too long to classify, carries more
- *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, or an
- *   occurrence cannot be classified.
+ *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, an
+ *   occurrence cannot be classified, or a real comment is attached to a nested
+ *   element (L4-07).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -481,6 +489,28 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const realByLine = new Map<number, CommentCandidate>();
   for (const [index, candidate] of candidates.entries()) {
     if (real[index] === true) realByLine.set(candidate.line, candidate);
+  }
+  // L4-07 — for every line: does INDENTED content follow it before the next
+  // top-level key line (or the end of the block)? A comment that still has
+  // nested content after it sits INSIDE a nested block, so it belongs to a
+  // nested element (a list item, a nested mapping entry) — an attachment a
+  // canonical dump cannot restore.
+  const nestedContentFollows = new Array<boolean>(lines.length).fill(false);
+  {
+    let sawIndentedContent = false;
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      const line = lines[index];
+      if (line === undefined) continue;
+      nestedContentFollows[index] = sawIndentedContent;
+      if (TOP_LEVEL_KEY_RE.test(line.text)) {
+        sawIndentedContent = false;
+        continue;
+      }
+      const isFullLineComment = realByLine.get(index)?.at === -1;
+      if (!isFullLineComment && line.text !== line.text.trimStart() && line.text.trim() !== "") {
+        sawIndentedContent = true;
+      }
+    }
   }
   const comments: FrontmatterComment[] = [];
   let currentKey: string | null = null;
@@ -502,6 +532,15 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   for (const [index, line] of lines.entries()) {
     const candidate = realByLine.get(index);
     if (candidate?.at === -1) {
+      // L4-07 — a full-line comment keeps its attachment only at column 0 and
+      // outside a nested block. An indented comment, or one with nested
+      // content still after it, belongs to a nested element: re-emitting it
+      // next to the top-level key would keep its text and lose its meaning
+      // (`- Анна # не звонить` and `- Борис # не звонить` would both become
+      // one footer note), so the rewrite refuses before writing anything.
+      if (line.text !== line.text.trimStart() || nestedContentFollows[index] === true) {
+        throw new Error(nestedCommentAttachmentError(line.text));
+      }
       seq += 1;
       pending.push({ text: candidate.text, key: null, trailing: false, seq });
       continue;
@@ -513,6 +552,11 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       currentKey = key;
     } else {
       contentSinceKey = true;
+      if (candidate !== undefined) {
+        // L4-07 — an inline comment on a line that is not a top-level key line
+        // belongs to a nested element; refuse rather than move it.
+        throw new Error(nestedCommentAttachmentError(line.text));
+      }
     }
     if (candidate !== undefined) {
       seq += 1;
@@ -521,6 +565,19 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   }
   flush(null);
   return comments;
+}
+
+/**
+ * L4-07 — the refusal for a comment whose attachment to a nested element cannot be preserved.
+ *
+ * @param lineText - The logical line the comment sits on.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function nestedCommentAttachmentError(lineText: string): string {
+  return (
+    "a comment is attached to a nested element, and re-emitting it next to the top-level key would lose that " +
+    `attachment: ${lineText.trim()}`
+  );
 }
 
 /** Split a canonical dump into its top-level key regions (one region per column-0 key line). */
@@ -556,6 +613,10 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * is ever fabricated and none is ever dropped. An occurrence that cannot be
  * classified that way refuses the rewrite instead of guessing.
  *
+ * A comment attached to a NESTED element is refused for the same reason: the
+ * rebuild can keep its text, but not which list item or nested entry it
+ * describes, so preserving it would silently move it (L4-07).
+ *
  * The result is verified before it is returned: the rebuilt document must
  * re-parse to exactly `data` with `coerced === false`, its body must equal
  * `body`, and every classified comment must still be present. Any failure
@@ -568,7 +629,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   block or that block carries no comment — the caller then uses
  *   {@link stringifyFrontmatter}.
  * @throws {Error} When the block's comments cannot be preserved verifiably: a
- *   `#` that may or may not be a comment, a block that is never closed, a block
+ *   `#` that may or may not be a comment, a comment attached to a nested
+ *   element, a block that is never closed, a block
  *   longer than {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
  *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, or a rebuild
  *   that fails re-parse, data, body or comment-retention verification.

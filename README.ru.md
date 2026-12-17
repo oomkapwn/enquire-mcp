@@ -15,7 +15,7 @@
 **Хватит заново объяснять контекст в каждой сессии. Ваши заметки Obsidian становятся общей поисковой памятью — одним MCP-сервером, к которому могут обращаться с запросами ваши MCP-агенты; Claude, Cursor, ChatGPT, Codex и OpenClaw — примеры конфигурации, а не проверенные клиенты.**
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-2373%20contracts-brightgreen.svg)](#️-доверие)
+[![tests](https://img.shields.io/badge/tests-2382%20contracts-brightgreen.svg)](#️-доверие)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -53,7 +53,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 > 3. **Ноль исходящих сетевых вызовов, инициированных enquire в режиме `serve`.** Модели кешируются локально после явной однократной загрузки с HuggingFace. Содержимое возвращается только подключённому MCP-клиенту; обработка данных этим клиентом или туннелем находится в его собственной границе доверия.
 > 4. **Поиск с учётом свежести.** Каждый результат сообщает, насколько стара заметка; опциональное переранжирование по давности позволяет агенту предпочитать свежие знания и помечать устаревшие факты для повторной проверки — рубеж «осознания забывания», построенный на `mtime`, который ваши файлы уже имеют.
 
-**47 инструментов · 19 MCP-промптов · 2373+ модульных тестов · 50+ языков · стабильная ветка v4.0.x · с гарантиями semver · MIT · только через GitHub Releases.**
+**47 инструментов · 19 MCP-промптов · 2382+ модульных тестов · 50+ языков · стабильная ветка v4.0.x · с гарантиями semver · MIT · только через GitHub Releases.**
 
 ---
 
@@ -72,7 +72,7 @@ claude mcp add obsidian -- enquire-mcp serve --vault ~/Documents/Obsidian\ Vault
 | **Вся поверхность знаний Obsidian** | ✅ Markdown, wikilinks, frontmatter, Canvas, Bases, PDF и OCR |
 | **Агентный поиск для сложных вопросов** | ✅ HyDE, декомпозиция на подвопросы, context packs, GraphRAG-light и 19 MCP-промптов |
 | **Масштаб без потери контроля** | ✅ Live-update HNSW, персистентность, адаптивное дозаполнение и int8-квантизация |
-| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2373 тестов, 13 релизных гейтов и 8 проверяемых активов GitHub Release, начиная со следующего релиза |
+| **Продакшен-доверие** | ✅ Read-only по умолчанию, privacy-фильтры, авторизованный HTTP, semver-контракты, 2382 тестов, 13 релизных гейтов и 8 проверяемых активов GitHub Release, начиная со следующего релиза |
 
 **Одно хранилище. Ваши агенты. Полный стек поиска. Никакого облачного lock-in.**
 
@@ -287,7 +287,7 @@ graph LR
 | **HTTP-транспорт** | Bearer-аутентификация (SHA-256 с постоянным временем + `timingSafeEqual`), ограничение частоты по токену, строгий CORS |
 | **Frontmatter** | `js-yaml@5` `load` (YAML 1.2 core schema, безопасно по умолчанию) — без выполнения кода |
 | **Файлы кеша + индекса** | Там, где работают POSIX-права, Enquire по возможности повторно выставляет чувствительным файлам `0600`; созданная Enquire родительская директория — `0700`, существующая/пользовательская остаётся под управлением оператора |
-| **2373 модульных тестов · 13 обязательных для релиза CI-проверок · все 13 сейчас защищают ветку** | Текущая проверенная релизная позиция; операционная детализация закреплена ниже. |
+| **2382 модульных тестов · 13 обязательных для релиза CI-проверок · все 13 сейчас защищают ветку** | Текущая проверенная релизная позиция; операционная детализация закреплена ниже. |
 | **CI** | `release.yml` напрямую перечисляет **13 релизных гейтов**, и все они запускаются на каждом PR: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` и `docker`. Закреплённый Windows hostile-filesystem job `test-windows` — дополнительный именованный check-run, который транзитивно обязателен как блокирующая предпосылка `smoke`. Защита ветки теперь требует все **13** (снимок защиты ветки проверен онлайн 2026-08-21). `test-macos` — единственный совещательный job с `continue-on-error`. Гейт `docker` собирает образ и выполняет ограниченные проверки CLI и MCP-интроспекции; CodeQL запускает две отдельные незащищённые проверки через [настройку GitHub по умолчанию](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning). Перед публикацией GitHub Release `release.yml` повторно проверяет все 13 напрямую перечисленных гейтов на помеченном SHA. |
 | **Покрытие** | Строки ≥86% · выражения ≥82% · функции ≥75% · ветви ≥74% (контролируется гейтом) |
 | **Релизы** | GitHub Release на каждый tag · semver · 8 опубликованных активов на релиз, начиная со следующего (бандл MCPB Basic и полный архив дистрибутива, у каждого — checksum, а также content manifest, SBOM, лицензии сторонних пакетов и запись о происхождении сборки/релиза) |
@@ -328,7 +328,7 @@ graph LR
 ```bash
 git clone https://github.com/oomkapwn/enquire-mcp.git
 cd enquire-mcp && npm install
-npm test       # полный набор (2373 тестов)
+npm test       # полный набор (2382 тестов)
 npm run lint   # ноль предупреждений
 npm run build  # tsc → dist/
 ```

@@ -13,7 +13,7 @@ import type { FileEntry, Vault } from "../vault.js";
 import { toVaultSlashPath } from "../vault-path-policy.js";
 import { foldForMatch, splitLinesWithEnds, stripTrailingSlashes } from "../wildcard-match.js";
 import { throwIfWriteAborted, WriteRequestAbortedError } from "../write-lifecycle.js";
-import { findBestMatch, stripMd } from "./meta.js";
+import { findBestMatch, indexFor, stripMd } from "./meta.js";
 
 /**
  * Request-lifecycle options accepted by rollback-capable batch write tools.
@@ -423,6 +423,15 @@ export interface RenameNoteResult {
  * matching text inside inline code, in a YAML frontmatter value, or in a prose
  * example stays verbatim. A link to the renamed note whose span cannot be
  * located exactly refuses the rename before any write.
+ * L4-10 — every admitted link that currently resolves to a note is checked
+ * against the vault AS IT WILL BE after the move. A rewritten link that would
+ * not resolve to the renamed note itself, and an untouched link that would
+ * resolve to a different note or become ambiguous, both refuse the whole rename
+ * before the first write instead of merging two destinations irreversibly.
+ * Three cases are deliberately NOT refused, because none of them moves an
+ * existing link to a different note: a link that resolves to nothing today (the
+ * rename may make it live), a link that stops resolving, and a link into a
+ * destination an explicit `overwrite` replaces.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -445,8 +454,9 @@ export interface RenameNoteResult {
  *   destination exists and
  *   `overwrite` is false, source equals destination, destination is a distinct
  *   hardlink, destination identity is unproven or changed, destination is
- *   privacy-excluded, or a link to the renamed note cannot be located exactly
- *   in a file that references it (L4-08).
+ *   privacy-excluded, a link to the renamed note cannot be located exactly
+ *   in a file that references it (L4-08), or a link would resolve to a
+ *   different note after the rename (L4-10).
  * @throws {VaultPathError} If either path resolves outside the vault.
  * @example
  * ```ts
@@ -535,6 +545,23 @@ export async function renameNote(
   const isDestinationEntry = (entry: FileEntry): boolean =>
     entry.absPath === toAbsCheck || vault.toRel(entry.absPath) === canonicalToRel;
 
+  // L4-10 — the vault as it will be AFTER the move, so every link that currently
+  // resolves to a note is checked against that state before a byte is written.
+  // `findBestMatch` resolves a bare target by basename and prefers the
+  // candidate in the referencing note's own folder, so a rewritten `[[Bar]]`
+  // could silently start pointing at a DIFFERENT `Bar.md` once the renamed note
+  // joins the candidates — and an untouched `[[Bar]]` that resolves today could
+  // start pointing at the renamed note. Both are refused before any write; the
+  // three exemptions are documented on planLinkTargetAfterRename.
+  const postRenameModel = buildPostRenameModel(entries, {
+    fromAbs,
+    toAbs: toAbsCheck,
+    canonicalToRel,
+    newBasename,
+    newDir,
+    isDestination: isDestinationEntry
+  });
+
   // Build the rewrite plan. INCLUDES the source file itself so that any
   // self-references (e.g. `[[Foo]]` inside `Foo.md`) are also rewritten —
   // otherwise the renamed file would ship with a broken self-link. The source
@@ -596,8 +623,11 @@ export async function renameNote(
     for (const c of candidates) {
       let newRaw = newRawByRaw.get(c.raw);
       if (newRaw === undefined) {
-        const m = findBestMatch(entries, c.target, e.relPath);
-        newRaw = m && m.absPath === fromAbs ? rewriteRawTarget(c.raw, c.target, newBasename, newDir) : c.raw;
+        // L4-10 — resolve against the post-rename model. A rewrite that would
+        // point at another note, and an untouched link that would start
+        // pointing at the renamed note, both refuse the whole rename here —
+        // before the first write.
+        newRaw = planLinkTargetAfterRename(postRenameModel, c, e);
         newRawByRaw.set(c.raw, newRaw);
       }
       if (newRaw === c.raw) continue; // another note's link, or already correct
@@ -1555,12 +1585,7 @@ export async function replaceInNotes(
  * ```
  */
 export function rewriteRawTarget(raw: string, oldTarget: string, newBasename: string, newDir: string): string {
-  const wasPathQualified = oldTarget.includes("/");
-  const newTargetBare = wasPathQualified
-    ? newDir === "." || newDir === ""
-      ? newBasename
-      : `${newDir}/${newBasename}`
-    : newBasename;
+  const newTargetBare = rewrittenLinkTarget(oldTarget, newBasename, newDir);
 
   // The raw text is `<target><suffix>` where suffix starts with the first of
   // |, #, or ^. Find the boundary.
@@ -1571,6 +1596,251 @@ export function rewriteRawTarget(raw: string, oldTarget: string, newBasename: st
   const suffixStart = idxs.length === 0 ? raw.length : Math.min(...idxs);
   const suffix = raw.slice(suffixStart);
   return `${newTargetBare}${suffix}`;
+}
+
+/**
+ * The target text (no `|alias` / `#section` / `^block` suffix) a rename produces
+ * for `oldTarget`, respecting the link's own path-qualification convention.
+ *
+ * L4-10 — the post-rename resolution check needs exactly this text, so the
+ * rewrite and the check cannot drift apart.
+ *
+ * @internal
+ * @param oldTarget - The resolved target string the parser extracted.
+ * @param newBasename - New `.md`-stripped basename.
+ * @param newDir - New directory (vault-relative, `.`/empty for vault root).
+ * @returns The rewritten target text.
+ */
+function rewrittenLinkTarget(oldTarget: string, newBasename: string, newDir: string): string {
+  const wasPathQualified = oldTarget.includes("/");
+  return wasPathQualified ? (newDir === "." || newDir === "" ? newBasename : `${newDir}/${newBasename}`) : newBasename;
+}
+
+/**
+ * The vault as it will be AFTER a rename, for link resolution before any write.
+ *
+ * @internal
+ */
+interface PostRenameModel {
+  /** Inventory the planner read (pre-rename). */
+  readonly before: FileEntry[];
+  /** Inventory after the move: the source at its new path, a replaced destination gone. */
+  readonly after: FileEntry[];
+  /** The moved source as it will be listed after the move. */
+  readonly source: FileEntry;
+  /** Absolute path of the pre-rename source. */
+  readonly fromAbs: string;
+  /** Whether an entry is the destination the move replaces. */
+  readonly isDestination: (entry: FileEntry) => boolean;
+  /** New `.md`-stripped basename. */
+  readonly newBasename: string;
+  /** New vault-relative directory. */
+  readonly newDir: string;
+  /** Every `/`-aligned relPath tail of `after`, with ALL entries that carry it. */
+  readonly suffixes: Map<string, FileEntry[]>;
+}
+
+/**
+ * Build the post-rename inventory and its multiplicity-aware suffix index.
+ *
+ * The suffix index mirrors `indexFor`'s `bySuffix` keys (foldKey tails at
+ * segment index ≥ 1) but keeps EVERY entry, because the post-rename check must
+ * know when a suffix match is order-dependent instead of inheriting one
+ * arbitrary first-wins entry.
+ *
+ * @internal
+ */
+function buildPostRenameModel(
+  entries: FileEntry[],
+  opts: {
+    fromAbs: string;
+    toAbs: string;
+    canonicalToRel: string;
+    newBasename: string;
+    newDir: string;
+    isDestination: (entry: FileEntry) => boolean;
+  }
+): PostRenameModel {
+  const sourceBefore = entries.find((entry) => entry.absPath === opts.fromAbs);
+  const source: FileEntry = {
+    absPath: opts.toAbs,
+    relPath: opts.canonicalToRel,
+    basename: path.basename(opts.canonicalToRel),
+    mtimeMs: sourceBefore?.mtimeMs ?? 0
+  };
+  const after: FileEntry[] = [];
+  for (const entry of entries) {
+    if (entry.absPath === opts.fromAbs) {
+      after.push(source);
+      continue;
+    }
+    if (opts.isDestination(entry)) continue;
+    after.push(entry);
+  }
+  const suffixes = new Map<string, FileEntry[]>();
+  for (const entry of after) {
+    const segments = foldName(stripMd(entry.relPath)).split("/");
+    for (let index = 1; index < segments.length; index += 1) {
+      const suffix = segments.slice(index).join("/");
+      const slot = suffixes.get(suffix);
+      if (slot) slot.push(entry);
+      else suffixes.set(suffix, [entry]);
+    }
+  }
+  return {
+    before: entries,
+    after,
+    source,
+    fromAbs: opts.fromAbs,
+    isDestination: opts.isDestination,
+    newBasename: opts.newBasename,
+    newDir: opts.newDir,
+    suffixes
+  };
+}
+
+/** What a link resolves to in the post-rename model, or why that is not proven. */
+type PostRenameResolution = { kind: "entry"; entry: FileEntry } | { kind: "ambiguous" } | { kind: "none" };
+
+/**
+ * Resolve `target` from `fromNote` against the post-rename inventory.
+ *
+ * L4-10 — mirrors {@link findBestMatch} branch for branch, but reports
+ * `ambiguous` wherever `findBestMatch` would decide by ENTRY ORDER (several
+ * same-basename candidates without a single same-folder winner; several
+ * `/`-aligned suffix matches). The order after the move cannot be observed
+ * before the move, so a resolution that depends on it is not proven.
+ *
+ * @internal
+ */
+function resolveAfterRename(model: PostRenameModel, target: string, fromNote: string): PostRenameResolution {
+  const index = indexFor(model.after);
+  const key = foldName(stripMd(target));
+  if (target.startsWith("./") || target.startsWith("../") || target.includes("/../")) {
+    const fromDir = path.dirname(fromNote);
+    const joined = path.posix.normalize(path.posix.join(fromDir.split(path.sep).join("/"), target));
+    const relative = index.byRelPath.get(foldName(stripMd(joined)));
+    if (relative) return { kind: "entry", entry: relative };
+  }
+  const exact = index.byBasename.get(key) ?? [];
+  const soleExact = exact.length === 1 ? exact[0] : undefined;
+  if (soleExact !== undefined) return { kind: "entry", entry: soleExact };
+  if (exact.length > 1) {
+    const fromDir = path.dirname(fromNote);
+    const sameDir = exact.filter((entry) => path.dirname(entry.relPath) === fromDir);
+    const sameDirOnly = sameDir.length === 1 ? sameDir[0] : undefined;
+    if (sameDirOnly !== undefined) return { kind: "entry", entry: sameDirOnly };
+    return { kind: "ambiguous" };
+  }
+  if (target.includes("/")) {
+    const exactRel = index.byRelPath.get(key);
+    if (exactRel) return { kind: "entry", entry: exactRel };
+    const suffixMatches = model.suffixes.get(key) ?? [];
+    const suffixOnly = suffixMatches.length === 1 ? suffixMatches[0] : undefined;
+    if (suffixOnly !== undefined) return { kind: "entry", entry: suffixOnly };
+    if (suffixMatches.length > 1) return { kind: "ambiguous" };
+  }
+  return { kind: "none" };
+}
+
+/**
+ * Whether `entry` is a candidate for `target` under ANY branch
+ * {@link findBestMatch} consults.
+ *
+ * @internal
+ */
+function matchesAnyResolutionBranch(
+  model: PostRenameModel,
+  entry: FileEntry,
+  target: string,
+  fromNote: string
+): boolean {
+  const index = indexFor(model.after);
+  const key = foldName(stripMd(target));
+  if (target.startsWith("./") || target.startsWith("../") || target.includes("/../")) {
+    const fromDir = path.dirname(fromNote);
+    const joined = path.posix.normalize(path.posix.join(fromDir.split(path.sep).join("/"), target));
+    if (index.byRelPath.get(foldName(stripMd(joined))) === entry) return true;
+  }
+  if ((index.byBasename.get(key) ?? []).includes(entry)) return true;
+  if (target.includes("/")) {
+    if (index.byRelPath.get(key) === entry) return true;
+    if ((model.suffixes.get(key) ?? []).includes(entry)) return true;
+  }
+  return false;
+}
+
+/** Human-readable form of a post-rename resolution, for refusals. */
+function describePostRenameResolution(resolution: PostRenameResolution): string {
+  if (resolution.kind === "entry") return resolution.entry.relPath;
+  if (resolution.kind === "ambiguous") return "an ambiguous match (several notes share that name)";
+  return "nothing";
+}
+
+/**
+ * Decide what one admitted link becomes, against the post-rename model.
+ *
+ * L4-10 — the planner used to resolve every link against the PRE-rename
+ * inventory only. A link to the renamed note was rewritten to the new basename
+ * without checking where that basename resolves afterwards, so `[[Foo]]` and an
+ * existing `[[Bar]]` in the same note both became `[[Bar]]` and both resolved
+ * to the OTHER `Bar.md`: the two destinations merged irreversibly, and the
+ * link still looked healthy. The inverse is just as real — an untouched link
+ * that currently resolves to some note can start resolving to the renamed note
+ * once the renamed note shares its basename. Both refuse the whole rename here,
+ * before the first write. A link that resolves to nothing today is returned
+ * unchanged even when the rename would make it live, and so is a link that
+ * stops resolving or that points into a destination an explicit `overwrite`
+ * replaces: none of those moves an existing link to a different note.
+ *
+ * @internal
+ * @param model - The post-rename model built for this rename.
+ * @param candidate - One parsed wikilink / embed occurrence.
+ * @param note - The note that carries the link.
+ * @returns The raw inner-bracket text to write (`candidate.raw` when unchanged).
+ * @throws {Error} When the link would not keep resolving to the same note after the rename.
+ */
+function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLinkCandidate, note: FileEntry): string {
+  const before = findBestMatch(model.before, candidate.target, note.relPath);
+  const noteAfter = note.absPath === model.fromAbs ? model.source.relPath : note.relPath;
+
+  // A link to the renamed note itself: its rewritten target must resolve to the moved note.
+  if (before !== null && before.absPath === model.fromAbs) {
+    const newRaw = rewriteRawTarget(candidate.raw, candidate.target, model.newBasename, model.newDir);
+    const newTarget = rewrittenLinkTarget(candidate.target, model.newBasename, model.newDir);
+    const after = resolveAfterRename(model, newTarget, noteAfter);
+    if (after.kind !== "entry" || after.entry !== model.source) {
+      throw new Error(
+        `Refusing to rename — the rewritten link [[${newRaw}]] in ${note.relPath} would resolve to ` +
+          `${describePostRenameResolution(after)} instead of the renamed note ${model.source.relPath}. ` +
+          `Nothing has been written. Rename the colliding note (or edit that link by hand), then retry.`
+      );
+    }
+    return newRaw;
+  }
+
+  // A link that resolved to nothing may become live; that is not a redirect of an existing link.
+  if (before === null) return candidate.raw;
+  // A link into the destination an explicit overwrite replaces keeps its path.
+  if (model.isDestination(before)) return candidate.raw;
+
+  // Any other link must keep resolving to the same note. Only two things can
+  // change that: the renamed note becoming a candidate for this target, or the
+  // referencing note itself moving to another folder (relative targets and the
+  // same-folder preference both depend on it).
+  const folderChanged = note.absPath === model.fromAbs && path.dirname(noteAfter) !== path.dirname(note.relPath);
+  if (!folderChanged && !matchesAnyResolutionBranch(model, model.source, candidate.target, noteAfter)) {
+    return candidate.raw;
+  }
+  const after = resolveAfterRename(model, candidate.target, noteAfter);
+  // A link that stops resolving breaks, but it does not move to another note.
+  if (after.kind === "none") return candidate.raw;
+  if (after.kind === "entry" && after.entry === before) return candidate.raw;
+  throw new Error(
+    `Refusing to rename — the existing link [[${candidate.raw}]] in ${note.relPath} would resolve to ` +
+      `${describePostRenameResolution(after)} instead of ${before.relPath}. ` +
+      `Nothing has been written. Rename one of the colliding notes (or edit that link by hand), then retry.`
+  );
 }
 
 /** One parser-admitted link occurrence the rename planner may rewrite. */
@@ -2241,14 +2511,79 @@ function isMarkdownPath(candidate: string): boolean {
 async function findWriteTargetByTitle(vault: Vault, title: string): Promise<FileEntry | null> {
   const all = await vault.findAllByTitle(title);
   if (all.length > 1) {
-    const shown = all.slice(0, 8);
-    const candidates = shown.map((e) => e.relPath).join(", ");
-    throw new Error(
-      `Ambiguous title "${title}" — ${all.length} notes share that basename: ${candidates}. ` +
-        `Pass an explicit \`path\` argument instead (e.g. \`path: "${all[0]?.relPath ?? "..."}"\` for the first match).`
-    );
+    throw ambiguousTitleError(title, all);
   }
   return all[0] ?? null;
+}
+
+/** The refusal a WRITE caller gets when several notes share the basename an alias resolved to. */
+function ambiguousTitleError(title: string, matches: readonly FileEntry[]): Error {
+  const shown = matches.slice(0, 8);
+  const candidates = shown.map((e) => e.relPath).join(", ");
+  return new Error(
+    `Ambiguous title "${title}" — ${matches.length} notes share that basename: ${candidates}. ` +
+      `Pass an explicit \`path\` argument instead (e.g. \`path: "${matches[0]?.relPath ?? "..."}"\` for the first match).`
+  );
+}
+
+/**
+ * Resolve one ALIAS-shaped basename for a WRITE caller, at the vault root only.
+ *
+ * L4-09 — the folder-less periodic basename and the legacy `today` / `weekly` /
+ * `monthly` alias are the two fallback branches a write reaches when the
+ * configured periodic path does not exist. Both resolve by BASENAME, and
+ * `Vault.findAllByTitle` searches the WHOLE vault, so a single same-named note
+ * in another folder used to become the write target: `frontmatter_set({ title:
+ * "today" })` deleted a key from an archive note the user never configured.
+ * A write through an alias therefore never leaves the vault root — the
+ * documented location of the legacy formats.
+ *
+ * Read callers are unaffected: they keep `Vault.findByTitle`, because a read
+ * that returns a best-effort match mutates nothing.
+ *
+ * @param vault - The vault.
+ * @param title - Title without `.md` (case-insensitive basename match).
+ * @returns `{ entry }` for the single vault-root match; `{ entry: null, foreign }`
+ *   when the only matches live OUTSIDE the vault root; `{ entry: null, foreign: [] }`
+ *   when nothing matches at all.
+ * @throws {Error} When more than one vault-root note shares the basename, or
+ *   when several notes anywhere share it and none of them is at the vault root.
+ */
+async function findWriteAliasTargetAtRoot(
+  vault: Vault,
+  title: string
+): Promise<{ entry: FileEntry | null; foreign: FileEntry[] }> {
+  const all = await vault.findAllByTitle(title);
+  const atRoot = all.filter((entry) => !entry.relPath.includes("/"));
+  if (atRoot.length > 1) {
+    throw ambiguousTitleError(title, atRoot);
+  }
+  const soleRoot = atRoot[0];
+  if (soleRoot !== undefined) return { entry: soleRoot, foreign: [] };
+  if (all.length > 1) {
+    throw ambiguousTitleError(title, all);
+  }
+  return { entry: null, foreign: all };
+}
+
+/**
+ * L4-09 — the refusal for a write alias whose only matches live outside the vault root.
+ *
+ * @param title - The alias the caller passed (`today`, `weekly`, …).
+ * @param foreign - Every same-named note that is NOT at the vault root.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function periodicAliasForeignRefusal(title: string, foreign: readonly FileEntry[]): string {
+  const shown = foreign
+    .slice(0, 8)
+    .map((entry) => entry.relPath)
+    .join(", ");
+  const more = foreign.length > 8 ? `, and ${foreign.length - 8} more` : "";
+  return (
+    `Refusing to resolve the periodic alias "${title}" for a write operation — no note with that name exists at the ` +
+    `vault root, and the only note(s) with that name live elsewhere: ${shown}${more}. ` +
+    `A write through an alias never leaves the vault root; pass an explicit \`path\` argument if you mean one of them.`
+  );
 }
 
 /**
@@ -2323,6 +2658,14 @@ async function findWriteTargetByTitle(vault: Vault, title: string): Promise<File
  * resolution on a miss instead of falling through to the basename-wide legacy
  * alias. Before this, a write whose configured periodic path did not exist
  * could land in the first same-basename note anywhere in the vault.
+ *
+ * L4-09 — the two ALIAS fallbacks (folder-less periodic basename, legacy
+ * alias) additionally resolve at the VAULT ROOT only for write callers. The
+ * ambiguity rule alone still accepted a single same-named note from another
+ * folder, so `frontmatter_set({ title: "today" })` could delete a key from an
+ * archive note the user never configured. When the only matches live outside
+ * the vault root the resolution REFUSES before any write and names them.
+ * Read callers keep the historical whole-vault basename lookup.
  */
 export async function resolveTarget(
   vault: Vault,
@@ -2433,6 +2776,10 @@ export async function resolveTarget(
     // L4-06 — the same ambiguity rule now governs EVERY alias-shaped fallback
     // below, not only this literal branch.
     const strictTitle = opts.strictOnAmbiguousTitle === true;
+    // L4-09 — a WRITE alias that finds its only same-named notes OUTSIDE the
+    // vault root must end in a refusal, not in a write to one of them. The
+    // matches are collected here and reported once every fallback has run.
+    const foreignAliasMatches = new Map<string, FileEntry>();
     const literal = await (strictTitle ? findWriteTargetByTitle(vault, args.title) : vault.findByTitle(args.title));
     if (literal) return accept(literal);
     // v1.10: try the user's Daily / Periodic Notes plugin config first. The
@@ -2484,11 +2831,16 @@ export async function resolveTarget(
       const periodicHasFolder = periodicResolved.relPath.includes("/");
       if (periodicHasFolder) {
         periodicFolderConfigured = true;
+      } else if (strictTitle) {
+        // L4-09 — a folder-less configuration means the note belongs at the
+        // vault root, so the basename fallback resolves there and nowhere else.
+        const basenameTitle = path.basename(periodicResolved.relPath);
+        const aliasLookup = await findWriteAliasTargetAtRoot(vault, basenameTitle);
+        if (aliasLookup.entry) return accept(aliasLookup.entry);
+        for (const entry of aliasLookup.foreign) foreignAliasMatches.set(entry.relPath, entry);
       } else {
         const basenameTitle = path.basename(periodicResolved.relPath);
-        const basenameMatch = strictTitle
-          ? await findWriteTargetByTitle(vault, basenameTitle)
-          : await vault.findByTitle(basenameTitle);
+        const basenameMatch = await vault.findByTitle(basenameTitle);
         if (basenameMatch) return accept(basenameMatch);
       }
     }
@@ -2497,11 +2849,19 @@ export async function resolveTarget(
     if (!periodicFolderConfigured) {
       const aliased = resolvePeriodicAlias(args.title);
       if (aliased) {
-        const aliasMatch = strictTitle
-          ? await findWriteTargetByTitle(vault, aliased)
-          : await vault.findByTitle(aliased);
-        if (aliasMatch) return accept(aliasMatch);
+        if (strictTitle) {
+          // L4-09 — same rule as the basename fallback above: vault root only.
+          const aliasLookup = await findWriteAliasTargetAtRoot(vault, aliased);
+          if (aliasLookup.entry) return accept(aliasLookup.entry);
+          for (const entry of aliasLookup.foreign) foreignAliasMatches.set(entry.relPath, entry);
+        } else {
+          const aliasMatch = await vault.findByTitle(aliased);
+          if (aliasMatch) return accept(aliasMatch);
+        }
       }
+    }
+    if (strictTitle && foreignAliasMatches.size > 0) {
+      throw new Error(periodicAliasForeignRefusal(args.title, [...foreignAliasMatches.values()]));
     }
     const suggestions = await suggestSimilar(vault, args.title);
     const hint = suggestions.length ? `. Did you mean: ${suggestions.join(", ")}?` : "";

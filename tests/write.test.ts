@@ -1276,6 +1276,86 @@ describe("renameNote (v1.1)", () => {
     expect(txt).not.toContain("[[Inbox/Foo]]");
     expect(txt).not.toContain("[[Foo]]");
   });
+
+  it("L4-10: refuses the whole rename when a rewritten link would resolve to ANOTHER note", async () => {
+    const v = new Vault(root, { enableWrite: true });
+    await v.ensureExists();
+    await fs.mkdir(path.join(root, "A"), { recursive: true });
+    await fs.mkdir(path.join(root, "B"), { recursive: true });
+    const sourceBytes = "# Foo\n\nFOO-SENTINEL\n";
+    const otherBytes = "# Bar\n\nBAR-SENTINEL\n";
+    const references = "See [[Foo]] and [[Bar]].\n";
+    await fs.writeFile(path.join(root, "A", "Foo.md"), sourceBytes);
+    await fs.writeFile(path.join(root, "B", "Bar.md"), otherBytes);
+    await fs.writeFile(path.join(root, "B", "References.md"), references);
+    // Pre-fix both links became `[[Bar]]` and both resolved to B/Bar.md: the
+    // two destinations merged irreversibly while every link still looked
+    // healthy. The refusal lands before the first write.
+    await expect(renameNote(v, { from: "A/Foo.md", to: "A/Bar.md" })).rejects.toThrow(
+      /the rewritten link \[\[Bar\]\] in B[\\/]References\.md would resolve to B[\\/]Bar\.md instead of the renamed note A[\\/]Bar\.md/u
+    );
+    expect(await fs.readFile(path.join(root, "A", "Foo.md"), "utf8")).toBe(sourceBytes);
+    expect(await statOrNullIfMissing(path.join(root, "A", "Bar.md"))).toBeNull();
+    expect(await fs.readFile(path.join(root, "B", "References.md"), "utf8")).toBe(references);
+    expect(await fs.readFile(path.join(root, "B", "Bar.md"), "utf8")).toBe(otherBytes);
+  });
+
+  it("L4-10: refuses the whole rename when an EXISTING link would start resolving to the renamed note", async () => {
+    const v = new Vault(root, { enableWrite: true });
+    await v.ensureExists();
+    await fs.mkdir(path.join(root, "A"), { recursive: true });
+    await fs.mkdir(path.join(root, "B"), { recursive: true });
+    await fs.mkdir(path.join(root, "C"), { recursive: true });
+    const sourceBytes = "# Foo\n\nFOO-SENTINEL\n";
+    const otherBytes = "# Bar\n\nBAR-SENTINEL\n";
+    const notes = "Notes pointing at [[Bar]].\n";
+    await fs.writeFile(path.join(root, "A", "Foo.md"), sourceBytes);
+    await fs.writeFile(path.join(root, "B", "Bar.md"), otherBytes);
+    await fs.writeFile(path.join(root, "C", "Notes.md"), notes);
+    // The inverse direction: this link never pointed at the renamed note, and
+    // after the move it could no longer be proven to point at the note it
+    // pointed at before.
+    await expect(renameNote(v, { from: "A/Foo.md", to: "A/Bar.md" })).rejects.toThrow(
+      /the existing link \[\[Bar\]\] in C[\\/]Notes\.md would resolve to an ambiguous match \(several notes share that name\) instead of B[\\/]Bar\.md/u
+    );
+    expect(await fs.readFile(path.join(root, "A", "Foo.md"), "utf8")).toBe(sourceBytes);
+    expect(await statOrNullIfMissing(path.join(root, "A", "Bar.md"))).toBeNull();
+    expect(await fs.readFile(path.join(root, "C", "Notes.md"), "utf8")).toBe(notes);
+    expect(await fs.readFile(path.join(root, "B", "Bar.md"), "utf8")).toBe(otherBytes);
+  });
+
+  it("L4-10 POSITIVE: a path-qualified target, an unrelated ambiguity and a dangling link still rename", async () => {
+    const v = new Vault(root, { enableWrite: true });
+    await v.ensureExists();
+    await fs.mkdir(path.join(root, "A"), { recursive: true });
+    await fs.mkdir(path.join(root, "B"), { recursive: true });
+    await fs.writeFile(path.join(root, "A", "Foo.md"), "# Foo\n\nFOO-SENTINEL\n");
+    await fs.writeFile(path.join(root, "B", "Bar.md"), "# Bar\n\nBAR-SENTINEL\n");
+    await fs.writeFile(path.join(root, "B", "References.md"), "Qualified [[A/Foo]] and bare [[Bar]].\n");
+    // The qualified link is rewritten to the qualified new path and resolves to
+    // the moved note; the bare link beside it keeps resolving to the
+    // same-folder note it always resolved to, so nothing is refused.
+    const out = await renameNote(v, { from: "A/Foo.md", to: "A/Bar.md" });
+    expect(out.total_links_rewritten).toBe(1);
+    const references = await fs.readFile(path.join(root, "B", "References.md"), "utf8");
+    expect(references).toContain("[[A/Bar]]");
+    expect(references).toContain("bare [[Bar]]");
+    expect(await statOrNullIfMissing(path.join(root, "A", "Bar.md"))).not.toBeNull();
+
+    // An ambiguity this rename does not create, and a link that never resolved,
+    // are not this rename's business.
+    await fs.mkdir(path.join(root, "X"), { recursive: true });
+    await fs.mkdir(path.join(root, "Y"), { recursive: true });
+    await fs.mkdir(path.join(root, "Z"), { recursive: true });
+    await fs.writeFile(path.join(root, "X", "Dup.md"), "x\n");
+    await fs.writeFile(path.join(root, "Y", "Dup.md"), "y\n");
+    const refBytes = "Ambiguous [[Dup]] and dangling [[Ghost]].\n";
+    await fs.writeFile(path.join(root, "Z", "Ref.md"), refBytes);
+    await fs.writeFile(path.join(root, "A", "Second.md"), "# Second\n\nSECOND-SENTINEL\n");
+    await renameNote(v, { from: "A/Second.md", to: "A/Renamed.md" });
+    expect(await fs.readFile(path.join(root, "Z", "Ref.md"), "utf8")).toBe(refBytes);
+    expect(await statOrNullIfMissing(path.join(root, "A", "Renamed.md"))).not.toBeNull();
+  });
 });
 
 describe("replaceInNotes (v1.9 bulk find/replace)", () => {

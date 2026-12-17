@@ -261,10 +261,7 @@ describe("frontmatter_set", () => {
     // Re-emitting such a comment next to the top-level key keeps its text and
     // loses which element it describes: `- Анна # не звонить` and
     // `- Борис # не звонить` would collapse into one footer note.
-    await refuse(
-      "nested-inline.md",
-      "---\npeople:\n  - Анна # не звонить\n  - Борис\nstatus: draft\n---\nBody.\n"
-    );
+    await refuse("nested-inline.md", "---\npeople:\n  - Анна # не звонить\n  - Борис\nstatus: draft\n---\nBody.\n");
     // An indented full-line comment inside a nested block.
     await refuse("nested-indented.md", "---\npeople:\n  # не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
     // A column-0 comment that still has nested content after it sits INSIDE a

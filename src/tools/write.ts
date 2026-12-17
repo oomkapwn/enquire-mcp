@@ -423,11 +423,15 @@ export interface RenameNoteResult {
  * matching text inside inline code, in a YAML frontmatter value, or in a prose
  * example stays verbatim. A link to the renamed note whose span cannot be
  * located exactly refuses the rename before any write.
- * L4-10 — every link the plan touches is additionally resolved against the
- * vault AS IT WILL BE after the move. A rewritten link that would resolve to
- * another note, and an untouched link that would start resolving to the renamed
- * note, both refuse the whole rename before the first write instead of merging
- * two destinations irreversibly.
+ * L4-10 — every admitted link that currently resolves to a note is additionally
+ * resolved against the vault AS IT WILL BE after the move. A rewritten link that
+ * would not resolve to the renamed note itself, and an untouched link that would
+ * resolve to a different note or become ambiguous, both refuse the whole rename
+ * before the first write instead of merging two destinations irreversibly.
+ * Three cases are deliberately NOT refused, because none of them moves an
+ * existing link to a different note: a link that resolves to nothing today (the
+ * rename may make it live), a link that stops resolving, and a link into a
+ * destination an explicit `overwrite` replaces.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -1608,11 +1612,7 @@ export function rewriteRawTarget(raw: string, oldTarget: string, newBasename: st
  */
 function rewrittenLinkTarget(oldTarget: string, newBasename: string, newDir: string): string {
   const wasPathQualified = oldTarget.includes("/");
-  return wasPathQualified
-    ? newDir === "." || newDir === ""
-      ? newBasename
-      : `${newDir}/${newBasename}`
-    : newBasename;
+  return wasPathQualified ? (newDir === "." || newDir === "" ? newBasename : `${newDir}/${newBasename}`) : newBasename;
 }
 
 /**
@@ -1722,8 +1722,8 @@ function resolveAfterRename(model: PostRenameModel, target: string, fromNote: st
     if (relative) return { kind: "entry", entry: relative };
   }
   const exact = index.byBasename.get(key) ?? [];
-  const only = exact.length === 1 ? exact[0] : undefined;
-  if (only !== undefined) return { kind: "entry", entry: only };
+  const soleExact = exact.length === 1 ? exact[0] : undefined;
+  if (soleExact !== undefined) return { kind: "entry", entry: soleExact };
   if (exact.length > 1) {
     const fromDir = path.dirname(fromNote);
     const sameDir = exact.filter((entry) => path.dirname(entry.relPath) === fromDir);
@@ -1785,15 +1785,19 @@ function describePostRenameResolution(resolution: PostRenameResolution): string 
  * existing `[[Bar]]` in the same note both became `[[Bar]]` and both resolved
  * to the OTHER `Bar.md`: the two destinations merged irreversibly, and the
  * link still looked healthy. The inverse is just as real — an untouched link
- * whose basename the renamed note now shares can start resolving to the renamed
- * note. Both refuse the whole rename here, before the first write.
+ * that currently resolves to some note can start resolving to the renamed note
+ * once the renamed note shares its basename. Both refuse the whole rename here,
+ * before the first write. A link that resolves to nothing today is returned
+ * unchanged even when the rename would make it live, and so is a link that
+ * stops resolving or that points into a destination an explicit `overwrite`
+ * replaces: none of those moves an existing link to a different note.
  *
  * @internal
  * @param model - The post-rename model built for this rename.
  * @param candidate - One parsed wikilink / embed occurrence.
  * @param note - The note that carries the link.
  * @returns The raw inner-bracket text to write (`candidate.raw` when unchanged).
- * @throws {Error} When the link would resolve to a different note after the rename.
+ * @throws {Error} When the link would not keep resolving to the same note after the rename.
  */
 function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLinkCandidate, note: FileEntry): string {
   const before = findBestMatch(model.before, candidate.target, note.relPath);
@@ -1823,8 +1827,7 @@ function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLi
   // change that: the renamed note becoming a candidate for this target, or the
   // referencing note itself moving to another folder (relative targets and the
   // same-folder preference both depend on it).
-  const folderChanged =
-    note.absPath === model.fromAbs && path.dirname(noteAfter) !== path.dirname(note.relPath);
+  const folderChanged = note.absPath === model.fromAbs && path.dirname(noteAfter) !== path.dirname(note.relPath);
   if (!folderChanged && !matchesAnyResolutionBranch(model, model.source, candidate.target, noteAfter)) {
     return candidate.raw;
   }
@@ -2554,8 +2557,8 @@ async function findWriteAliasTargetAtRoot(
   if (atRoot.length > 1) {
     throw ambiguousTitleError(title, atRoot);
   }
-  const only = atRoot[0];
-  if (only !== undefined) return { entry: only, foreign: [] };
+  const soleRoot = atRoot[0];
+  if (soleRoot !== undefined) return { entry: soleRoot, foreign: [] };
   if (all.length > 1) {
     throw ambiguousTitleError(title, all);
   }

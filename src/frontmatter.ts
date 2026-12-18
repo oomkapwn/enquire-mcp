@@ -313,8 +313,15 @@ interface FrontmatterComment {
   seq: number;
 }
 
-/** A column-0 `key:` / `key: value` logical line (a quoted key is unquoted by {@link unquoteYamlKey}). */
-const TOP_LEVEL_KEY_RE = /^([^\s#][^:]*):(?:\s|$)/;
+/**
+ * A column-0 `key:` / `key: value` logical line (a quoted key is unquoted by {@link unquoteYamlKey}).
+ *
+ * L4-07 — a block-sequence entry is NOT a top-level key line, even when it carries a colon:
+ * `- name: Анна` starts a mapping INSIDE a sequence item, so treating it as a top-level key
+ * would both re-attach its inline comment to a key that never exists and hide the content
+ * that follows a comment from the nested-attachment test.
+ */
+const TOP_LEVEL_KEY_RE = /^(?!-(?:\s|$))([^\s#][^:]*):(?:\s|$)/;
 
 /** One logical line of a raw frontmatter block. */
 interface BlockLine {
@@ -461,10 +468,12 @@ function classifyComments(
  *
  * L4-07 — a comment whose attachment is a NESTED element cannot be re-attached
  * by a canonical dump, so it is refused instead of moved: an indented
- * full-line comment, a column-0 comment that still has nested content after it
- * (it sits inside a nested block), and an inline comment on a line that is not
- * a top-level key line. Top-level comments — leading, trailing on a key line,
- * and footer — are unchanged.
+ * full-line comment, a full-line comment that still has content after it
+ * before the next top-level key line (it sits inside a nested block — indented
+ * OR compact, whose items are at column 0), an inline comment on a line that
+ * is not a top-level key line, and an inline comment on a key line whose value
+ * leaves a flow collection open. Top-level comments — leading, trailing on a
+ * key line, and footer — are unchanged.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -490,25 +499,28 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   for (const [index, candidate] of candidates.entries()) {
     if (real[index] === true) realByLine.set(candidate.line, candidate);
   }
-  // L4-07 — for every line: does INDENTED content follow it before the next
-  // top-level key line (or the end of the block)? A comment that still has
-  // nested content after it sits INSIDE a nested block, so it belongs to a
-  // nested element (a list item, a nested mapping entry) — an attachment a
-  // canonical dump cannot restore.
+  // L4-07 — for every line: does CONTENT follow it before the next top-level
+  // key line (or the end of the block)? A comment that still has content after
+  // it sits INSIDE a nested block, so it belongs to a nested element (a list
+  // item, a nested mapping entry) — an attachment a canonical dump cannot
+  // restore. Indentation alone is NOT the test: a compact block sequence keeps
+  // every item at column 0, so a comment between two of its items has no
+  // indented line after it and would otherwise be re-emitted after the whole
+  // list, silently losing the item it describes.
   const nestedContentFollows = new Array<boolean>(lines.length).fill(false);
   {
-    let sawIndentedContent = false;
+    let sawContent = false;
     for (let index = lines.length - 1; index >= 0; index -= 1) {
       const line = lines[index];
       if (line === undefined) continue;
-      nestedContentFollows[index] = sawIndentedContent;
+      nestedContentFollows[index] = sawContent;
       if (TOP_LEVEL_KEY_RE.test(line.text)) {
-        sawIndentedContent = false;
+        sawContent = false;
         continue;
       }
       const isFullLineComment = realByLine.get(index)?.at === -1;
-      if (!isFullLineComment && line.text !== line.text.trimStart() && line.text.trim() !== "") {
-        sawIndentedContent = true;
+      if (!isFullLineComment && line.text.trim() !== "") {
+        sawContent = true;
       }
     }
   }
@@ -533,11 +545,11 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     const candidate = realByLine.get(index);
     if (candidate?.at === -1) {
       // L4-07 — a full-line comment keeps its attachment only at column 0 and
-      // outside a nested block. An indented comment, or one with nested
-      // content still after it, belongs to a nested element: re-emitting it
-      // next to the top-level key would keep its text and lose its meaning
-      // (`- Анна # не звонить` and `- Борис # не звонить` would both become
-      // one footer note), so the rewrite refuses before writing anything.
+      // outside a nested block. An indented comment, or one with content still
+      // after it, belongs to a nested element: re-emitting it next to the
+      // top-level key would keep its text and lose its meaning (`- Анна # не
+      // звонить` and `- Борис # не звонить` would both become one footer note),
+      // so the rewrite refuses before writing anything.
       if (line.text !== line.text.trimStart() || nestedContentFollows[index] === true) {
         throw new Error(nestedCommentAttachmentError(line.text));
       }
@@ -559,6 +571,13 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       }
     }
     if (candidate !== undefined) {
+      // L4-07 — an inline comment on a key line whose value leaves a flow
+      // collection open sits INSIDE that collection and describes one of its
+      // elements; re-emitting it after the key's region would keep its text and
+      // lose which element it describes.
+      if (hasUnclosedFlowCollection(line.text, candidate.at)) {
+        throw new Error(nestedCommentAttachmentError(line.text));
+      }
       seq += 1;
       comments.push({ text: candidate.text, key: currentKey, trailing: true, seq });
     }
@@ -578,6 +597,29 @@ function nestedCommentAttachmentError(lineText: string): string {
     "a comment is attached to a nested element, and re-emitting it next to the top-level key would lose that " +
     `attachment: ${lineText.trim()}`
   );
+}
+
+/**
+ * L4-07 — does the text before an inline comment leave a flow collection open?
+ *
+ * A `[` or `{` that the same line does not close means the collection continues
+ * on the following lines, so an inline comment on that line sits INSIDE it and
+ * describes a flow element rather than the top-level key. The scan is
+ * deliberately literal — a bracket inside a quoted scalar counts too — so such a
+ * line is refused instead of silently rewritten.
+ *
+ * @param lineText - The logical line the comment sits on.
+ * @param commentAt - Offset of the comment inside `lineText`.
+ * @returns True when the text before the comment leaves a collection open.
+ */
+function hasUnclosedFlowCollection(lineText: string, commentAt: number): boolean {
+  let depth = 0;
+  for (let index = 0; index < commentAt; index += 1) {
+    const char = lineText[index];
+    if (char === "[" || char === "{") depth += 1;
+    else if (char === "]" || char === "}") depth -= 1;
+  }
+  return depth > 0;
 }
 
 /** Split a canonical dump into its top-level key regions (one region per column-0 key line). */
@@ -614,8 +656,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * classified that way refuses the rewrite instead of guessing.
  *
  * A comment attached to a NESTED element is refused for the same reason: the
- * rebuild can keep its text, but not which list item or nested entry it
- * describes, so preserving it would silently move it (L4-07).
+ * rebuild can keep its text, but not which list item, flow element or nested
+ * entry it describes, so preserving it would silently move it (L4-07).
  *
  * The result is verified before it is returned: the rebuilt document must
  * re-parse to exactly `data` with `coerced === false`, its body must equal

@@ -281,6 +281,42 @@ describe("frontmatter_set", () => {
     expect(after).toContain("status: done");
     expect(after).toContain("Body.");
   });
+
+  it("L4-07: refuses an indentless-sequence and flow-inline comment, before any write", async () => {
+    const v = new Vault(root, { enableWrite: true });
+    await v.ensureExists();
+    const refuse = async (name: string, note: string): Promise<void> => {
+      await fs.writeFile(path.join(root, name), note);
+      await expect(frontmatterSet(v, { path: name, set: { status: "done" } })).rejects.toThrow(
+        /attached to a nested element/u
+      );
+      expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note);
+    };
+    // An indentless block sequence keeps every item at column 0, so a comment
+    // between two of its items has no INDENTED line after it — it still sits
+    // INSIDE the nested block and must refuse instead of moving to the end.
+    await refuse("compact-between.md", "---\npeople:\n- Анна\n# не звонить\n- Борис\nstatus: draft\n---\nBody.\n");
+    // The same for a comment before the FIRST item of an indentless sequence.
+    await refuse("compact-leading.md", "---\npeople:\n# не звонить\n- Анна\n- Борис\nstatus: draft\n---\nBody.\n");
+    // A sequence item that starts a mapping is not a top-level key line.
+    await refuse(
+      "compact-item-mapping.md",
+      "---\npeople:\n- name: Анна # не звонить\n- name: Борис\nstatus: draft\n---\nBody.\n"
+    );
+    // An inline comment inside a flow collection that continues below.
+    await refuse("flow-inline.md", "---\ntags: [a, # не звонить\n  b]\nstatus: draft\n---\nBody.\n");
+
+    // POSITIVE control — a comment AFTER the last item of an indentless
+    // sequence keeps its position, so the edit still lands.
+    const trailing = "---\npeople:\n- Анна\n- Борис\n# список\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "compact-trailing.md"), trailing);
+    const result = await frontmatterSet(v, { path: "compact-trailing.md", set: { status: "done" } });
+    expect(result.changed_keys).toEqual(["~status"]);
+    const after = await fs.readFile(path.join(root, "compact-trailing.md"), "utf8");
+    expect(after).toContain("# список");
+    expect(after).toContain("status: done");
+    expect(after).toContain("Body.");
+  });
 });
 
 describe("frontmatter_search", () => {

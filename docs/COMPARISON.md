@@ -93,7 +93,7 @@ the same outcome?
 | **Available-signal fallback + quarantine on uncertain semantic state** | ✅ | ✕ | ✕ | ✕ |
 | **Read-only default + explicit write gate + privacy filters** | ✅ | ✕ | ✕ | ✕ |
 | **47 tools + 19 MCP prompts + semver-bound MCP contract** | ✅ | ✕ | ✕ | ✕ |
-| **2382 declared test registrations + 13 release gates + 8 verified GitHub Release assets (next release onward)** | ✅ | ✕ | ✕ | ✕ |
+| **2386 declared test registrations + 13 release gates + 8 verified GitHub Release assets (next release onward)** | ✅ | ✕ | ✕ | ✕ |
 
 **Legend:** `✅` means the complete row is built in. `✕` means the complete
 combination was not documented on the reviewed public product surface; it does
@@ -157,7 +157,7 @@ These numbers are derived from the current repository and guarded by CI:
 |---|---|
 | Tool count | **47** |
 | MCP prompt count | **19** |
-| Test count (declared registrations) | **2382** |
+| Test count (declared registrations) | **2386** |
 | Release-required CI gates | **13** |
 | Supported embedder languages | **50+** |
 | Default write posture | **Off / read-only** |

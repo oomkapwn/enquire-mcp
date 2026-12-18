@@ -299,7 +299,10 @@ describe("frontmatter_set", () => {
     // The same for a comment before the FIRST item of an indentless sequence.
     await refuse("compact-leading.md", "---\npeople:\n# не звонить\n- Анна\n- Борис\nstatus: draft\n---\nBody.\n");
     // A sequence item that starts a mapping is not a top-level key line.
-    await refuse("compact-item-mapping.md", "---\npeople:\n- name: Анна # не звонить\n- name: Борис\nstatus: draft\n---\nBody.\n");
+    await refuse(
+      "compact-item-mapping.md",
+      "---\npeople:\n- name: Анна # не звонить\n- name: Борис\nstatus: draft\n---\nBody.\n"
+    );
     // An inline comment inside a flow collection that continues below.
     await refuse("flow-inline.md", "---\ntags: [a, # не звонить\n  b]\nstatus: draft\n---\nBody.\n");
 

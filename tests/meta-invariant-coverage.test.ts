@@ -1043,12 +1043,12 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["ReDoS catastrophic control transform", "99358421ccbe92052218efb7bcf19e31029854d36548144c4a1ac4d68ec5540b"],
   [
     "Embed synchronous admission label normalization",
-    "067b0f3da66ba515ca37cd8f74e253d9fddf0f3919a67c52a361eea06b29ccbf"
+    "11e73fa7497cb2a2c6e1c6b7afcd71cc7e97715dbb9fa1eeb5fba79642c1ae82"
   ],
-  ["Embed sidecar route label normalization", "f4871baa256234b783529193cddc1c701b234648022d789f35e29b8ff2ffc87c"],
+  ["Embed sidecar route label normalization", "a7faf5daa0e85fa3215d409c4ba12a540d1dcb153a7dd224b61d1548f9776ce4"],
   [
     "Embed malformed-generation value normalization",
-    "d2d4751061087305b4b125064d6330b3a4e9ff28f618c93d06ed5a9e42438bd4"
+    "a476d1c144fb36d83c14d1d5293a50d8d34f470d15ebb29ca3fda4c33d92aa7c"
   ],
   ["embedding index extension mapping", "0bead276f0cf7d3c7d4cfb2fd8e457bde17de0220c23ef2ac8e67776903b89ea"],
   ["FTS route slug normalization", "63e7f78b106d7e28038f4031ef3dbb1dab6f08cbaa238f438c2ae5e0a7b102af"],

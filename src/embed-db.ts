@@ -763,7 +763,7 @@ const EMBED_META_KEYS = new Set([
 type EmbedAdmission =
   | { kind: "empty"; signature: "empty" }
   | { kind: "owned"; meta: EmbedDbOwnedMeta; signature: string }
-  | { kind: "refused"; reason: "foreign" | "future" | "malformed" };
+  | { kind: "refused"; reason: "foreign" | "future" | "malformed" | "unprovable-root" };
 
 interface EmbedAdmissionColumn {
   name: string;
@@ -1093,7 +1093,12 @@ function inspectEmbedAdmission(db: Db, expectedVaultRoot: string): EmbedAdmissio
     ) {
       return { kind: "refused", reason: "malformed" };
     }
-    if (storedRoot !== expectedVaultRoot) return { kind: "refused", reason: "foreign" };
+    // L3-02 — ownership is the ABSOLUTE vault root. A stored root that is not
+    // absolute could only have been written by a build whose identity depended
+    // on the working directory, so it cannot prove ownership; the expected
+    // root is compared as the absolute path it resolves to.
+    if (!path.isAbsolute(storedRoot)) return { kind: "refused", reason: "unprovable-root" };
+    if (storedRoot !== path.resolve(expectedVaultRoot)) return { kind: "refused", reason: "foreign" };
     const ownedMeta: EmbedDbOwnedMeta = {
       schema_version: storedSchemaVersion,
       vault_root: storedRoot,
@@ -1119,6 +1124,11 @@ function assertEmbedAdmission(
   if (admission.kind !== "refused") return;
   if (admission.reason === "future") {
     throw new Error("Embedding index uses a newer unsupported schema");
+  }
+  if (admission.reason === "unprovable-root") {
+    throw new Error(
+      "Refusing to open an embedding index whose stored vault root is not an absolute path — its owner cannot be proven; run clear-embeddings for this vault to rebuild it"
+    );
   }
   throw new Error("Embedding index ownership could not be verified");
 }
@@ -1302,6 +1312,11 @@ export function decodeInt8Vector(buf: Buffer, dim: number): Float32Array {
  * databases are refused without Enquire-issued persistent PRAGMA, DDL, DML,
  * chmod, or HNSW actions.
  *
+ * L3-02 — the owner identity is the ABSOLUTE vault root: the constructor
+ * resolves `opts.vaultRoot`, and admission refuses a stored `vault_root` that
+ * is not absolute, so an index whose identity depended on the working
+ * directory is never trusted.
+ *
  * @example
  * ```ts
  * const db = new EmbedDb({ file, vaultRoot, modelAlias: "multilingual", dim: 384 });
@@ -1357,7 +1372,14 @@ export class EmbedDb {
       throw new TypeError("Embedding quantization must be 'f32' or 'int8'");
     }
     this.file = opts.file;
-    this.vaultRoot = opts.vaultRoot;
+    // L3-02 — the owner identity must not depend on the process working
+    // directory. A relative root ("." / "vault") used to be stored in
+    // `vault_root` and compared verbatim, so the same index file reopened from
+    // ANOTHER vault's directory matched its own metadata and served that
+    // vault's rows. Resolving here makes the stored identity absolute at
+    // creation; admission additionally refuses a stored root that is not
+    // absolute, so an inherited relative identity is never trusted.
+    this.vaultRoot = path.resolve(opts.vaultRoot);
     this.modelAlias = opts.modelAlias;
     this.dim = opts.dim;
     this.quantization = quantization;

@@ -4668,3 +4668,80 @@ describe("peekEmbedDbMeta is fail-soft after exact namespace admission (v3.10.0-
     }
   });
 });
+
+describe("L3-02 — EmbedDb ownership identity and the absolute vault root", () => {
+  it("stores an ABSOLUTE vault root when the caller passes a relative one (L3-02)", async () => {
+    const file = path.join(dir, "relative-root.embed.db");
+    const db = new EmbedDb({ file, vaultRoot: ".", modelAlias: "multilingual", dim: 4 });
+    await db.open();
+    db.upsertNote("a.md", 1000, [
+      { chunkIndex: 0, lineStart: 1, lineEnd: 1, textPreview: "marker-A", vector: l2([1, 0, 0, 0]) }
+    ]);
+    await db.closeAndRelease();
+    const meta = await peekEmbedDbMeta(file);
+    expect(meta?.vault_root).toBe(path.resolve("."));
+    expect(path.isAbsolute(meta?.vault_root ?? "")).toBe(true);
+  });
+
+  it("refuses to reopen the same index from ANOTHER working directory with the same relative root (L3-02)", async () => {
+    const file = path.join(dir, "cross-cwd.embed.db");
+    const seed = new EmbedDb({ file, vaultRoot: ".", modelAlias: "multilingual", dim: 4 });
+    await seed.open();
+    seed.upsertNote("a.md", 1000, [
+      { chunkIndex: 0, lineStart: 1, lineEnd: 1, textPreview: "marker-A", vector: l2([1, 0, 0, 0]) }
+    ]);
+    await seed.closeAndRelease();
+    const ownerRoot = path.resolve(".");
+    const otherCwd = await fs.mkdtemp(path.join(os.tmpdir(), "enquire-embed-cwd-"));
+    const originalCwd = process.cwd();
+    try {
+      process.chdir(otherCwd);
+      const foreign = new EmbedDb({ file, vaultRoot: ".", modelAlias: "multilingual", dim: 4 });
+      const rejection = await foreign.open().then(
+        () => null,
+        (error: unknown) => error
+      );
+      expect(rejection).toBeInstanceOf(Error);
+      const message = rejection instanceof Error ? rejection.message : "";
+      expect(message).toMatch(/ownership could not be verified/u);
+      expect(message).not.toContain(file);
+      expect(message).not.toContain(ownerRoot);
+      expect(message).not.toContain(otherCwd);
+      await foreign.closeAndRelease();
+    } finally {
+      process.chdir(originalCwd);
+      await fs.rm(otherCwd, { recursive: true, force: true });
+    }
+    // The refusal preserved the owner's own rows.
+    const owner = new EmbedDb({ file, vaultRoot: ownerRoot, modelAlias: "multilingual", dim: 4 });
+    await owner.open();
+    expect(owner.totalChunks()).toBeGreaterThan(0);
+    await owner.closeAndRelease();
+  });
+
+  it("refuses an index whose stored vault root is not absolute, and never launders it through the peek (L3-02)", async () => {
+    const file = path.join(dir, "legacy-relative-root.embed.db");
+    const seed = new EmbedDb({ file, vaultRoot: path.resolve("."), modelAlias: "multilingual", dim: 4 });
+    await seed.open();
+    seed.upsertNote("a.md", 1000, [
+      { chunkIndex: 0, lineStart: 1, lineEnd: 1, textPreview: "marker-A", vector: l2([1, 0, 0, 0]) }
+    ]);
+    await seed.closeAndRelease();
+    const Database = (await import("better-sqlite3")).default;
+    const raw = new Database(file);
+    raw.prepare("UPDATE meta SET value = ? WHERE key = 'vault_root'").run(".");
+    raw.close();
+    expect(await peekEmbedDbMeta(file, path.resolve("."))).toBeNull();
+    expect(await discoverEmbedDbConfig(file, path.resolve("."))).toEqual({ kind: "refused" });
+    const legacy = new EmbedDb({ file, vaultRoot: path.resolve("."), modelAlias: "multilingual", dim: 4 });
+    const rejection = await legacy.open().then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(rejection).toBeInstanceOf(Error);
+    const message = rejection instanceof Error ? rejection.message : "";
+    expect(message).toMatch(/stored vault root is not an absolute path/u);
+    expect(message).not.toContain(file);
+    await legacy.closeAndRelease();
+  });
+});

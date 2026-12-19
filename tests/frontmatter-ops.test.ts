@@ -23,6 +23,22 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
+/** The frontmatter block lines of `note` without the delimiters; throws when the block is absent. */
+function frontmatterBlockLines(note: string): string[] {
+  const lines = note.split("\n");
+  if (lines[0] !== "---") throw new Error("the note does not open a frontmatter block");
+  const close = lines.indexOf("---", 1);
+  if (close === -1) throw new Error("the note never closes its frontmatter block");
+  return lines.slice(1, close);
+}
+
+/** Index of the first block line that starts with `prefix` at column 0; throws when there is none. */
+function blockLineIndex(lines: readonly string[], prefix: string): number {
+  const index = lines.findIndex((line) => line.startsWith(prefix));
+  if (index === -1) throw new Error(`no block line starts with ${prefix}`);
+  return index;
+}
+
 describe("frontmatter_get", () => {
   it("returns full frontmatter object without `key`", async () => {
     const v = new Vault(root);
@@ -246,6 +262,70 @@ describe("frontmatter_set", () => {
       /cannot be preserved verifiably/u
     );
     expect(await fs.readFile(path.join(root, "ambiguous-hash.md"), "utf8")).toBe(ambiguous);
+
+    // A1 — a key line whose RAW spelling differs from the parsed key (YAML separation before
+    // the colon, node properties on the key) found no region in the canonical dump, so its
+    // comment silently moved to the block footer. It must stay in the key's own region.
+    const keepsTitleRegion = async (name: string, note: string, leading: boolean): Promise<void> => {
+      await fs.writeFile(path.join(root, name), note);
+      const result = await frontmatterSet(v, { path: name, set: { status: "done" } });
+      expect(result.after.title).toBe("draft");
+      const lines = frontmatterBlockLines(await fs.readFile(path.join(root, name), "utf8"));
+      const titleIndex = blockLineIndex(lines, "title:");
+      const keepIndex = lines.findIndex((line) => line.trim() === "# keep");
+      expect(keepIndex).toBeGreaterThanOrEqual(0);
+      if (leading) expect(keepIndex).toBeLessThan(titleIndex);
+      else expect(keepIndex).toBeGreaterThan(titleIndex);
+      expect(keepIndex).toBeLessThan(blockLineIndex(lines, "tags:"));
+    };
+    const keySeparation = "---\ntitle : draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await keepsTitleRegion("key-separation.md", keySeparation, false);
+    const keyTag = "---\n!!str title: draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await keepsTitleRegion("key-tag.md", keyTag, false);
+    const keyAnchor = "---\n&anchor title: draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await keepsTitleRegion("key-anchor.md", keyAnchor, false);
+    const keyLeading = "---\n# keep\ntitle : draft\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await keepsTitleRegion("key-leading.md", keyLeading, true);
+
+    // L4-11 — a non-breaking space is CONTENT, not YAML separation. Trimming it while the
+    // comment variant was built made a real comment look like content, so the canonical dump
+    // dropped it: the data must survive and the comment must stay in the key's own region.
+    const nbspTrailing = "---\ntitle: draft\u00A0 # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "nbsp-trailing.md"), nbspTrailing);
+    const trailingResult = await frontmatterSet(v, { path: "nbsp-trailing.md", set: { status: "done" } });
+    expect(trailingResult.after.title).toBe(trailingResult.before.title);
+    const tailReread = await frontmatterSet(v, { path: "nbsp-trailing.md", set: { status: "done" }, dry_run: true });
+    expect(tailReread.before.title).toBe(trailingResult.before.title);
+    const trailingLines = frontmatterBlockLines(await fs.readFile(path.join(root, "nbsp-trailing.md"), "utf8"));
+    const trailingKeep = trailingLines.findIndex((line) => line.trim() === "# keep");
+    expect(trailingKeep).toBeGreaterThan(blockLineIndex(trailingLines, "title:"));
+    expect(trailingKeep).toBeLessThan(blockLineIndex(trailingLines, "tags:"));
+
+    // L4-11 shape A — a `#` that directly follows a non-breaking space is the loader's call
+    // (content on one version, a comment on another), so the criterion is version-free: the
+    // edit either refuses and leaves the note byte-identical, or it lands with the data
+    // unchanged and the text `# keep` still attached to `title`.
+    const nbspInline = "---\ntitle: draft\u00A0# keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "nbsp-inline.md"), nbspInline);
+    let landed: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
+    let refusal: unknown = null;
+    try {
+      landed = await frontmatterSet(v, { path: "nbsp-inline.md", set: { status: "done" } });
+    } catch (err) {
+      refusal = err;
+    }
+    if (landed !== null) {
+      expect(landed.after.title).toBe(landed.before.title);
+      const reread = await frontmatterSet(v, { path: "nbsp-inline.md", set: { status: "done" }, dry_run: true });
+      expect(reread.before.title).toBe(landed.before.title);
+      const inlineLines = frontmatterBlockLines(await fs.readFile(path.join(root, "nbsp-inline.md"), "utf8"));
+      const inlineKeep = inlineLines.findIndex((line) => line.includes("# keep"));
+      expect(inlineKeep).toBeGreaterThanOrEqual(blockLineIndex(inlineLines, "title:"));
+      expect(inlineKeep).toBeLessThan(blockLineIndex(inlineLines, "tags:"));
+    } else {
+      expect(String(refusal)).toMatch(/Refusing to rewrite frontmatter/u);
+      expect(await fs.readFile(path.join(root, "nbsp-inline.md"), "utf8")).toBe(nbspInline);
+    }
   });
 
   it("L4-07: refuses an edit whose comment is attached to a NESTED element, before any write", async () => {
@@ -267,6 +347,15 @@ describe("frontmatter_set", () => {
     // A column-0 comment that still has nested content after it sits INSIDE a
     // nested block, so it belongs to a nested element too.
     await refuse("nested-column0.md", "---\npeople:\n# не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
+    // A flow mapping that continues on the next line: that continuation line looks like a
+    // top-level key line, but its key is not one of the block's keys, so a comment on it
+    // cannot be re-attached to a key — before the canonical-key check it fell to the footer.
+    const flowContinuation = "---\nmeta: {a: 1,\nb: 2} # не звонить\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "flow-continuation.md"), flowContinuation);
+    await expect(frontmatterSet(v, { path: "flow-continuation.md", set: { status: "done" } })).rejects.toThrow(
+      /cannot be re-attached/u
+    );
+    expect(await fs.readFile(path.join(root, "flow-continuation.md"), "utf8")).toBe(flowContinuation);
 
     // POSITIVE control — top-level comments (leading, trailing on a key line,
     // footer) are unchanged: the edit lands and every comment survives.
@@ -305,6 +394,14 @@ describe("frontmatter_set", () => {
     );
     // An inline comment inside a flow collection that continues below.
     await refuse("flow-inline.md", "---\ntags: [a, # не звонить\n  b]\nstatus: draft\n---\nBody.\n");
+    // The same when the bracket that LOOKS like the closing one is quoted content: a literal
+    // bracket count saw a balanced line and moved the comment to the key.
+    const quotedDouble = '---\ntags: [a, "]" # не звонить\n  , b]\nstatus: draft\n---\nBody.\n';
+    await refuse("flow-quoted-double.md", quotedDouble);
+    const quotedSingle = "---\ntags: [a, ']' # не звонить\n  , b]\nstatus: draft\n---\nBody.\n";
+    await refuse("flow-quoted-single.md", quotedSingle);
+    const quotedMapping = '---\nmeta: {a: "}", # не звонить\n  b: 2}\nstatus: draft\n---\nBody.\n';
+    await refuse("flow-quoted-mapping.md", quotedMapping);
 
     // POSITIVE control — a comment AFTER the last item of an indentless
     // sequence keeps its position, so the edit still lands.
@@ -316,6 +413,26 @@ describe("frontmatter_set", () => {
     expect(after).toContain("# список");
     expect(after).toContain("status: done");
     expect(after).toContain("Body.");
+
+    // POSITIVE control — a bracket that is CONTENT of a value the line completes must not be
+    // refused: the text before the comment parses on its own, so the comment belongs to `title`.
+    const quotedBracket = '---\ntitle: "only [" # note\ntags: [a]\nstatus: draft\n---\nBody.\n';
+    await fs.writeFile(path.join(root, "quoted-bracket.md"), quotedBracket);
+    const quotedResult = await frontmatterSet(v, { path: "quoted-bracket.md", set: { status: "done" } });
+    expect(quotedResult.after.title).toBe("only [");
+    const quotedLines = frontmatterBlockLines(await fs.readFile(path.join(root, "quoted-bracket.md"), "utf8"));
+    const quotedNote = quotedLines.findIndex((line) => line.trim() === "# note");
+    expect(quotedNote).toBeGreaterThan(blockLineIndex(quotedLines, "title:"));
+    expect(quotedNote).toBeLessThan(blockLineIndex(quotedLines, "tags:"));
+
+    const plainBracket = "---\ntitle: see [1 # note\ntags: [a]\nstatus: draft\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "plain-bracket.md"), plainBracket);
+    const plainResult = await frontmatterSet(v, { path: "plain-bracket.md", set: { status: "done" } });
+    expect(plainResult.after.title).toBe("see [1");
+    const plainLines = frontmatterBlockLines(await fs.readFile(path.join(root, "plain-bracket.md"), "utf8"));
+    const plainNote = plainLines.findIndex((line) => line.trim() === "# note");
+    expect(plainNote).toBeGreaterThan(blockLineIndex(plainLines, "title:"));
+    expect(plainNote).toBeLessThan(blockLineIndex(plainLines, "tags:"));
   });
 });
 

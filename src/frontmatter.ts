@@ -593,9 +593,11 @@ function classifyComments(
  * (`inline`), because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a
  * key the canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal
  * spelling of the same escape it would otherwise satisfy the membership check and take that key's
- * comments with it. That check protects comment attachment, so it runs only in a block that carries
- * a REAL comment — a block whose `#` occurrences are all content has nothing to re-attach and keeps
- * landing through the canonical serializer.
+ * comments with it. That check protects comment attachment, so it runs only for a key line whose
+ * OWN region carries a REAL comment — its own inline comment, a full-line comment that flushes onto
+ * it, or a comment that trails it. A block whose `#` occurrences are all content has nothing to
+ * re-attach, and a comment that belongs to ANOTHER key is placed by rules that spelling cannot
+ * disturb; both keep landing through the canonical serializer.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -605,8 +607,8 @@ function classifyComments(
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
  *   a line declares one of the block's keys in a spelling the recognizer
  *   cannot resolve (FM-01), or a key line's spelling resolves to a key the
- *   canonical form does not name (D-73, only in a block that carries a real
- *   comment).
+ *   canonical form does not name while a real comment is attached to that
+ *   line's own region (D-73).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -653,6 +655,9 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   }
   const comments: FrontmatterComment[] = [];
   let currentKey: string | null = null;
+  // D-73 — the current key line's text when its spelling resolves to a key the canonical form does
+  // not name; a comment that trails that line would attach to the key the loader never reads.
+  let mismatchedLine: string | null = null;
   let pending: FrontmatterComment[] = [];
   let contentSinceKey = false;
   let seq = 0;
@@ -662,6 +667,10 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       if (contiguous && nextKey !== null) {
         comments.push({ ...comment, key: nextKey, trailing: false });
       } else {
+        // D-73 — a comment that trails the CURRENT key line attaches to the key that line's spelling
+        // canonicalizes to; when the loader reads another key from that spelling it would land on
+        // the wrong key, so the rewrite refuses before writing anything.
+        if (mismatchedLine !== null) throw new Error(unrecognizedKeySpellingError(mismatchedLine));
         comments.push({ ...comment, key: currentKey, trailing: currentKey !== null });
       }
     }
@@ -689,14 +698,17 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       const key = canonicalYamlKey(keyMatch[1]);
       if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
       // D-73 — the canonical form must name the key the LOADER reads from this spelling; see
-      // {@link loaderKeyOf}. The check protects comment attachment, so it applies only when the block
-      // carries a REAL comment: a block whose `#` occurrences are all content has nothing to
-      // re-attach and must keep landing through the canonical serializer.
-      if (realByLine.size > 0 && loaderKeyOf(keyMatch[1]) !== key) {
+      // {@link loaderKeyOf}. The check protects comment attachment, so it applies only to a key line
+      // whose OWN region carries a REAL comment: its own inline comment, or a full-line comment that
+      // flushes onto it. A block whose `#` occurrences are all content has nothing to re-attach, and
+      // a comment that belongs to ANOTHER key is placed by rules that spelling cannot disturb.
+      const spellingMismatch = loaderKeyOf(keyMatch[1]) !== key;
+      if (spellingMismatch && (candidate !== undefined || (pending.length > 0 && !contentSinceKey))) {
         throw new Error(unrecognizedKeySpellingError(line.text));
       }
       flush(key);
       currentKey = key;
+      mismatchedLine = spellingMismatch ? line.text : null;
     } else {
       // FM-01 — a column-0 line the recognizer cannot resolve that the loader still reads as ONE of
       // the block's own top-level keys: every comment placed around it would be positioned by
@@ -931,7 +943,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   element, a key line whose key is not one of the block's keys, a line that
  *   declares one of the block's keys in a spelling the recognizer cannot
  *   resolve (FM-01), a key line whose spelling resolves to a key the canonical
- *   form does not name (D-73), a comment whose key still exists in `data` but
+ *   form does not name while a comment is attached to that line (D-73), a
+ *   comment whose key still exists in `data` but
  *   got no region in the dump, a dump that does not expose one region per
  *   requested key, a block that is never closed, a block longer than
  *   {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than

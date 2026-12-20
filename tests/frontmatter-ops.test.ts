@@ -392,6 +392,23 @@ describe("frontmatter_set", () => {
       expect(noCommentAfter.endsWith("Body.\n")).toBe(true);
     });
 
+    // FM-04 (D-73, third pass) — the spelling check protects comment ATTACHMENT, so a comment that
+    // belongs to ANOTHER key must not refuse the edit: the escaped line carries no comment of its own
+    // and no comment trails it. The edit lands and the comment stays on `status`'s own line.
+    const fm04EscapeForeign = "---\n'\\x74itle': A\n\"\\x74itle\": B\nstatus: draft # keep\n---\nBody.\n";
+    await runCase(failures, "fm04-escape-foreign-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-foreign-comment.md"), fm04EscapeForeign);
+      const foreign = await frontmatterSet(v, { path: "fm04-escape-foreign-comment.md", set: { status: "done" } });
+      expect(foreign.changed_keys).toEqual(["~status"]);
+      const foreignReread = await frontmatterGet(v, { path: "fm04-escape-foreign-comment.md" });
+      expect(foreignReread.frontmatter).toEqual({ "\\x74itle": "A", title: "B", status: "done" });
+      const foreignAfter = await fs.readFile(path.join(root, "fm04-escape-foreign-comment.md"), "utf8");
+      const foreignLines = frontmatterBlockLines(foreignAfter);
+      const foreignStatus = blockLineIndex(foreignLines, "status:");
+      expect(foreignLines[foreignStatus]?.trimEnd().endsWith("# keep")).toBe(true);
+      expect(foreignLines.findIndex((line) => line.trim() === "# keep")).toBe(-1);
+    });
+
     // L4-11 — a non-breaking space is CONTENT, not YAML separation. Trimming it while the
     // comment variant was built made a real comment look like content, so the canonical dump
     // dropped it: the data must survive and the comment must stay in the key's own region.

@@ -378,6 +378,21 @@ describe("frontmatter_set", () => {
       expect(await fs.readFile(path.join(root, "fm04-escape-collision.md"), "utf8")).toBe(fm04EscapeCollision);
     });
 
+    // FM-04 (D-73, second pass) — the spelling check protects comment attachment, so a block whose
+    // only `#` is scalar content has nothing to re-attach: the edit must still land through the
+    // canonical serializer instead of refusing.
+    const fm04EscapeNoComment =
+      "---\n'\\x74itle': A\n\"\\x74itle\": B\nnote: |\n  # data\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm04-escape-no-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-no-comment.md"), fm04EscapeNoComment);
+      const landed = await frontmatterSet(v, { path: "fm04-escape-no-comment.md", set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "fm04-escape-no-comment.md" });
+      expect(reread.frontmatter).toEqual({ "\\x74itle": "A", title: "B", note: "# data\n", status: "done" });
+      const noCommentAfter = await fs.readFile(path.join(root, "fm04-escape-no-comment.md"), "utf8");
+      expect(noCommentAfter.endsWith("Body.\n")).toBe(true);
+    });
+
     // L4-11 — a non-breaking space is CONTENT, not YAML separation. Trimming it while the
     // comment variant was built made a real comment look like content, so the canonical dump
     // dropped it: the data must survive and the comment must stay in the key's own region.

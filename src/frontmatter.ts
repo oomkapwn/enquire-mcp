@@ -593,7 +593,9 @@ function classifyComments(
  * (`inline`), because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a
  * key the canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal
  * spelling of the same escape it would otherwise satisfy the membership check and take that key's
- * comments with it.
+ * comments with it. That check protects comment attachment, so it runs only in a block that carries
+ * a REAL comment — a block whose `#` occurrences are all content has nothing to re-attach and keeps
+ * landing through the canonical serializer.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -603,7 +605,8 @@ function classifyComments(
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
  *   a line declares one of the block's keys in a spelling the recognizer
  *   cannot resolve (FM-01), or a key line's spelling resolves to a key the
- *   canonical form does not name (D-73).
+ *   canonical form does not name (D-73, only in a block that carries a real
+ *   comment).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -686,8 +689,12 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       const key = canonicalYamlKey(keyMatch[1]);
       if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
       // D-73 — the canonical form must name the key the LOADER reads from this spelling; see
-      // {@link loaderKeyOf}.
-      if (loaderKeyOf(keyMatch[1]) !== key) throw new Error(unrecognizedKeySpellingError(line.text));
+      // {@link loaderKeyOf}. The check protects comment attachment, so it applies only when the block
+      // carries a REAL comment: a block whose `#` occurrences are all content has nothing to
+      // re-attach and must keep landing through the canonical serializer.
+      if (realByLine.size > 0 && loaderKeyOf(keyMatch[1]) !== key) {
+        throw new Error(unrecognizedKeySpellingError(line.text));
+      }
       flush(key);
       currentKey = key;
     } else {

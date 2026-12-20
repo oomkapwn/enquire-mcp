@@ -381,8 +381,7 @@ describe("frontmatter_set", () => {
     // FM-04 (D-73, second pass) — the spelling check protects comment attachment, so a block whose
     // only `#` is scalar content has nothing to re-attach: the edit must still land through the
     // canonical serializer instead of refusing.
-    const fm04EscapeNoComment =
-      "---\n'\\x74itle': A\n\"\\x74itle\": B\nnote: |\n  # data\nstatus: draft\n---\nBody.\n";
+    const fm04EscapeNoComment = "---\n'\\x74itle': A\n\"\\x74itle\": B\nnote: |\n  # data\nstatus: draft\n---\nBody.\n";
     await runCase(failures, "fm04-escape-no-comment.md", async () => {
       await fs.writeFile(path.join(root, "fm04-escape-no-comment.md"), fm04EscapeNoComment);
       const landed = await frontmatterSet(v, { path: "fm04-escape-no-comment.md", set: { status: "done" } });

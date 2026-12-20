@@ -1084,8 +1084,15 @@ export interface FrontmatterSetArgs {
  * L4-07 — a canonical dump drops every author comment, so a note whose
  * frontmatter block carries comments is rebuilt by
  * `stringifyFrontmatterPreservingComments`, which keeps the same canonical data
- * and re-attaches the block's real comments. When those comments cannot be
- * preserved verifiably the edit is REFUSED and nothing is written.
+ * and re-attaches the block's real comments in the FORM they had: a comment on
+ * a key's own line stays on that line (FM-02). When those comments cannot be
+ * preserved verifiably — a comment attached to a nested element, a key line the
+ * block's own keys do not resolve, a line that declares one of the block's keys
+ * in a spelling the recognizer cannot resolve while the block carries a real
+ * comment (FM-01), a key line whose spelling resolves to a key the canonical
+ * form does not name while a comment is attached to that line (D-73), or a
+ * rebuild its own re-read would change — the edit is REFUSED and nothing is
+ * written.
  *
  * @param vault - The vault. Must allow writes.
  * @param args - {@link FrontmatterSetArgs}. `set` must be non-empty.
@@ -1099,8 +1106,8 @@ export interface FrontmatterSetArgs {
  *   that was read, and writing it would land on a different file, so it is
  *   refused — the note's frontmatter block is never closed (the rest of
  *   the file would be replaced by the new block, so the edit is refused) —
- *   the block's comments cannot be preserved verifiably (L4-07, nothing is
- *   written) — or the note changed on disk after this operation read it, or is
+ *   the block's comments cannot be preserved verifiably (L4-07, FM-01…FM-04 —
+ *   nothing is written) — or the note changed on disk after this operation read it, or is
  *   no longer valid UTF-8: the whole document is rewritten from the content
  *   read once, so nothing is written and the caller must re-run (L4-04).
  * @example

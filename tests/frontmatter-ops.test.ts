@@ -287,11 +287,17 @@ describe("frontmatter_set", () => {
         expect(result.after.title).toBe("draft");
         const lines = frontmatterBlockLines(await fs.readFile(path.join(root, name), "utf8"));
         const titleIndex = blockLineIndex(lines, "title:");
-        const keepIndex = lines.findIndex((line) => line.trim() === "# keep");
-        expect(keepIndex).toBeGreaterThanOrEqual(0);
-        if (leading) expect(keepIndex).toBeLessThan(titleIndex);
-        else expect(keepIndex).toBeGreaterThan(titleIndex);
-        expect(keepIndex).toBeLessThan(blockLineIndex(lines, "tags:"));
+        const ownLine = lines.findIndex((line) => line.trim() === "# keep");
+        if (leading) {
+          expect(ownLine).toBeGreaterThanOrEqual(0);
+          expect(ownLine).toBeLessThan(titleIndex);
+        } else {
+          // FM-02 — a comment that sat on its key's own line keeps that FORM: as a line of its own
+          // the next read would attach it to the FOLLOWING key.
+          expect(lines[titleIndex]?.trimEnd().endsWith("# keep")).toBe(true);
+          expect(ownLine).toBe(-1);
+        }
+        expect(titleIndex).toBeLessThan(blockLineIndex(lines, "tags:"));
       });
     };
     const keySeparation = "---\ntitle : draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
@@ -311,9 +317,112 @@ describe("frontmatter_set", () => {
     await runCase(failures, "key-escape.md", async () => {
       await fs.writeFile(path.join(root, "key-escape.md"), keyEscape);
       await expect(frontmatterSet(v, { path: "key-escape.md", set: { status: "done" } })).rejects.toThrow(
-        /cannot be re-attached/u
+        /Refusing to rewrite frontmatter[\s\S]*its key is not one of the block's keys/u
       );
       expect(await fs.readFile(path.join(root, "key-escape.md"), "utf8")).toBe(keyEscape);
+    });
+
+    // FM-01 (re-audit of #700) — a key whose NAME carries a colon (`"z:code"`) is one of the block's
+    // own top-level keys, but the key-line recognizer cannot resolve that spelling, so the comment on
+    // the neighbouring key was emitted after it. The rewrite refuses before writing anything.
+    const fm01ColonKey = '---\ntitle: "only [" # не публиковать\n"z:code": A\n---\nBody.\n';
+    await runCase(failures, "fm01-colon-key.md", async () => {
+      await fs.writeFile(path.join(root, "fm01-colon-key.md"), fm01ColonKey);
+      await expect(frontmatterSet(v, { path: "fm01-colon-key.md", set: { "z:code": "B" } })).rejects.toThrow(
+        /Refusing to rewrite frontmatter[\s\S]*spelling that cannot be recognized/u
+      );
+      expect(await fs.readFile(path.join(root, "fm01-colon-key.md"), "utf8")).toBe(fm01ColonKey);
+    });
+
+    // FM-01 (the other half) — a key the edit ADDS whose name carries a colon gets no region of its
+    // own in the canonical dump, so the block's comments could not be placed around it: the rewrite
+    // refuses before writing anything. This control did not exist on the pre-fix tree.
+    const fm01AddedColonKey = "---\n# заголовок\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm01-added-colon-key.md", async () => {
+      await fs.writeFile(path.join(root, "fm01-added-colon-key.md"), fm01AddedColonKey);
+      await expect(frontmatterSet(v, { path: "fm01-added-colon-key.md", set: { "z:code": "B" } })).rejects.toThrow(
+        /Refusing to rewrite frontmatter[\s\S]*no region for every requested key/u
+      );
+      expect(await fs.readFile(path.join(root, "fm01-added-colon-key.md"), "utf8")).toBe(fm01AddedColonKey);
+    });
+
+    // FM-01 (D-73, fourth pass) — the FM-01 refusal protects comment PLACEMENT, so a block whose only
+    // `#` is scalar content has nothing to place around an unresolvable key line: the edit must land
+    // through the canonical serializer instead of refusing.
+    const fm01ColonNoComment = '---\n"z:code": C\nnote: |\n  # data\nstatus: draft\n---\nBody.\n';
+    await runCase(failures, "fm01-colon-no-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm01-colon-no-comment.md"), fm01ColonNoComment);
+      const colonLanded = await frontmatterSet(v, { path: "fm01-colon-no-comment.md", set: { status: "done" } });
+      expect(colonLanded.changed_keys).toEqual(["~status"]);
+      const colonReread = await frontmatterGet(v, { path: "fm01-colon-no-comment.md" });
+      expect(colonReread.frontmatter).toEqual({ "z:code": "C", note: "# data\n", status: "done" });
+      const colonAfter = await fs.readFile(path.join(root, "fm01-colon-no-comment.md"), "utf8");
+      expect(colonAfter.endsWith("Body.\n")).toBe(true);
+    });
+
+    // FM-04 (re-audit of #700) — an alias whose anchor is defined ABOVE is a complete value in the
+    // block's own context, so the inline comment belongs to the top-level key and the edit lands.
+    const fm04Alias = "---\noriginal: &name Анна\ncontact: *name # основной контакт\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm04-alias.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-alias.md"), fm04Alias);
+      const aliasResult = await frontmatterSet(v, { path: "fm04-alias.md", set: { status: "done" } });
+      expect(aliasResult.changed_keys).toEqual(["~status"]);
+      const aliasReread = await frontmatterGet(v, { path: "fm04-alias.md" });
+      expect(aliasReread.frontmatter).toEqual({ original: "Анна", contact: "Анна", status: "done" });
+      const aliasAfter = await fs.readFile(path.join(root, "fm04-alias.md"), "utf8");
+      expect(aliasAfter.endsWith("Body.\n")).toBe(true);
+      const aliasLines = frontmatterBlockLines(aliasAfter);
+      const contactIndex = blockLineIndex(aliasLines, "contact:");
+      expect(aliasLines.findIndex((line) => line.includes("# основной контакт"))).toBe(contactIndex);
+      expect(aliasLines[contactIndex]?.trimEnd().endsWith("# основной контакт")).toBe(true);
+    });
+
+    // FM-04 (D-73) — a key spelling whose escape the canonical form does not decode (`"\x74itle"`,
+    // which the loader reads as `title`) next to the LITERAL spelling of the same characters
+    // (`'\x74itle'`) satisfies the membership check for BOTH lines, so the comment on the escaped
+    // line would be re-attached to the literal key and land in the block footer once that key is
+    // deleted while `title` survives. The rewrite refuses before writing anything.
+    const fm04EscapeCollision =
+      "---\n'\\x74itle': &name Анна\n\"\\x74itle\": *name # keep\nstatus: draft\n---\nBody.\n";
+    const fm04EscapeSet = { "\\x74itle": null, status: "done" };
+    await runCase(failures, "fm04-escape-collision.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-collision.md"), fm04EscapeCollision);
+      const edit = frontmatterSet(v, { path: "fm04-escape-collision.md", set: fm04EscapeSet });
+      await expect(edit).rejects.toThrow(
+        /Refusing to rewrite frontmatter[\s\S]*spelling resolves to a key the canonical form does not name/u
+      );
+      expect(await fs.readFile(path.join(root, "fm04-escape-collision.md"), "utf8")).toBe(fm04EscapeCollision);
+    });
+
+    // FM-04 (D-73, second pass) — the spelling check protects comment attachment, so a block whose
+    // only `#` is scalar content has nothing to re-attach: the edit must still land through the
+    // canonical serializer instead of refusing.
+    const fm04EscapeNoComment = "---\n'\\x74itle': A\n\"\\x74itle\": B\nnote: |\n  # data\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm04-escape-no-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-no-comment.md"), fm04EscapeNoComment);
+      const landed = await frontmatterSet(v, { path: "fm04-escape-no-comment.md", set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "fm04-escape-no-comment.md" });
+      expect(reread.frontmatter).toEqual({ "\\x74itle": "A", title: "B", note: "# data\n", status: "done" });
+      const noCommentAfter = await fs.readFile(path.join(root, "fm04-escape-no-comment.md"), "utf8");
+      expect(noCommentAfter.endsWith("Body.\n")).toBe(true);
+    });
+
+    // FM-04 (D-73, third pass) — the spelling check protects comment ATTACHMENT, so a comment that
+    // belongs to ANOTHER key must not refuse the edit: the escaped line carries no comment of its own
+    // and no comment trails it. The edit lands and the comment stays on `status`'s own line.
+    const fm04EscapeForeign = "---\n'\\x74itle': A\n\"\\x74itle\": B\nstatus: draft # keep\n---\nBody.\n";
+    await runCase(failures, "fm04-escape-foreign-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-foreign-comment.md"), fm04EscapeForeign);
+      const foreign = await frontmatterSet(v, { path: "fm04-escape-foreign-comment.md", set: { status: "done" } });
+      expect(foreign.changed_keys).toEqual(["~status"]);
+      const foreignReread = await frontmatterGet(v, { path: "fm04-escape-foreign-comment.md" });
+      expect(foreignReread.frontmatter).toEqual({ "\\x74itle": "A", title: "B", status: "done" });
+      const foreignAfter = await fs.readFile(path.join(root, "fm04-escape-foreign-comment.md"), "utf8");
+      const foreignLines = frontmatterBlockLines(foreignAfter);
+      const foreignStatus = blockLineIndex(foreignLines, "status:");
+      expect(foreignLines[foreignStatus]?.trimEnd().endsWith("# keep")).toBe(true);
+      expect(foreignLines.findIndex((line) => line.trim() === "# keep")).toBe(-1);
     });
 
     // L4-11 — a non-breaking space is CONTENT, not YAML separation. Trimming it while the
@@ -327,9 +436,11 @@ describe("frontmatter_set", () => {
       const tailReread = await frontmatterSet(v, { path: "nbsp-trailing.md", set: { status: "done" }, dry_run: true });
       expect(tailReread.before.title).toBe(trailingResult.before.title);
       const trailingLines = frontmatterBlockLines(await fs.readFile(path.join(root, "nbsp-trailing.md"), "utf8"));
-      const trailingKeep = trailingLines.findIndex((line) => line.trim() === "# keep");
-      expect(trailingKeep).toBeGreaterThan(blockLineIndex(trailingLines, "title:"));
-      expect(trailingKeep).toBeLessThan(blockLineIndex(trailingLines, "tags:"));
+      const trailingTitle = blockLineIndex(trailingLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(trailingLines[trailingTitle]?.trimEnd().endsWith("# keep")).toBe(true);
+      expect(trailingLines.findIndex((line) => line.trim() === "# keep")).toBe(-1);
+      expect(trailingTitle).toBeLessThan(blockLineIndex(trailingLines, "tags:"));
     });
 
     // L4-11 shape A — a `#` that directly follows a non-breaking space is the loader's call
@@ -404,6 +515,85 @@ describe("frontmatter_set", () => {
     expect(after).toContain("# footer");
     expect(after).toContain("status: done");
     expect(after).toContain("Body.");
+
+    // Every case below reports independently, so one failure cannot hide the behaviour of the rest.
+    const failures: string[] = [];
+
+    // Control — an ordinary note with a leading, an inline and a footer comment: the edit lands, the
+    // data on disk is what was requested, and the body is untouched.
+    const normalWrite = "---\n# заголовок\nstatus: draft # черновик\ntags: [project]\n# подвал\n---\nBody.\n";
+    await runCase(failures, "normal-write.md", async () => {
+      await fs.writeFile(path.join(root, "normal-write.md"), normalWrite);
+      const written = await frontmatterSet(v, { path: "normal-write.md", set: { status: "done" } });
+      expect(written.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "normal-write.md" });
+      expect(reread.frontmatter).toEqual({ status: "done", tags: ["project"] });
+      const normalAfter = await fs.readFile(path.join(root, "normal-write.md"), "utf8");
+      expect(normalAfter.endsWith("Body.\n")).toBe(true);
+      expect(normalAfter).toContain("# заголовок");
+      expect(normalAfter).toContain("# черновик");
+      expect(normalAfter).toContain("# подвал");
+    });
+
+    // FM-02 (re-audit of #700) — the rebuild used to turn an inline comment into a full-line one,
+    // which the next read attached to the FOLLOWING key; deleting that key then moved the comment to
+    // the block footer. Two real writes must leave it on its own key's line.
+    const fm02Rebind = "---\nprimary: Анна # не звонить\nbackup: Борис\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm02-rebind.md", async () => {
+      await fs.writeFile(path.join(root, "fm02-rebind.md"), fm02Rebind);
+      const first = await frontmatterSet(v, { path: "fm02-rebind.md", set: { status: "done" } });
+      expect(first.changed_keys).toEqual(["~status"]);
+      const second = await frontmatterSet(v, { path: "fm02-rebind.md", set: { backup: null } });
+      expect(second.changed_keys).toEqual(["-backup"]);
+      const reread = await frontmatterGet(v, { path: "fm02-rebind.md" });
+      expect(reread.frontmatter).toEqual({ primary: "Анна", status: "done" });
+      const rebindAfter = await fs.readFile(path.join(root, "fm02-rebind.md"), "utf8");
+      expect(rebindAfter.endsWith("Body.\n")).toBe(true);
+      const rebindLines = frontmatterBlockLines(rebindAfter);
+      const primaryIndex = blockLineIndex(rebindLines, "primary:");
+      expect(rebindLines.findIndex((line) => line.includes("# не звонить"))).toBe(primaryIndex);
+      expect(primaryIndex).toBeLessThan(blockLineIndex(rebindLines, "status:"));
+      expect(rebindLines.some((line) => line.trim() === "# не звонить")).toBe(false);
+    });
+
+    // FM-03 (re-audit of #700) — the classifier removed a full-line comment, which turned it into an
+    // empty line; a `|+` block scalar absorbs that line as trailing content, so a REAL comment looked
+    // like content and the canonical dump dropped it.
+    const fm03Keep = "---\ndescription: |+\n  Текст\n# сохранить пояснение\n\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm03-keep-scalar.md", async () => {
+      await fs.writeFile(path.join(root, "fm03-keep-scalar.md"), fm03Keep);
+      const keep = await frontmatterSet(v, { path: "fm03-keep-scalar.md", set: { status: "done" } });
+      expect(keep.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "fm03-keep-scalar.md" });
+      expect(reread.frontmatter).toEqual({ description: "Текст\n", status: "done" });
+      const keepAfter = await fs.readFile(path.join(root, "fm03-keep-scalar.md"), "utf8");
+      expect(keepAfter.endsWith("Body.\n")).toBe(true);
+      const keepLines = frontmatterBlockLines(keepAfter);
+      const keepIndex = keepLines.findIndex((line) => line.includes("# сохранить пояснение"));
+      expect(keepIndex).toBeGreaterThan(blockLineIndex(keepLines, "description:"));
+      expect(keepIndex).toBeLessThan(blockLineIndex(keepLines, "status:"));
+      expect(keepLines[keepIndex]?.trim()).toBe("# сохранить пояснение");
+    });
+
+    // FM-03 (D-73) — a block-scalar line that is exactly `#` is CONTENT. The classification variant
+    // must differ from the line it replaces, or the identical variant proves nothing and the edit is
+    // refused as a nested comment. The value and the real comment above it must both survive.
+    const fm03BareHash = "---\n# real comment\nnote: |\n  #\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm03-bare-hash-scalar.md", async () => {
+      await fs.writeFile(path.join(root, "fm03-bare-hash-scalar.md"), fm03BareHash);
+      const bare = await frontmatterSet(v, { path: "fm03-bare-hash-scalar.md", set: { status: "done" } });
+      expect(bare.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "fm03-bare-hash-scalar.md" });
+      expect(reread.frontmatter).toEqual({ note: "#\n", status: "done" });
+      const bareAfter = await fs.readFile(path.join(root, "fm03-bare-hash-scalar.md"), "utf8");
+      expect(bareAfter.endsWith("Body.\n")).toBe(true);
+      const bareLines = frontmatterBlockLines(bareAfter);
+      expect(bareLines.some((line) => line.trim() === "# real comment")).toBe(true);
+      // The scalar's `#` stays indented scalar content — it is never re-emitted as a column-0 comment.
+      expect(bareLines).toContain("  #");
+      expect(bareLines.some((line) => line === "#")).toBe(false);
+    });
+    expect(failures).toEqual([]);
   });
 
   it("L4-07: refuses an indentless-sequence and flow-inline comment, before any write", async () => {
@@ -463,9 +653,11 @@ describe("frontmatter_set", () => {
       const quotedResult = await frontmatterSet(v, { path: "quoted-bracket.md", set: { status: "done" } });
       expect(quotedResult.after.title).toBe("only [");
       const quotedLines = frontmatterBlockLines(await fs.readFile(path.join(root, "quoted-bracket.md"), "utf8"));
-      const quotedNote = quotedLines.findIndex((line) => line.trim() === "# note");
-      expect(quotedNote).toBeGreaterThan(blockLineIndex(quotedLines, "title:"));
-      expect(quotedNote).toBeLessThan(blockLineIndex(quotedLines, "tags:"));
+      const quotedTitle = blockLineIndex(quotedLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(quotedLines[quotedTitle]?.trimEnd().endsWith("# note")).toBe(true);
+      expect(quotedLines.findIndex((line) => line.trim() === "# note")).toBe(-1);
+      expect(quotedTitle).toBeLessThan(blockLineIndex(quotedLines, "tags:"));
     });
 
     const plainBracket = "---\ntitle: see [1 # note\ntags: [a]\nstatus: draft\n---\nBody.\n";
@@ -474,9 +666,11 @@ describe("frontmatter_set", () => {
       const plainResult = await frontmatterSet(v, { path: "plain-bracket.md", set: { status: "done" } });
       expect(plainResult.after.title).toBe("see [1");
       const plainLines = frontmatterBlockLines(await fs.readFile(path.join(root, "plain-bracket.md"), "utf8"));
-      const plainNote = plainLines.findIndex((line) => line.trim() === "# note");
-      expect(plainNote).toBeGreaterThan(blockLineIndex(plainLines, "title:"));
-      expect(plainNote).toBeLessThan(blockLineIndex(plainLines, "tags:"));
+      const plainTitle = blockLineIndex(plainLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(plainLines[plainTitle]?.trimEnd().endsWith("# note")).toBe(true);
+      expect(plainLines.findIndex((line) => line.trim() === "# note")).toBe(-1);
+      expect(plainTitle).toBeLessThan(blockLineIndex(plainLines, "tags:"));
     });
     expect(failures).toEqual([]);
   });

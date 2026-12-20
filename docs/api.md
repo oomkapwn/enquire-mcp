@@ -75,7 +75,7 @@ Canonical list of every registered MCP tool. The `Kind` column splits read/write
 | `obsidian_replace_in_notes` | write | `--enable-write` | Bulk find/replace across notes outside fenced code blocks. |
 | `obsidian_archive_note` | write | `--enable-write` | Move a note into `Archive/` and rewrite backlinks (`rename_note` wrapper). |
 | `obsidian_chat_thread_append` | write | `--enable-write` | Append a user/assistant/system message to a note's `## Chat: <title>` block. |
-| `obsidian_frontmatter_set` | write | `--enable-write` | Set or unset frontmatter keys atomically (pass `null` to delete). Author comments are preserved next to their key; a comment attached to a nested element refuses the edit before any write. |
+| `obsidian_frontmatter_set` | write | `--enable-write` | Set or unset frontmatter keys atomically (pass `null` to delete). Author comments are preserved next to their key and keep their form — a comment on a key's own line stays on that line. The edit refuses before any write when a comment cannot be re-attached verifiably: it is attached to a nested element, its key line is not one of the block's keys, a `#` may or may not be a comment, or the rebuilt block would be read back differently. |
 | `obsidian_mark_useful` | feedback | `--feedback-weight` | Record which recalled notes actually helped a query (closed-loop feedback); boosts them in future `obsidian_search`. |
 
 ## CLI flags

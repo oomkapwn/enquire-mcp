@@ -512,10 +512,11 @@ function blockSignature(block: string): string {
  * a different mapping, so a real comment was classified as content.
  *
  * FM-03 — a full-line comment is replaced by a comment-only line of the SAME
- * indentation, never by an empty line: an empty line is CONTENT for a `|+`
- * block scalar (it extends the scalar's trailing newlines), so emptying the
- * line made the variant parse to a different mapping and a real comment after
- * such a scalar was classified as content and dropped by the canonical dump.
+ * indentation, never by dropping the line: the pre-fix variant removed the
+ * line AND its terminator, which pulled the following blank line into a `|+`
+ * block scalar (an empty line there extends the scalar's trailing newlines),
+ * so the variant parsed to a different mapping and a real comment after such a
+ * scalar was classified as content and dropped by the canonical dump.
  * D-73 — the replacement never repeats the line it replaces: a line that is
  * exactly `#` becomes `# x`, so a `#` line inside a block scalar still changes
  * the variant's mapping and stays CONTENT instead of being refused as a nested
@@ -589,17 +590,17 @@ function classifyComments(
  * FM-01 — a column-0 line the recognizer cannot resolve that still declares one of the block's own
  * top-level keys (`"z:code": A`) refuses the rewrite as well: every comment around it would be
  * placed by rules that do not see that key. That refusal protects comment PLACEMENT, so it runs
- * only in a block that carries a REAL comment — a block whose `#` occurrences are all content has
- * nothing to place around that line. FM-04 — the "value continues below" test is taken in the
- * block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor is defined
- * above is a complete value. Each comment records whether it sat on its key's own line (`inline`),
- * because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a key the
- * canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal spelling of
- * the same escape it would otherwise satisfy the membership check and take that key's comments
- * with it. That check protects comment ATTACHMENT, so it runs only for a key line whose OWN region
- * carries a REAL comment — its own inline comment, a full-line comment that flushes onto it, or a
- * comment that trails it; a block whose `#` occurrences are all content and a comment that belongs
- * to ANOTHER key do not trigger it.
+ * only in a block that carries a REAL comment — a block whose `#` occurrences are all classified
+ * as content has nothing to place around that line. FM-04 — the "value continues below" test is
+ * taken in the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor
+ * is defined above is a complete value. Each comment records whether it sat on its key's own line
+ * (`inline`), because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a
+ * key the canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal
+ * spelling of the same escape it would otherwise satisfy the membership check and take that key's
+ * comments with it. That check protects comment ATTACHMENT, so it runs only for a key line whose
+ * OWN region carries a REAL comment — its own inline comment, a full-line comment that flushes onto
+ * it, or a comment that trails it; a block whose `#` occurrences are all classified as content and
+ * a comment that belongs to ANOTHER key do not trigger it.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -921,10 +922,13 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * Nothing is written by this function; the caller writes only what it returns.
  *
  * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
- * comment: every comment-looking occurrence is classified by re-parsing the
- * block without it (an identical mapping proves it is a comment), so no comment
- * is ever fabricated and none is ever dropped. An occurrence that cannot be
- * classified that way refuses the rewrite instead of guessing.
+ * comment: every comment-looking occurrence the scan reaches is classified by
+ * re-parsing the block without it (an identical mapping proves it is a
+ * comment), so no comment it reaches is ever fabricated or dropped. The scan
+ * keeps only the first whitespace-preceded `#` of a line, so a real comment
+ * that follows a second `#` on that line is never reached and is outside this
+ * guarantee (recorded in the CHANGELOG, not fixed here). An occurrence that
+ * cannot be classified that way refuses the rewrite instead of guessing.
  *
  * A comment attached to a NESTED element is refused for the same reason: the
  * rebuild can keep its text, but not which list item, flow element or nested

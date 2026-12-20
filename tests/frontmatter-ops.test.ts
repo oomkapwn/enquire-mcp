@@ -317,7 +317,7 @@ describe("frontmatter_set", () => {
     await runCase(failures, "key-escape.md", async () => {
       await fs.writeFile(path.join(root, "key-escape.md"), keyEscape);
       await expect(frontmatterSet(v, { path: "key-escape.md", set: { status: "done" } })).rejects.toThrow(
-        /cannot be re-attached/u
+        /Refusing to rewrite frontmatter[\s\S]*its key is not one of the block's keys/u
       );
       expect(await fs.readFile(path.join(root, "key-escape.md"), "utf8")).toBe(keyEscape);
     });
@@ -329,7 +329,7 @@ describe("frontmatter_set", () => {
     await runCase(failures, "fm01-colon-key.md", async () => {
       await fs.writeFile(path.join(root, "fm01-colon-key.md"), fm01ColonKey);
       await expect(frontmatterSet(v, { path: "fm01-colon-key.md", set: { "z:code": "B" } })).rejects.toThrow(
-        /Refusing to rewrite frontmatter/u
+        /Refusing to rewrite frontmatter[\s\S]*spelling that cannot be recognized/u
       );
       expect(await fs.readFile(path.join(root, "fm01-colon-key.md"), "utf8")).toBe(fm01ColonKey);
     });
@@ -341,7 +341,7 @@ describe("frontmatter_set", () => {
     await runCase(failures, "fm01-added-colon-key.md", async () => {
       await fs.writeFile(path.join(root, "fm01-added-colon-key.md"), fm01AddedColonKey);
       await expect(frontmatterSet(v, { path: "fm01-added-colon-key.md", set: { "z:code": "B" } })).rejects.toThrow(
-        /Refusing to rewrite frontmatter/u
+        /Refusing to rewrite frontmatter[\s\S]*no region for every requested key/u
       );
       expect(await fs.readFile(path.join(root, "fm01-added-colon-key.md"), "utf8")).toBe(fm01AddedColonKey);
     });
@@ -388,7 +388,9 @@ describe("frontmatter_set", () => {
     await runCase(failures, "fm04-escape-collision.md", async () => {
       await fs.writeFile(path.join(root, "fm04-escape-collision.md"), fm04EscapeCollision);
       const edit = frontmatterSet(v, { path: "fm04-escape-collision.md", set: fm04EscapeSet });
-      await expect(edit).rejects.toThrow(/Refusing to rewrite frontmatter/u);
+      await expect(edit).rejects.toThrow(
+        /Refusing to rewrite frontmatter[\s\S]*spelling resolves to a key the canonical form does not name/u
+      );
       expect(await fs.readFile(path.join(root, "fm04-escape-collision.md"), "utf8")).toBe(fm04EscapeCollision);
     });
 

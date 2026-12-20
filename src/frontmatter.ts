@@ -60,7 +60,10 @@
 // drops every comment, so a `frontmatter_set` edit silently deleted author comments.
 // `stringifyFrontmatterPreservingComments` rebuilds that same canonical dump and re-attaches the
 // block's REAL comments (each comment-looking occurrence is classified by re-parsing the block
-// without it), or refuses without writing when that cannot be verified.
+// without it), or refuses without writing when that cannot be verified. A comment keeps its
+// attachment or the rewrite refuses: the key it belongs to is derived in the canonical spelling
+// the parsed mapping uses, a key line whose key is not one of the block's own keys refuses, and a
+// comment whose key still exists in the target data is never moved to the block footer.
 
 import { dump, load } from "js-yaml";
 
@@ -314,7 +317,8 @@ interface FrontmatterComment {
 }
 
 /**
- * A column-0 `key:` / `key: value` logical line (a quoted key is unquoted by {@link unquoteYamlKey}).
+ * A column-0 `key:` / `key: value` logical line (the captured key is canonicalized by
+ * {@link canonicalYamlKey}).
  *
  * L4-07 — a block-sequence entry is NOT a top-level key line, even when it carries a colon:
  * `- name: Анна` starts a mapping INSIDE a sequence item, so treating it as a top-level key
@@ -355,7 +359,13 @@ function blockLines(block: string): string[] {
   return blockLogicalLines(block).map((line) => line.text);
 }
 
-/** Strip a plain YAML key's surrounding quotes; a wrong result only moves a comment to the block footer. */
+/**
+ * Strip a plain YAML key's surrounding quotes.
+ *
+ * A wrong result no longer moves a comment silently: {@link canonicalYamlKey} is validated against
+ * the block's own mapping, so a spelling that does not resolve to one of its keys refuses the
+ * rewrite instead of letting the comment fall to the block footer.
+ */
 function unquoteYamlKey(captured: string): string {
   if (captured.length >= 2 && captured.startsWith('"') && captured.endsWith('"')) {
     return captured.slice(1, -1).split('\\"').join('"').split("\\\\").join("\\");
@@ -364,6 +374,53 @@ function unquoteYamlKey(captured: string): string {
     return captured.slice(1, -1).split("''").join("'");
   }
   return captured;
+}
+
+/** True for YAML separation only (space / tab) — a non-breaking space is CONTENT, not separation. */
+function isYamlSpace(code: number): boolean {
+  return code === 0x20 || code === 0x09;
+}
+
+/**
+ * `text` without its trailing YAML separation.
+ *
+ * L4-11 — `String.prototype.trimEnd` also strips a non-breaking space (and every other JS
+ * whitespace character) that YAML keeps as CONTENT, so trimming with it shortened a value while a
+ * comment variant was built; that variant then parsed to a different mapping, so a real comment
+ * was classified as content and dropped by the canonical dump.
+ *
+ * @param text - Text to trim.
+ * @returns `text` without trailing space / tab characters.
+ */
+function trimYamlTrailingSpace(text: string): string {
+  let end = text.length;
+  while (end > 0 && isYamlSpace(text.charCodeAt(end - 1))) end -= 1;
+  return text.slice(0, end);
+}
+
+/**
+ * The mapping key a top-level key line declares.
+ *
+ * L4-07 — the captured text may carry YAML node properties (`!!str title`, `&a title`) and YAML
+ * separation before the colon (`title : draft`); the parsed mapping carries neither, so a comment
+ * attached to the raw spelling found no region in the canonical dump and silently moved to the
+ * block footer. Only YAML separation is trimmed — a non-breaking space is CONTENT.
+ *
+ * @param captured - Key text captured by {@link TOP_LEVEL_KEY_RE}; it never starts with separation.
+ * @returns The canonical key the line declares.
+ */
+function canonicalYamlKey(captured: string): string {
+  let start = 0;
+  while (start < captured.length) {
+    const code = captured.charCodeAt(start);
+    if (code !== 0x21 && code !== 0x26) break;
+    let index = start + 1;
+    while (index < captured.length && !isYamlSpace(captured.charCodeAt(index))) index += 1;
+    if (index === captured.length) break;
+    while (index < captured.length && isYamlSpace(captured.charCodeAt(index))) index += 1;
+    start = index;
+  }
+  return unquoteYamlKey(trimYamlTrailingSpace(captured.slice(start)));
 }
 
 /** One comment-LOOKING occurrence of a raw block, before it is proven to be a comment. */
@@ -404,6 +461,20 @@ function commentCandidates(lines: readonly BlockLine[]): CommentCandidate[] {
 }
 
 /**
+ * The top-level mapping a raw block parses to, mirroring {@link parseFrontmatter}'s admission
+ * (a comment-only block yields `{}`).
+ *
+ * @param block - Raw frontmatter block (no delimiters).
+ * @returns The block's top-level mapping.
+ * @throws {Error} When the block is not valid YAML or its document is not a mapping.
+ */
+function parseBlockMapping(block: string): Record<string, unknown> {
+  const loaded = hasYamlContent(block) ? load(block) : {};
+  if (!isPlainObject(loaded)) throw new Error("the block is not a YAML mapping");
+  return loaded;
+}
+
+/**
  * Stable JSON signature of a raw block's top-level mapping, mirroring
  * {@link parseFrontmatter}'s admission (a comment-only block yields `{}`).
  *
@@ -412,9 +483,7 @@ function commentCandidates(lines: readonly BlockLine[]): CommentCandidate[] {
  * @throws {Error} When the block is not valid YAML or its document is not a mapping.
  */
 function blockSignature(block: string): string {
-  const loaded = hasYamlContent(block) ? load(block) : {};
-  if (!isPlainObject(loaded)) throw new Error("the block is not a YAML mapping");
-  return JSON.stringify(loaded);
+  return JSON.stringify(parseBlockMapping(block));
 }
 
 /**
@@ -426,6 +495,11 @@ function blockSignature(block: string): string {
  * occurrence is a comment iff the block still parses to the same mapping
  * without it — and an occurrence whose removal does not parse is REFUSED
  * rather than guessed.
+ *
+ * The variant keeps everything the comment does not own: only YAML separation
+ * (space / tab) is trimmed before the terminator, because a non-breaking space
+ * there is CONTENT of the value (L4-11) — trimming it made the variant parse to
+ * a different mapping, so a real comment was classified as content.
  *
  * @param rawBlock - The original frontmatter block.
  * @param lines - {@link blockLogicalLines} of `rawBlock`.
@@ -444,7 +518,8 @@ function classifyComments(
     const variantLines = lines.map((line, index) => {
       if (index !== candidate.line) return line.raw;
       if (candidate.at === -1) return "";
-      return `${line.text.slice(0, candidate.at).trimEnd()}${line.raw.slice(line.text.length)}`;
+      const before = trimYamlTrailingSpace(line.text.slice(0, candidate.at));
+      return `${before}${line.raw.slice(line.text.length)}`;
     });
     const variant = variantLines.join("");
     let signature: string;
@@ -475,12 +550,18 @@ function classifyComments(
  * leaves a flow collection open. Top-level comments — leading, trailing on a
  * key line, and footer — are unchanged.
  *
+ * The key a comment belongs to is the canonical spelling {@link canonicalYamlKey} derives, and a
+ * line that looks like a top-level key line but whose key is not one of the block's own keys
+ * refuses the rewrite: such a line sits inside a flow collection that continues from above (or
+ * spells a key the canonical form does not resolve), so a comment on it would silently fall to
+ * the block footer.
+ *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
  * @throws {Error} When the block is too long to classify, carries more
  *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, an
- *   occurrence cannot be classified, or a real comment is attached to a nested
- *   element (L4-07).
+ *   occurrence cannot be classified, a real comment is attached to a nested
+ *   element (L4-07), or a key line's key is not one of the block's keys (L4-07).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -495,6 +576,7 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     );
   }
   const real = classifyComments(rawBlock, lines, candidates);
+  const mapping = parseBlockMapping(rawBlock);
   const realByLine = new Map<number, CommentCandidate>();
   for (const [index, candidate] of candidates.entries()) {
     if (real[index] === true) realByLine.set(candidate.line, candidate);
@@ -559,7 +641,8 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     }
     const keyMatch = TOP_LEVEL_KEY_RE.exec(line.text);
     if (keyMatch?.[1] !== undefined) {
-      const key = unquoteYamlKey(keyMatch[1]);
+      const key = canonicalYamlKey(keyMatch[1]);
+      if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
       flush(key);
       currentKey = key;
     } else {
@@ -600,36 +683,55 @@ function nestedCommentAttachmentError(lineText: string): string {
 }
 
 /**
+ * L4-07 — the refusal for a line that looks like a top-level key line but whose key is not one of
+ * the block's own keys, so a comment on it cannot be re-attached to a key.
+ *
+ * @param lineText - The logical line the key was derived from.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function unmatchedKeyLineError(lineText: string): string {
+  return (
+    "this line looks like a top-level key line, but its key is not one of the block's keys, so a " +
+    `comment on it cannot be re-attached: ${lineText.trim()}`
+  );
+}
+
+/**
  * L4-07 — does the text before an inline comment leave a flow collection open?
  *
- * A `[` or `{` that the same line does not close means the collection continues
- * on the following lines, so an inline comment on that line sits INSIDE it and
- * describes a flow element rather than the top-level key. The scan is
- * deliberately literal — a bracket inside a quoted scalar counts too — so such a
- * line is refused instead of silently rewritten.
+ * The test is EXACT instead of literal: the line's text before the comment, taken alone, must still
+ * parse as a YAML mapping. A value that leaves a flow collection open cannot parse on its own —
+ * `tags: [a, "]" # note`, whose `]` is quoted content, continues on the next line — so the comment
+ * sits INSIDE that collection and describes one of its elements. A value that is complete on its
+ * line parses — `title: "only [" # note`, `title: see [1 # note` — so the comment belongs to the
+ * top-level key. Anything that does not parse to a mapping refuses instead of guessing.
  *
  * @param lineText - The logical line the comment sits on.
  * @param commentAt - Offset of the comment inside `lineText`.
- * @returns True when the text before the comment leaves a collection open.
+ * @returns True when the text before the comment cannot stand alone as a mapping.
  */
 function hasUnclosedFlowCollection(lineText: string, commentAt: number): boolean {
-  let depth = 0;
-  for (let index = 0; index < commentAt; index += 1) {
-    const char = lineText[index];
-    if (char === "[" || char === "{") depth += 1;
-    else if (char === "]" || char === "}") depth -= 1;
+  try {
+    parseBlockMapping(lineText.slice(0, commentAt));
+    return false;
+  } catch {
+    return true;
   }
-  return depth > 0;
 }
 
-/** Split a canonical dump into its top-level key regions (one region per column-0 key line). */
+/**
+ * Split a canonical dump into its top-level key regions (one region per column-0 key line).
+ *
+ * The region key goes through {@link canonicalYamlKey}, the same canonicalization the collector
+ * applies to the original block, so a comment and the region it must land in always name one key.
+ */
 function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: string[] }> {
   const regions: Array<{ key: string | null; lines: string[] }> = [];
   for (const line of blockLines(text)) {
     const match = TOP_LEVEL_KEY_RE.exec(line);
     const last = regions[regions.length - 1];
     if (match?.[1] !== undefined || last === undefined) {
-      regions.push({ key: match?.[1] !== undefined ? unquoteYamlKey(match[1]) : null, lines: [line] });
+      regions.push({ key: match?.[1] !== undefined ? canonicalYamlKey(match[1]) : null, lines: [line] });
     } else {
       last.lines.push(line);
     }
@@ -646,8 +748,9 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * so the data is identical — and re-attaches each REAL comment of the ORIGINAL
  * block next to the key it was attached to, at column 0 so no comment can be
  * absorbed into a block scalar. Comments whose key no longer exists go to the
- * block footer, in source order. Nothing is written by this function; the
- * caller writes only what it returns.
+ * block footer, in source order; a comment whose key still exists in `data` is
+ * never moved there — the rewrite refuses instead. Nothing is written by this
+ * function; the caller writes only what it returns.
  *
  * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
  * comment: every comment-looking occurrence is classified by re-parsing the
@@ -672,10 +775,12 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   {@link stringifyFrontmatter}.
  * @throws {Error} When the block's comments cannot be preserved verifiably: a
  *   `#` that may or may not be a comment, a comment attached to a nested
- *   element, a block that is never closed, a block
- *   longer than {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
- *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, or a rebuild
- *   that fails re-parse, data, body or comment-retention verification.
+ *   element, a key line whose key is not one of the block's keys, a comment
+ *   whose key still exists in `data` but got no region in the dump, a block
+ *   that is never closed, a block longer than {@link MAX_COMMENT_BLOCK_CHARS}
+ *   or carrying more than {@link MAX_CLASSIFIED_COMMENTS} comment-looking
+ *   occurrences, or a rebuild that fails re-parse, data, body or
+ *   comment-retention verification.
  * @example
  * ```ts
  * const doc = stringifyFrontmatterPreservingComments(
@@ -745,6 +850,12 @@ export function stringifyFrontmatterPreservingComments(
   const leftovers = [...footer];
   for (const [key, bucket] of byKey) {
     if (emittedKeys.has(key)) continue;
+    // L4-07 — a comment whose key still exists in the target data must land in that key's region;
+    // the canonical dump emitted no region for it, so its attachment cannot be restored and the
+    // rewrite refuses instead of moving it to the block footer.
+    if (Object.hasOwn(data, key)) {
+      throw new Error(`Refusing to rewrite frontmatter — a comment cannot stay attached to its key: ${key}`);
+    }
     leftovers.push(...bucket.leading, ...bucket.trailing);
   }
   leftovers.sort((left, right) => left.seq - right.seq);

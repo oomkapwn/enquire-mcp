@@ -1088,10 +1088,11 @@ export interface FrontmatterSetArgs {
  * a key's own line stays on that line (FM-02). When those comments cannot be
  * preserved verifiably — a comment attached to a nested element, a key line the
  * block's own keys do not resolve, a line that declares one of the block's keys
- * in a spelling the recognizer cannot resolve (FM-01), a key line whose
- * spelling resolves to a key the canonical form does not name while a comment
- * is attached to that line (D-73), or a rebuild its own re-read would change —
- * the edit is REFUSED and nothing is written.
+ * in a spelling the recognizer cannot resolve while the block carries a real
+ * comment (FM-01), a key line whose spelling resolves to a key the canonical
+ * form does not name while a comment is attached to that line (D-73), or a
+ * rebuild its own re-read would change — the edit is REFUSED and nothing is
+ * written.
  *
  * @param vault - The vault. Must allow writes.
  * @param args - {@link FrontmatterSetArgs}. `set` must be non-empty.

@@ -66,11 +66,12 @@
 // comment whose key still exists in the target data is never moved to the block footer.
 // FM-01…FM-04 (re-audit of the 4.0.0 comment closure) — a comment also keeps its FORM (an inline
 // comment stays on its key's own line), a column-0 line that declares one of the block's keys in
-// a spelling the key-line recognizer cannot resolve refuses, the "value continues below" test is
-// taken in the block's own context, and the rebuild must be a fixed point of its own re-read.
+// a spelling the key-line recognizer cannot resolve refuses while the block carries a real
+// comment, the "value continues below" test is taken in the block's own context, and the rebuild
+// must be a fixed point of its own re-read.
 // D-73 — the classification variant never repeats the line it replaces (a `#` line inside a block
 // scalar stays CONTENT), and a key line whose spelling resolves to a key the canonical form does
-// not name refuses.
+// not name refuses while a real comment is attached to that line.
 
 import { dump, load } from "js-yaml";
 
@@ -587,17 +588,18 @@ function classifyComments(
  *
  * FM-01 — a column-0 line the recognizer cannot resolve that still declares one of the block's own
  * top-level keys (`"z:code": A`) refuses the rewrite as well: every comment around it would be
- * placed by rules that do not see that key. FM-04 — the "value continues below" test is taken in
- * the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor is
- * defined above is a complete value. Each comment records whether it sat on its key's own line
- * (`inline`), because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a
- * key the canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal
- * spelling of the same escape it would otherwise satisfy the membership check and take that key's
- * comments with it. That check protects comment attachment, so it runs only for a key line whose
- * OWN region carries a REAL comment — its own inline comment, a full-line comment that flushes onto
- * it, or a comment that trails it. A block whose `#` occurrences are all content has nothing to
- * re-attach, and a comment that belongs to ANOTHER key is placed by rules that spelling cannot
- * disturb; both keep landing through the canonical serializer.
+ * placed by rules that do not see that key. That refusal protects comment PLACEMENT, so it runs
+ * only in a block that carries a REAL comment — a block whose `#` occurrences are all content has
+ * nothing to place around that line. FM-04 — the "value continues below" test is taken in the
+ * block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor is defined
+ * above is a complete value. Each comment records whether it sat on its key's own line (`inline`),
+ * because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a key the
+ * canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal spelling of
+ * the same escape it would otherwise satisfy the membership check and take that key's comments
+ * with it. That check protects comment ATTACHMENT, so it runs only for a key line whose OWN region
+ * carries a REAL comment — its own inline comment, a full-line comment that flushes onto it, or a
+ * comment that trails it; a block whose `#` occurrences are all content and a comment that belongs
+ * to ANOTHER key do not trigger it.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -606,9 +608,9 @@ function classifyComments(
  *   occurrence cannot be classified, a real comment is attached to a nested
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
  *   a line declares one of the block's keys in a spelling the recognizer
- *   cannot resolve (FM-01), or a key line's spelling resolves to a key the
- *   canonical form does not name while a real comment is attached to that
- *   line's own region (D-73).
+ *   cannot resolve while the block carries a real comment (FM-01), or a key
+ *   line's spelling resolves to a key the canonical form does not name while a
+ *   real comment is attached to that line's own region (D-73).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -712,8 +714,12 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     } else {
       // FM-01 — a column-0 line the recognizer cannot resolve that the loader still reads as ONE of
       // the block's own top-level keys: every comment placed around it would be positioned by
-      // rules that do not see that key, so the rewrite refuses before writing anything.
-      if (declaresBlockKey(line.text, mapping)) throw new Error(unrecognizedKeyLineError(line.text));
+      // rules that do not see that key, so the rewrite refuses before writing anything. That
+      // refusal protects comment placement, so it applies only in a block that carries a REAL
+      // comment: a block whose `#` occurrences are all content has nothing to place around it.
+      if (realByLine.size > 0 && declaresBlockKey(line.text, mapping)) {
+        throw new Error(unrecognizedKeyLineError(line.text));
+      }
       contentSinceKey = true;
       if (candidate !== undefined) {
         // L4-07 — an inline comment on a line that is not a top-level key line
@@ -942,10 +948,10 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   `#` that may or may not be a comment, a comment attached to a nested
  *   element, a key line whose key is not one of the block's keys, a line that
  *   declares one of the block's keys in a spelling the recognizer cannot
- *   resolve (FM-01), a key line whose spelling resolves to a key the canonical
- *   form does not name while a comment is attached to that line (D-73), a
- *   comment whose key still exists in `data` but
- *   got no region in the dump, a dump that does not expose one region per
+ *   resolve while the block carries a real comment (FM-01), a key line whose
+ *   spelling resolves to a key the canonical form does not name while a comment
+ *   is attached to that line (D-73), a comment whose key still exists in `data`
+ *   but got no region in the dump, a dump that does not expose one region per
  *   requested key, a block that is never closed, a block longer than
  *   {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
  *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, a rebuild that

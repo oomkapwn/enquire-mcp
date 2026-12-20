@@ -346,6 +346,20 @@ describe("frontmatter_set", () => {
       expect(await fs.readFile(path.join(root, "fm01-added-colon-key.md"), "utf8")).toBe(fm01AddedColonKey);
     });
 
+    // FM-01 (D-73, fourth pass) — the FM-01 refusal protects comment PLACEMENT, so a block whose only
+    // `#` is scalar content has nothing to place around an unresolvable key line: the edit must land
+    // through the canonical serializer instead of refusing.
+    const fm01ColonNoComment = '---\n"z:code": C\nnote: |\n  # data\nstatus: draft\n---\nBody.\n';
+    await runCase(failures, "fm01-colon-no-comment.md", async () => {
+      await fs.writeFile(path.join(root, "fm01-colon-no-comment.md"), fm01ColonNoComment);
+      const colonLanded = await frontmatterSet(v, { path: "fm01-colon-no-comment.md", set: { status: "done" } });
+      expect(colonLanded.changed_keys).toEqual(["~status"]);
+      const colonReread = await frontmatterGet(v, { path: "fm01-colon-no-comment.md" });
+      expect(colonReread.frontmatter).toEqual({ "z:code": "C", note: "# data\n", status: "done" });
+      const colonAfter = await fs.readFile(path.join(root, "fm01-colon-no-comment.md"), "utf8");
+      expect(colonAfter.endsWith("Body.\n")).toBe(true);
+    });
+
     // FM-04 (re-audit of #700) — an alias whose anchor is defined ABOVE is a complete value in the
     // block's own context, so the inline comment belongs to the top-level key and the edit lands.
     const fm04Alias = "---\noriginal: &name Анна\ncontact: *name # основной контакт\nstatus: draft\n---\nBody.\n";

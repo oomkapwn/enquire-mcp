@@ -287,11 +287,17 @@ describe("frontmatter_set", () => {
         expect(result.after.title).toBe("draft");
         const lines = frontmatterBlockLines(await fs.readFile(path.join(root, name), "utf8"));
         const titleIndex = blockLineIndex(lines, "title:");
-        const keepIndex = lines.findIndex((line) => line.trim() === "# keep");
-        expect(keepIndex).toBeGreaterThanOrEqual(0);
-        if (leading) expect(keepIndex).toBeLessThan(titleIndex);
-        else expect(keepIndex).toBeGreaterThan(titleIndex);
-        expect(keepIndex).toBeLessThan(blockLineIndex(lines, "tags:"));
+        const ownLine = lines.findIndex((line) => line.trim() === "# keep");
+        if (leading) {
+          expect(ownLine).toBeGreaterThanOrEqual(0);
+          expect(ownLine).toBeLessThan(titleIndex);
+        } else {
+          // FM-02 — a comment that sat on its key's own line keeps that FORM: as a line of its own
+          // the next read would attach it to the FOLLOWING key.
+          expect(lines[titleIndex]?.trimEnd().endsWith("# keep")).toBe(true);
+          expect(ownLine).toBe(-1);
+        }
+        expect(titleIndex).toBeLessThan(blockLineIndex(lines, "tags:"));
       });
     };
     const keySeparation = "---\ntitle : draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n";
@@ -328,6 +334,18 @@ describe("frontmatter_set", () => {
       expect(await fs.readFile(path.join(root, "fm01-colon-key.md"), "utf8")).toBe(fm01ColonKey);
     });
 
+    // FM-01 (the other half) — a key the edit ADDS whose name carries a colon gets no region of its
+    // own in the canonical dump, so the block's comments could not be placed around it: the rewrite
+    // refuses before writing anything. This control did not exist on the pre-fix tree.
+    const fm01AddedColonKey = "---\n# заголовок\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm01-added-colon-key.md", async () => {
+      await fs.writeFile(path.join(root, "fm01-added-colon-key.md"), fm01AddedColonKey);
+      await expect(frontmatterSet(v, { path: "fm01-added-colon-key.md", set: { "z:code": "B" } })).rejects.toThrow(
+        /Refusing to rewrite frontmatter/u
+      );
+      expect(await fs.readFile(path.join(root, "fm01-added-colon-key.md"), "utf8")).toBe(fm01AddedColonKey);
+    });
+
     // FM-04 (re-audit of #700) — an alias whose anchor is defined ABOVE is a complete value in the
     // block's own context, so the inline comment belongs to the top-level key and the edit lands.
     const fm04Alias = "---\noriginal: &name Анна\ncontact: *name # основной контакт\nstatus: draft\n---\nBody.\n";
@@ -356,9 +374,11 @@ describe("frontmatter_set", () => {
       const tailReread = await frontmatterSet(v, { path: "nbsp-trailing.md", set: { status: "done" }, dry_run: true });
       expect(tailReread.before.title).toBe(trailingResult.before.title);
       const trailingLines = frontmatterBlockLines(await fs.readFile(path.join(root, "nbsp-trailing.md"), "utf8"));
-      const trailingKeep = trailingLines.findIndex((line) => line.trim() === "# keep");
-      expect(trailingKeep).toBeGreaterThan(blockLineIndex(trailingLines, "title:"));
-      expect(trailingKeep).toBeLessThan(blockLineIndex(trailingLines, "tags:"));
+      const trailingTitle = blockLineIndex(trailingLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(trailingLines[trailingTitle]?.trimEnd().endsWith("# keep")).toBe(true);
+      expect(trailingLines.findIndex((line) => line.trim() === "# keep")).toBe(-1);
+      expect(trailingTitle).toBeLessThan(blockLineIndex(trailingLines, "tags:"));
     });
 
     // L4-11 shape A — a `#` that directly follows a non-breaking space is the loader's call
@@ -552,9 +572,11 @@ describe("frontmatter_set", () => {
       const quotedResult = await frontmatterSet(v, { path: "quoted-bracket.md", set: { status: "done" } });
       expect(quotedResult.after.title).toBe("only [");
       const quotedLines = frontmatterBlockLines(await fs.readFile(path.join(root, "quoted-bracket.md"), "utf8"));
-      const quotedNote = quotedLines.findIndex((line) => line.trim() === "# note");
-      expect(quotedNote).toBeGreaterThan(blockLineIndex(quotedLines, "title:"));
-      expect(quotedNote).toBeLessThan(blockLineIndex(quotedLines, "tags:"));
+      const quotedTitle = blockLineIndex(quotedLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(quotedLines[quotedTitle]?.trimEnd().endsWith("# note")).toBe(true);
+      expect(quotedLines.findIndex((line) => line.trim() === "# note")).toBe(-1);
+      expect(quotedTitle).toBeLessThan(blockLineIndex(quotedLines, "tags:"));
     });
 
     const plainBracket = "---\ntitle: see [1 # note\ntags: [a]\nstatus: draft\n---\nBody.\n";
@@ -563,9 +585,11 @@ describe("frontmatter_set", () => {
       const plainResult = await frontmatterSet(v, { path: "plain-bracket.md", set: { status: "done" } });
       expect(plainResult.after.title).toBe("see [1");
       const plainLines = frontmatterBlockLines(await fs.readFile(path.join(root, "plain-bracket.md"), "utf8"));
-      const plainNote = plainLines.findIndex((line) => line.trim() === "# note");
-      expect(plainNote).toBeGreaterThan(blockLineIndex(plainLines, "title:"));
-      expect(plainNote).toBeLessThan(blockLineIndex(plainLines, "tags:"));
+      const plainTitle = blockLineIndex(plainLines, "title:");
+      // FM-02 — the comment sat on `title`'s own line, so it stays on that line.
+      expect(plainLines[plainTitle]?.trimEnd().endsWith("# note")).toBe(true);
+      expect(plainLines.findIndex((line) => line.trim() === "# note")).toBe(-1);
+      expect(plainTitle).toBeLessThan(blockLineIndex(plainLines, "tags:"));
     });
     expect(failures).toEqual([]);
   });

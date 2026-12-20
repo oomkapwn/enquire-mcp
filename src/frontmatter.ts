@@ -64,6 +64,10 @@
 // attachment or the rewrite refuses: the key it belongs to is derived in the canonical spelling
 // the parsed mapping uses, a key line whose key is not one of the block's own keys refuses, and a
 // comment whose key still exists in the target data is never moved to the block footer.
+// FM-01…FM-04 (re-audit of the 4.0.0 comment closure) — a comment also keeps its FORM (an inline
+// comment stays on its key's own line), a column-0 line that declares one of the block's keys in
+// a spelling the key-line recognizer cannot resolve refuses, the "value continues below" test is
+// taken in the block's own context, and the rebuild must be a fixed point of its own re-read.
 
 import { dump, load } from "js-yaml";
 
@@ -312,6 +316,8 @@ interface FrontmatterComment {
   key: string | null;
   /** True when it followed that key's line instead of preceding it. */
   trailing: boolean;
+  /** True when it sat on that key's own line instead of on a line of its own. */
+  inline: boolean;
   /** Position in the original block, so re-emitted comments keep their order. */
   seq: number;
 }
@@ -501,6 +507,12 @@ function blockSignature(block: string): string {
  * there is CONTENT of the value (L4-11) — trimming it made the variant parse to
  * a different mapping, so a real comment was classified as content.
  *
+ * FM-03 — a full-line comment is replaced by a comment-only line of the SAME
+ * indentation, never by an empty line: an empty line is CONTENT for a `|+`
+ * block scalar (it extends the scalar's trailing newlines), so emptying the
+ * line made the variant parse to a different mapping and a real comment after
+ * such a scalar was classified as content and dropped by the canonical dump.
+ *
  * @param rawBlock - The original frontmatter block.
  * @param lines - {@link blockLogicalLines} of `rawBlock`.
  * @param candidates - {@link commentCandidates} of `lines`.
@@ -517,7 +529,11 @@ function classifyComments(
   return candidates.map((candidate) => {
     const variantLines = lines.map((line, index) => {
       if (index !== candidate.line) return line.raw;
-      if (candidate.at === -1) return "";
+      if (candidate.at === -1) {
+        let indentEnd = 0;
+        while (indentEnd < line.text.length && isYamlSpace(line.text.charCodeAt(indentEnd))) indentEnd += 1;
+        return `${line.text.slice(0, indentEnd)}#${line.raw.slice(line.text.length)}`;
+      }
       const before = trimYamlTrailingSpace(line.text.slice(0, candidate.at));
       return `${before}${line.raw.slice(line.text.length)}`;
     });
@@ -556,12 +572,21 @@ function classifyComments(
  * spells a key the canonical form does not resolve), so a comment on it would silently fall to
  * the block footer.
  *
+ * FM-01 — a column-0 line the recognizer cannot resolve that still declares one of the block's own
+ * top-level keys (`"z:code": A`) refuses the rewrite as well: every comment around it would be
+ * placed by rules that do not see that key. FM-04 — the "value continues below" test is taken in
+ * the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor is
+ * defined above is a complete value. Each comment records whether it sat on its key's own line
+ * (`inline`), because the rebuild keeps that form.
+ *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
  * @throws {Error} When the block is too long to classify, carries more
  *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, an
  *   occurrence cannot be classified, a real comment is attached to a nested
- *   element (L4-07), or a key line's key is not one of the block's keys (L4-07).
+ *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
+ *   or a line declares one of the block's keys in a spelling the recognizer
+ *   cannot resolve (FM-01).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -636,7 +661,7 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
         throw new Error(nestedCommentAttachmentError(line.text));
       }
       seq += 1;
-      pending.push({ text: candidate.text, key: null, trailing: false, seq });
+      pending.push({ text: candidate.text, key: null, trailing: false, inline: false, seq });
       continue;
     }
     const keyMatch = TOP_LEVEL_KEY_RE.exec(line.text);
@@ -646,6 +671,10 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       flush(key);
       currentKey = key;
     } else {
+      // FM-01 — a column-0 line the recognizer cannot resolve that the loader still reads as ONE of
+      // the block's own top-level keys: every comment placed around it would be positioned by
+      // rules that do not see that key, so the rewrite refuses before writing anything.
+      if (declaresBlockKey(line.text, mapping)) throw new Error(unrecognizedKeyLineError(line.text));
       contentSinceKey = true;
       if (candidate !== undefined) {
         // L4-07 — an inline comment on a line that is not a top-level key line
@@ -654,15 +683,15 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       }
     }
     if (candidate !== undefined) {
-      // L4-07 — an inline comment on a key line whose value leaves a flow
-      // collection open sits INSIDE that collection and describes one of its
-      // elements; re-emitting it after the key's region would keep its text and
-      // lose which element it describes.
-      if (hasUnclosedFlowCollection(line.text, candidate.at)) {
+      // L4-07 / FM-04 — an inline comment on a key line whose value continues below sits INSIDE
+      // that collection and describes one of its elements; re-emitting it after the key's region
+      // would keep its text and lose which element it describes. The test is taken in the block's
+      // own context, so an alias whose anchor is defined above is a complete value.
+      if (commentInsideOpenCollection(lines, index, candidate.at, currentKey)) {
         throw new Error(nestedCommentAttachmentError(line.text));
       }
       seq += 1;
-      comments.push({ text: candidate.text, key: currentKey, trailing: true, seq });
+      comments.push({ text: candidate.text, key: currentKey, trailing: true, inline: true, seq });
     }
   }
   flush(null);
@@ -697,23 +726,76 @@ function unmatchedKeyLineError(lineText: string): string {
 }
 
 /**
- * L4-07 — does the text before an inline comment leave a flow collection open?
+ * FM-01 — does `lineText`, taken alone, declare ONE of the block's own top-level keys?
  *
- * The test is EXACT instead of literal: the line's text before the comment, taken alone, must still
- * parse as a YAML mapping. A value that leaves a flow collection open cannot parse on its own —
- * `tags: [a, "]" # note`, whose `]` is quoted content, continues on the next line — so the comment
- * sits INSIDE that collection and describes one of its elements. A value that is complete on its
- * line parses — `title: "only [" # note`, `title: see [1 # note` — so the comment belongs to the
- * top-level key. Anything that does not parse to a mapping refuses instead of guessing.
+ * A column-0 line the key-line recognizer cannot resolve is still a top-level key of the block for
+ * the loader when its own spelling carries the separator (`"z:code": A`, whose quoted key contains
+ * a colon). Only that exact shape counts: the line must start at column 0, parse on its own to a
+ * mapping, and declare exactly one key the block's own mapping has.
  *
- * @param lineText - The logical line the comment sits on.
- * @param commentAt - Offset of the comment inside `lineText`.
- * @returns True when the text before the comment cannot stand alone as a mapping.
+ * @param lineText - The logical line, without its terminator.
+ * @param mapping - The block's own top-level mapping.
+ * @returns True when the line alone declares one of the block's keys.
  */
-function hasUnclosedFlowCollection(lineText: string, commentAt: number): boolean {
+function declaresBlockKey(lineText: string, mapping: Record<string, unknown>): boolean {
+  if (isYamlSpace(lineText.charCodeAt(0))) return false;
+  let parsed: Record<string, unknown>;
   try {
-    parseBlockMapping(lineText.slice(0, commentAt));
+    parsed = parseBlockMapping(lineText);
+  } catch {
     return false;
+  }
+  const keys = Object.keys(parsed);
+  const [only] = keys;
+  return keys.length === 1 && only !== undefined && Object.hasOwn(mapping, only);
+}
+
+/**
+ * FM-01 — the refusal for a line that declares one of the block's own top-level keys in a spelling
+ * the key-line recognizer cannot resolve, so a comment next to it cannot be placed reliably.
+ *
+ * @param lineText - The logical line the key was derived from.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function unrecognizedKeyLineError(lineText: string): string {
+  return (
+    "this line declares one of the block's top-level keys in a spelling that cannot be recognized, so a " +
+    `comment next to it cannot be re-attached: ${lineText.trim()}`
+  );
+}
+
+/**
+ * L4-07 / FM-04 — does the text before an inline comment leave a collection open?
+ *
+ * The test is EXACT instead of literal, and it is taken in the block's own context: every line up
+ * to and including the comment's line, with the comment removed, must parse as a mapping that
+ * declares the comment line's key at the top level. A value that continues below cannot parse
+ * without the rest — `tags: [a, "]" # note` continues with `, b]`, and `tags: [a, # note` with
+ * `b]` — so the comment sits INSIDE that collection and describes one of its elements. A value the
+ * line completes parses — `title: "only [" # note`, `title: see [1 # note` — and so does an alias
+ * whose anchor is defined above (`contact: *name # note`), which the line alone could not resolve.
+ * Anything that does not parse to such a mapping refuses instead of guessing.
+ *
+ * @param lines - {@link blockLogicalLines} of the original block.
+ * @param lineIndex - Index of the line the comment sits on.
+ * @param commentAt - Offset of the comment inside that line's text.
+ * @param key - The top-level key that line declares.
+ * @returns True when the text before the comment cannot stand as a mapping that declares `key`.
+ */
+function commentInsideOpenCollection(
+  lines: readonly BlockLine[],
+  lineIndex: number,
+  commentAt: number,
+  key: string | null
+): boolean {
+  let prefix = "";
+  for (const [index, line] of lines.entries()) {
+    if (index > lineIndex) break;
+    prefix += index === lineIndex ? trimYamlTrailingSpace(line.text.slice(0, commentAt)) : line.raw;
+  }
+  try {
+    const parsed = parseBlockMapping(prefix);
+    return key === null || !Object.hasOwn(parsed, key);
   } catch {
     return true;
   }
@@ -746,11 +828,12 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * `stringifyFrontmatter` re-emits the whole block from a canonical dump, which
  * silently drops every comment. This rebuild emits that same canonical dump —
  * so the data is identical — and re-attaches each REAL comment of the ORIGINAL
- * block next to the key it was attached to, at column 0 so no comment can be
- * absorbed into a block scalar. Comments whose key no longer exists go to the
- * block footer, in source order; a comment whose key still exists in `data` is
- * never moved there — the rewrite refuses instead. Nothing is written by this
- * function; the caller writes only what it returns.
+ * block to the key it was attached to, in the FORM it had: an inline comment
+ * stays on its key's own line (FM-02 — a separate line would be read as leading
+ * the NEXT key), a full-line comment stays a line of its own. Comments whose key
+ * no longer exists go to the block footer, in source order; a comment whose key
+ * still exists in `data` is never moved there — the rewrite refuses instead.
+ * Nothing is written by this function; the caller writes only what it returns.
  *
  * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
  * comment: every comment-looking occurrence is classified by re-parsing the
@@ -764,8 +847,11 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *
  * The result is verified before it is returned: the rebuilt document must
  * re-parse to exactly `data` with `coerced === false`, its body must equal
- * `body`, and every classified comment must still be present. Any failure
- * throws, so the caller refuses without writing.
+ * `body`, every classified comment must still be present, every region of the
+ * dump must be exactly one requested key, and rebuilding the result once more
+ * must return it unchanged — a representation the serializer would read back
+ * differently is never written (FM-02). Any failure throws, so the caller
+ * refuses without writing.
  *
  * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
  * @param body - The exact post-frontmatter body the result must end with.
@@ -775,12 +861,15 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   {@link stringifyFrontmatter}.
  * @throws {Error} When the block's comments cannot be preserved verifiably: a
  *   `#` that may or may not be a comment, a comment attached to a nested
- *   element, a key line whose key is not one of the block's keys, a comment
- *   whose key still exists in `data` but got no region in the dump, a block
- *   that is never closed, a block longer than {@link MAX_COMMENT_BLOCK_CHARS}
- *   or carrying more than {@link MAX_CLASSIFIED_COMMENTS} comment-looking
- *   occurrences, or a rebuild that fails re-parse, data, body or
- *   comment-retention verification.
+ *   element, a key line whose key is not one of the block's keys, a line that
+ *   declares one of the block's keys in a spelling the recognizer cannot
+ *   resolve (FM-01), a comment whose key still exists in `data` but got no
+ *   region in the dump, a dump that does not expose one region per requested
+ *   key, a block that is never closed, a block longer than
+ *   {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
+ *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, a rebuild that
+ *   fails re-parse, data, body or comment-retention verification, or a rebuild
+ *   its own re-read refuses or changes (FM-02).
  * @example
  * ```ts
  * const doc = stringifyFrontmatterPreservingComments(
@@ -792,6 +881,42 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * ```
  */
 export function stringifyFrontmatterPreservingComments(
+  source: string,
+  body: string,
+  data: Record<string, unknown>
+): string | null {
+  const rebuilt = rebuildFrontmatterPreservingComments(source, body, data);
+  if (rebuilt === null) return null;
+  // FM-02 — the rebuild must be a fixed point of its own re-read: a block the serializer would
+  // interpret differently on the NEXT edit (a comment it would attach to another key, or refuse)
+  // is never written.
+  let reread: string | null;
+  try {
+    reread = rebuildFrontmatterPreservingComments(rebuilt, body, data);
+  } catch (err) {
+    throw new Error(
+      "Refusing to rewrite frontmatter — the rebuilt block could not be read back: " +
+        `${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+  if (reread !== rebuilt) {
+    throw new Error("Refusing to rewrite frontmatter — the rebuilt block would be read back differently");
+  }
+  return rebuilt;
+}
+
+/**
+ * One comment-preserving rebuild of `source`; {@link stringifyFrontmatterPreservingComments} runs it
+ * twice, so the result is a fixed point of its own re-read.
+ *
+ * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
+ * @param body - The exact post-frontmatter body the result must end with.
+ * @param data - Target frontmatter object.
+ * @returns The rebuilt document, or `null` when `source` has no frontmatter block or that block
+ *   carries no comment.
+ * @throws {Error} When the block's comments cannot be preserved verifiably.
+ */
+function rebuildFrontmatterPreservingComments(
   source: string,
   body: string,
   data: Record<string, unknown>
@@ -820,6 +945,14 @@ export function stringifyFrontmatterPreservingComments(
   const eol = input.slice(openingLine.textEnd, matterStart);
   const dumped = dump(normalizeDateOnly(data) as Record<string, unknown>).trim();
   const regions = dumped === "{}" ? [] : splitTopLevelRegions(dumped);
+  // FM-01 — the regions must be exactly the requested keys, one region each, in the dump's own
+  // order: a key line the recognizer cannot resolve would otherwise be absorbed into the previous
+  // key's region and move that key's comments past it.
+  const requestedKeys = Object.keys(data);
+  const regionKeys = regions.map((region) => region.key);
+  if (regionKeys.length !== requestedKeys.length || regionKeys.some((key, index) => key !== requestedKeys[index])) {
+    throw new Error("Refusing to rewrite frontmatter — the canonical dump has no region for every requested key");
+  }
 
   const byKey = new Map<string, { leading: FrontmatterComment[]; trailing: FrontmatterComment[] }>();
   const footer: FrontmatterComment[] = [];
@@ -842,10 +975,22 @@ export function stringifyFrontmatterPreservingComments(
       for (const comment of bucket.leading) lines.push(comment.text);
       emittedKeys.add(region.key);
     }
-    lines.push(...region.lines);
-    if (bucket !== undefined) {
-      for (const comment of bucket.trailing) lines.push(comment.text);
+    const regionLines = [...region.lines];
+    for (const comment of bucket?.trailing ?? []) {
+      // FM-02 — a comment keeps the FORM it had. An inline comment stays on its key's own line: as
+      // a line of its own it would be read as leading the NEXT key, and deleting that key would
+      // then move it to the block footer. A full-line comment stays a line of its own.
+      if (comment.inline) {
+        const keyLine = regionLines[0];
+        if (keyLine === undefined) {
+          throw new Error("Refusing to rewrite frontmatter — a region of the canonical dump has no key line");
+        }
+        regionLines[0] = `${keyLine} ${comment.text}`;
+      } else {
+        regionLines.push(comment.text);
+      }
     }
+    lines.push(...regionLines);
   }
   const leftovers = [...footer];
   for (const [key, bucket] of byKey) {

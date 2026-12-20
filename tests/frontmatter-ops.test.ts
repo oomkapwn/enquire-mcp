@@ -363,6 +363,21 @@ describe("frontmatter_set", () => {
       expect(aliasLines[contactIndex]?.trimEnd().endsWith("# основной контакт")).toBe(true);
     });
 
+    // FM-04 (D-73) — a key spelling whose escape the canonical form does not decode (`"\x74itle"`,
+    // which the loader reads as `title`) next to the LITERAL spelling of the same characters
+    // (`'\x74itle'`) satisfies the membership check for BOTH lines, so the comment on the escaped
+    // line would be re-attached to the literal key and land in the block footer once that key is
+    // deleted while `title` survives. The rewrite refuses before writing anything.
+    const fm04EscapeCollision =
+      "---\n'\\x74itle': &name Анна\n\"\\x74itle\": *name # keep\nstatus: draft\n---\nBody.\n";
+    const fm04EscapeSet = { "\\x74itle": null, status: "done" };
+    await runCase(failures, "fm04-escape-collision.md", async () => {
+      await fs.writeFile(path.join(root, "fm04-escape-collision.md"), fm04EscapeCollision);
+      const edit = frontmatterSet(v, { path: "fm04-escape-collision.md", set: fm04EscapeSet });
+      await expect(edit).rejects.toThrow(/Refusing to rewrite frontmatter/u);
+      expect(await fs.readFile(path.join(root, "fm04-escape-collision.md"), "utf8")).toBe(fm04EscapeCollision);
+    });
+
     // L4-11 — a non-breaking space is CONTENT, not YAML separation. Trimming it while the
     // comment variant was built made a real comment look like content, so the canonical dump
     // dropped it: the data must survive and the comment must stay in the key's own region.
@@ -511,6 +526,25 @@ describe("frontmatter_set", () => {
       expect(keepIndex).toBeGreaterThan(blockLineIndex(keepLines, "description:"));
       expect(keepIndex).toBeLessThan(blockLineIndex(keepLines, "status:"));
       expect(keepLines[keepIndex]?.trim()).toBe("# сохранить пояснение");
+    });
+
+    // FM-03 (D-73) — a block-scalar line that is exactly `#` is CONTENT. The classification variant
+    // must differ from the line it replaces, or the identical variant proves nothing and the edit is
+    // refused as a nested comment. The value and the real comment above it must both survive.
+    const fm03BareHash = "---\n# real comment\nnote: |\n  #\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "fm03-bare-hash-scalar.md", async () => {
+      await fs.writeFile(path.join(root, "fm03-bare-hash-scalar.md"), fm03BareHash);
+      const bare = await frontmatterSet(v, { path: "fm03-bare-hash-scalar.md", set: { status: "done" } });
+      expect(bare.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "fm03-bare-hash-scalar.md" });
+      expect(reread.frontmatter).toEqual({ note: "#\n", status: "done" });
+      const bareAfter = await fs.readFile(path.join(root, "fm03-bare-hash-scalar.md"), "utf8");
+      expect(bareAfter.endsWith("Body.\n")).toBe(true);
+      const bareLines = frontmatterBlockLines(bareAfter);
+      expect(bareLines.some((line) => line.trim() === "# real comment")).toBe(true);
+      // The scalar's `#` stays indented scalar content — it is never re-emitted as a column-0 comment.
+      expect(bareLines).toContain("  #");
+      expect(bareLines.some((line) => line === "#")).toBe(false);
     });
     expect(failures).toEqual([]);
   });

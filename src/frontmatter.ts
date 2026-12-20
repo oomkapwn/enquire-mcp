@@ -68,6 +68,9 @@
 // comment stays on its key's own line), a column-0 line that declares one of the block's keys in
 // a spelling the key-line recognizer cannot resolve refuses, the "value continues below" test is
 // taken in the block's own context, and the rebuild must be a fixed point of its own re-read.
+// D-73 — the classification variant never repeats the line it replaces (a `#` line inside a block
+// scalar stays CONTENT), and a key line whose spelling resolves to a key the canonical form does
+// not name refuses.
 
 import { dump, load } from "js-yaml";
 
@@ -512,6 +515,10 @@ function blockSignature(block: string): string {
  * block scalar (it extends the scalar's trailing newlines), so emptying the
  * line made the variant parse to a different mapping and a real comment after
  * such a scalar was classified as content and dropped by the canonical dump.
+ * D-73 — the replacement never repeats the line it replaces: a line that is
+ * exactly `#` becomes `# x`, so a `#` line inside a block scalar still changes
+ * the variant's mapping and stays CONTENT instead of being refused as a nested
+ * comment.
  *
  * @param rawBlock - The original frontmatter block.
  * @param lines - {@link blockLogicalLines} of `rawBlock`.
@@ -532,7 +539,13 @@ function classifyComments(
       if (candidate.at === -1) {
         let indentEnd = 0;
         while (indentEnd < line.text.length && isYamlSpace(line.text.charCodeAt(indentEnd))) indentEnd += 1;
-        return `${line.text.slice(0, indentEnd)}#${line.raw.slice(line.text.length)}`;
+        // D-73 — the replacement must DIFFER from the line it replaces. A line that is exactly `#`
+        // would otherwise be replaced by its own bytes, the variant would parse to the baseline
+        // mapping for the wrong reason, and a `#` line inside a block scalar would be classified as
+        // a comment and refused. A distinguishable comment-only line keeps the test exact: a real
+        // comment stays a comment, and scalar content changes its value.
+        const replacement = line.text.slice(indentEnd) === "#" ? "# x" : "#";
+        return `${line.text.slice(0, indentEnd)}${replacement}${line.raw.slice(line.text.length)}`;
       }
       const before = trimYamlTrailingSpace(line.text.slice(0, candidate.at));
       return `${before}${line.raw.slice(line.text.length)}`;
@@ -577,7 +590,10 @@ function classifyComments(
  * placed by rules that do not see that key. FM-04 — the "value continues below" test is taken in
  * the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor is
  * defined above is a complete value. Each comment records whether it sat on its key's own line
- * (`inline`), because the rebuild keeps that form.
+ * (`inline`), because the rebuild keeps that form. D-73 — a key line whose spelling resolves to a
+ * key the canonical form does not name ({@link loaderKeyOf}) refuses too: next to the literal
+ * spelling of the same escape it would otherwise satisfy the membership check and take that key's
+ * comments with it.
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
@@ -585,8 +601,9 @@ function classifyComments(
  *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, an
  *   occurrence cannot be classified, a real comment is attached to a nested
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
- *   or a line declares one of the block's keys in a spelling the recognizer
- *   cannot resolve (FM-01).
+ *   a line declares one of the block's keys in a spelling the recognizer
+ *   cannot resolve (FM-01), or a key line's spelling resolves to a key the
+ *   canonical form does not name (D-73).
  */
 function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   const lines = blockLogicalLines(rawBlock);
@@ -668,6 +685,9 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     if (keyMatch?.[1] !== undefined) {
       const key = canonicalYamlKey(keyMatch[1]);
       if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
+      // D-73 — the canonical form must name the key the LOADER reads from this spelling; see
+      // {@link loaderKeyOf}.
+      if (loaderKeyOf(keyMatch[1]) !== key) throw new Error(unrecognizedKeySpellingError(line.text));
       flush(key);
       currentKey = key;
     } else {
@@ -746,8 +766,8 @@ function declaresBlockKey(lineText: string, mapping: Record<string, unknown>): b
     return false;
   }
   const keys = Object.keys(parsed);
-  const [only] = keys;
-  return keys.length === 1 && only !== undefined && Object.hasOwn(mapping, only);
+  const [firstKey] = keys;
+  return keys.length === 1 && firstKey !== undefined && Object.hasOwn(mapping, firstKey);
 }
 
 /**
@@ -761,6 +781,46 @@ function unrecognizedKeyLineError(lineText: string): string {
   return (
     "this line declares one of the block's top-level keys in a spelling that cannot be recognized, so a " +
     `comment next to it cannot be re-attached: ${lineText.trim()}`
+  );
+}
+
+/**
+ * D-73 — the key the LOADER reads from a captured key spelling, or `null` when that spelling does not
+ * parse to exactly one key on its own.
+ *
+ * {@link unquoteYamlKey} decodes only the two escapes it can prove (`\"` and `\\`), so a spelling
+ * that carries any other YAML escape (`"\x74itle"`, which the loader reads as `title`) canonicalizes
+ * to a string the loader never produces. A block that ALSO carries the literal spelling
+ * (`'\x74itle'`) then satisfies the membership check for both lines, and a comment on the escaped
+ * line would be re-attached to the literal key. Parsing the captured spelling on its own settles what
+ * the loader reads; a spelling that does not parse to exactly one key is treated as unresolvable.
+ *
+ * @param captured - Key text captured by {@link TOP_LEVEL_KEY_RE}.
+ * @returns The single key that spelling declares, or `null`.
+ */
+function loaderKeyOf(captured: string): string | null {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseBlockMapping(`${captured}: 1`);
+  } catch {
+    return null;
+  }
+  const keys = Object.keys(parsed);
+  const [firstKey] = keys;
+  return keys.length === 1 && firstKey !== undefined ? firstKey : null;
+}
+
+/**
+ * D-73 — the refusal for a key line whose spelling resolves to a key the canonical form does not
+ * name, so a comment attached to it would land on another key.
+ *
+ * @param lineText - The logical line the key was derived from.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function unrecognizedKeySpellingError(lineText: string): string {
+  return (
+    "this key line's spelling resolves to a key the canonical form does not name, so a comment on it " +
+    `cannot be re-attached: ${lineText.trim()}`
   );
 }
 
@@ -863,9 +923,10 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   `#` that may or may not be a comment, a comment attached to a nested
  *   element, a key line whose key is not one of the block's keys, a line that
  *   declares one of the block's keys in a spelling the recognizer cannot
- *   resolve (FM-01), a comment whose key still exists in `data` but got no
- *   region in the dump, a dump that does not expose one region per requested
- *   key, a block that is never closed, a block longer than
+ *   resolve (FM-01), a key line whose spelling resolves to a key the canonical
+ *   form does not name (D-73), a comment whose key still exists in `data` but
+ *   got no region in the dump, a dump that does not expose one region per
+ *   requested key, a block that is never closed, a block longer than
  *   {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
  *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, a rebuild that
  *   fails re-parse, data, body or comment-retention verification, or a rebuild

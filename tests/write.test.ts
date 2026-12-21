@@ -1037,6 +1037,18 @@ describe("renameNote (v1.1)", () => {
     // Caller NOT modified.
     const caller = await fs.readFile(path.join(root, "Caller.md"), "utf8");
     expect(caller).toContain("[[Source]]");
+
+    // B-01 — a plan whose rewritten link would not read back is refused in
+    // dry_run too, and the refusal names what the next read would see instead.
+    const hostileBytes = "hostile body\n";
+    const hostileCaller = "Sees [[Hostile]] here.\n";
+    await fs.writeFile(path.join(root, "Hostile.md"), hostileBytes);
+    await fs.writeFile(path.join(root, "HostileCaller.md"), hostileCaller);
+    const attempt = renameNote(v, { from: "Hostile.md", to: "C# Notes.md", dry_run: true });
+    await expect(attempt).rejects.toThrow(/would read back as a link to "C"/u);
+    expect(await fs.readFile(path.join(root, "HostileCaller.md"), "utf8")).toBe(hostileCaller);
+    expect(await fs.readFile(path.join(root, "Hostile.md"), "utf8")).toBe(hostileBytes);
+    expect(await statOrNullIfMissing(path.join(root, "C# Notes.md"))).toBeNull();
   });
 
   it("supports moving across folders (rename to a different directory)", async () => {
@@ -1277,7 +1289,7 @@ describe("renameNote (v1.1)", () => {
     expect(txt).not.toContain("[[Foo]]");
   });
 
-  it("L4-10: refuses the whole rename when a rewritten link would resolve to ANOTHER note", async () => {
+  it("L4-10 / B-01: refuses a rewritten link that would resolve elsewhere or would not read back", async () => {
     const v = new Vault(root, { enableWrite: true });
     await v.ensureExists();
     await fs.mkdir(path.join(root, "A"), { recursive: true });
@@ -1298,6 +1310,67 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(root, "A", "Bar.md"))).toBeNull();
     expect(await fs.readFile(path.join(root, "B", "References.md"), "utf8")).toBe(references);
     expect(await fs.readFile(path.join(root, "B", "Bar.md"), "utf8")).toBe(otherBytes);
+
+    // B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a destination name whose
+    // wikilink form does not survive the next read used to be written as a
+    // literal that points somewhere else, or nowhere, while the tool reported
+    // success. Every (name, link form) pair below is refused before the first
+    // write and leaves every fixture byte-identical. `readBackNames` are legal
+    // on every platform, so they must be refused BY the read-back guard;
+    // `platformNames` are refused by the same guard on POSIX and earlier on
+    // Windows, where such a name is not a legal path component, so they assert
+    // only the refusal and the untouched disk.
+    const forms = [
+      { dir: "F0", source: "H0", caller: "C0", link: "[[H0]]" },
+      { dir: "F1", source: "H1", caller: "C1", link: "![[H1]]" },
+      { dir: "F2", source: "H2", caller: "C2", link: "[[H2|alias]]" },
+      { dir: "F3", source: "H3", caller: "C3", link: "[[H3#Heading]]" },
+      { dir: "F4", source: "H4", caller: "C4", link: "[[H4^blk]]" },
+      { dir: "F5", source: "H5", caller: "C5", link: "[[RB/F5/H5]]" }
+    ];
+    const readBackNames = ["C# Notes", "Issue ^42", "a]]b", "a]b"];
+    const platformNames = ["A|B", " Lead", "Trail ", "\u00A0Lead", "a\nb", "a\u2028b"];
+    for (const form of forms) {
+      const dirAbs = path.join(root, "RB", form.dir);
+      const sourceAbs = path.join(dirAbs, `${form.source}.md`);
+      const callerAbs = path.join(dirAbs, `${form.caller}.md`);
+      const rbSource = `# ${form.source}\n\nRB-SOURCE-SENTINEL\n`;
+      const rbCaller = `See ${form.link} and [[Other]].\n`;
+      await fs.mkdir(dirAbs, { recursive: true });
+      await fs.writeFile(sourceAbs, rbSource);
+      await fs.writeFile(callerAbs, rbCaller);
+      for (const name of [...readBackNames, ...platformNames]) {
+        const label = `${form.link} -> ${JSON.stringify(name)}`;
+        const from = `RB/${form.dir}/${form.source}.md`;
+        const to = `RB/${form.dir}/${name}.md`;
+        const attempt = renameNote(v, { from, to });
+        if (readBackNames.includes(name)) {
+          await expect(attempt, label).rejects.toThrow(/would not read back/u);
+        } else {
+          await expect(attempt, label).rejects.toThrow();
+        }
+        expect(await fs.readFile(callerAbs, "utf8"), label).toBe(rbCaller);
+        expect(await fs.readFile(sourceAbs, "utf8"), label).toBe(rbSource);
+        expect(await statOrNullIfMissing(path.join(dirAbs, `${name}.md`)), label).toBeNull();
+      }
+    }
+
+    // B-01 — the literal is proved in the note's OWN context: the parser
+    // strips code spans across the whole note before it extracts links, so a
+    // backtick in the destination name pairs with the unmatched backtick below
+    // and masks BOTH the rewritten link and a link the rename never touched.
+    // An isolated-literal check would have let this rename through.
+    const ctxDir = path.join(root, "RB", "Ctx");
+    const ctxSource = "# Ctx\n\nCTX-SOURCE-SENTINEL\n";
+    const ctxCaller = "Code ` example [[Other]] and [[Ctx]].\n";
+    await fs.mkdir(ctxDir, { recursive: true });
+    await fs.writeFile(path.join(ctxDir, "Ctx.md"), ctxSource);
+    await fs.writeFile(path.join(ctxDir, "CtxCaller.md"), ctxCaller);
+    const ctxAttempt = renameNote(v, { from: "RB/Ctx/Ctx.md", to: "RB/Ctx/a`b.md" });
+    await expect(ctxAttempt).rejects.toThrow(/would not read back/u);
+    expect(await fs.readFile(path.join(ctxDir, "CtxCaller.md"), "utf8")).toBe(ctxCaller);
+    expect(await fs.readFile(path.join(ctxDir, "Ctx.md"), "utf8")).toBe(ctxSource);
+    expect(await statOrNullIfMissing(path.join(ctxDir, "a`b.md"))).toBeNull();
   });
 
   it("L4-10: refuses the whole rename when an EXISTING link would start resolving to the renamed note", async () => {
@@ -1355,6 +1428,40 @@ describe("renameNote (v1.1)", () => {
     await renameNote(v, { from: "A/Second.md", to: "A/Renamed.md" });
     expect(await fs.readFile(path.join(root, "Z", "Ref.md"), "utf8")).toBe(refBytes);
     expect(await statOrNullIfMissing(path.join(root, "A", "Renamed.md"))).not.toBeNull();
+
+    // B-01 POSITIVE — a destination name whose wikilink form reads back
+    // unchanged still renames, and the next read sees exactly one link per
+    // rewritten span plus every link the rename did not touch.
+    const safeNames = ["Ünïcode ✅", "Cafe\u0301", "zero\u200Bwidth", "a[b", "50% & more"];
+    // A FULLWIDTH `#` is not a section separator, so this name reads back too.
+    const wideName = "Ｆｕｌｌ＃ｗｉｄｔｈ";
+    // A backtick name reads back while nothing in the note pairs with it; the
+    // context control above is the same shape in a note that carries a second,
+    // unmatched backtick, where it is refused.
+    const backtickName = "a`b";
+    // A fresh read-only vault, so the read-back assertion cannot be answered
+    // from the writer's own note cache.
+    const reader = new Vault(root, { enableWrite: false });
+    await reader.ensureExists();
+    for (const [index, name] of [...safeNames, wideName, backtickName].entries()) {
+      const dirRel = `Safe${index}`;
+      const dirAbs = path.join(root, dirRel);
+      const safeSource = `# S${index}\n\nSAFE-SOURCE-SENTINEL\n`;
+      // Two rewritten literals in one note would pair their backticks with
+      // each other, so the backtick name carries exactly one link.
+      const embed = name === backtickName ? "" : ` and ![[S${index}]]`;
+      const safeCaller = `Bare [[S${index}]]${embed} plus [[Other]].\n`;
+      await fs.mkdir(dirAbs, { recursive: true });
+      await fs.writeFile(path.join(dirAbs, `S${index}.md`), safeSource);
+      await fs.writeFile(path.join(dirAbs, `K${index}.md`), safeCaller);
+      const renamed = await renameNote(v, { from: `${dirRel}/S${index}.md`, to: `${dirRel}/${name}.md` });
+      expect(renamed.total_links_rewritten, name).toBe(name === backtickName ? 1 : 2);
+      expect(await statOrNullIfMissing(path.join(dirAbs, `${name}.md`)), name).not.toBeNull();
+      expect(await statOrNullIfMissing(path.join(dirAbs, `S${index}.md`)), name).toBeNull();
+      const { parsed } = await reader.readNote(path.join(dirAbs, `K${index}.md`));
+      expect(parsed.wikilinks.map((link) => link.target).sort(), name).toEqual([name, "Other"].sort());
+      expect(parsed.embeds.map((link) => link.target), name).toEqual(name === backtickName ? [] : [name]);
+    }
   });
 });
 
@@ -1550,6 +1657,19 @@ describe("archiveNote (v1.11)", () => {
     const out = await archiveNote(v, { path: "Inbox/Stale.md", archive_folder: "Archive/2026" });
     expect(out.to).toBe(path.join("Archive", "2026", "Stale.md"));
     expect(await fs.stat(path.join(root, "Archive", "2026", "Stale.md")).catch(() => null)).not.toBeNull();
+
+    // B-01 — a path-qualified backlink rewritten into a folder whose name
+    // carries `#` does not read back as the intended target. archive_note
+    // delegates to rename_note, so it refuses before any write.
+    const arcSource = "arc body\n";
+    const arcCaller = "Qualified [[Inbox/Arc]] here.\n";
+    await fs.writeFile(path.join(root, "Inbox", "Arc.md"), arcSource);
+    await fs.writeFile(path.join(root, "ArcCaller.md"), arcCaller);
+    const attempt = archiveNote(v, { path: "Inbox/Arc.md", archive_folder: "Arc#1" });
+    await expect(attempt).rejects.toThrow(/would not read back/u);
+    expect(await fs.readFile(path.join(root, "ArcCaller.md"), "utf8")).toBe(arcCaller);
+    expect(await fs.readFile(path.join(root, "Inbox", "Arc.md"), "utf8")).toBe(arcSource);
+    expect(await statOrNullIfMissing(path.join(root, "Arc#1", "Arc.md"))).toBeNull();
   });
 
   it("dry_run previews without touching disk", async () => {

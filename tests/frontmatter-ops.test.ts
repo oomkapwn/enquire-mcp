@@ -327,8 +327,10 @@ describe("frontmatter_set", () => {
     expect(closedAfter).toContain("status: done");
     expect(closedAfter).toContain("Body.");
     // L4-07 — the canonical dump used to drop every comment; the rebuild keeps
-    // this one (it belongs to no key, so it moves to the block footer).
+    // this one (it belongs to no key, so it stays above every key).
     expect(closedAfter).toContain("# only a comment");
+    const closedLines = frontmatterBlockLines(closedAfter);
+    expect(closedLines.indexOf("# only a comment")).toBeLessThan(blockLineIndex(closedLines, "status:"));
 
     // G-01 (cycle 4): a target that is not valid UTF-8 can never re-encode to
     // the bytes this tool read, so the refusal must name THAT cause. Before the

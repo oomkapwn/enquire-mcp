@@ -693,8 +693,9 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   let pending: FrontmatterComment[] = [];
   let contentSinceKey = false;
   let seq = 0;
-  // FM-01 — the keys the lines the recognizer RESOLVED declare; every top-level key the loader reads
-  // from the block must be among them (the coverage refusal after the loop).
+  // FM-01 — the keys the lines the recognizer RESOLVED declare (the canonical key and the key the
+  // loader reads from that spelling); every top-level key the loader reads from the block must be
+  // among them (the coverage refusal after the loop).
   const declaredKeys = new Set<string>();
   const flush = (nextKey: string | null): void => {
     const contiguous = !contentSinceKey;
@@ -732,13 +733,19 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     if (keyMatch?.[1] !== undefined) {
       const key = canonicalYamlKey(keyMatch[1]);
       if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
-      declaredKeys.add(key);
       // D-73 — the canonical form must name the key the LOADER reads from this spelling; see
       // {@link loaderKeyOf}. The check protects comment attachment, so it applies only to a key line
       // whose OWN region carries a REAL comment: its own inline comment, or a full-line comment that
       // flushes onto it. A block whose `#` occurrences are all content has nothing to re-attach, and
       // a comment that belongs to ANOTHER key is placed by rules that spelling cannot disturb.
-      const spellingMismatch = loaderKeyOf(keyMatch[1]) !== key;
+      const loaderKey = loaderKeyOf(keyMatch[1]);
+      const spellingMismatch = loaderKey !== key;
+      // FM-01 — a resolved key line declares BOTH keys: the one its canonical form names and the one
+      // the loader reads from that spelling (D-73 — `"\x74itle"` canonicalizes to a raw key while the
+      // loader reads `title` from that same line), so the coverage refusal after the loop never counts
+      // a key this line owns as undeclared.
+      declaredKeys.add(key);
+      if (loaderKey !== null) declaredKeys.add(loaderKey);
       if (spellingMismatch && (candidate !== undefined || (pending.length > 0 && !contentSinceKey))) {
         throw new Error(unrecognizedKeySpellingError(line.text));
       }
@@ -778,6 +785,8 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   // recognizer resolved. A line it cannot resolve is read as a continuation of the previous key, so a
   // comment after it attaches to that key and moves when the key is deleted; {@link declaresBlockKey}
   // cannot see the shape whose VALUE is an alias (`"z:code": *name` has no anchor on its own line).
+  // A resolved line counts for the key its canonical form names AND for the key the loader reads from
+  // its spelling (D-73), so a comment that belongs to another key around such a line still lands.
   // The refusal protects comment PLACEMENT, so it applies only to a block that carries a REAL comment.
   if (realByLine.size > 0) {
     for (const key of Object.keys(mapping)) {

@@ -747,7 +747,83 @@ describe("frontmatter_set", () => {
       await frontmatterSet(v, { path: "attachment-drift.md", set: { a: null } });
       const driftLines = frontmatterBlockLines(await fs.readFile(path.join(root, "attachment-drift.md"), "utf8"));
       const commentIndex = driftLines.findIndex((line) => line.trim() === "# c");
+      // A comment that is GONE answers -1: it must exist before its side is compared.
+      expect(commentIndex).toBeGreaterThanOrEqual(0);
       expect(commentIndex).toBeGreaterThan(blockLineIndex(driftLines, "b:"));
+    });
+
+    // DI-03 (the second mechanism, the FM-01 residue) — a key the recognizer cannot resolve whose
+    // VALUE is an alias (`"z:code": *name`): `declaresBlockKey` cannot parse that line on its own, so
+    // the line became a continuation of `primary` and the comment above `backup` was attached to
+    // `primary` on the FIRST read. Deleting `primary` and `z:code` together then sent that comment to
+    // the block footer, below `backup`, and the attachment check skipped it because its key was gone.
+    // Either the edit refuses and the note stays byte-identical, or the comment stays on `backup`'s
+    // leading side across a repeated ordinary write.
+    const aliasNote =
+      '---\nprimary: &name Анна\n"z:code": *name\n# не звонить\nbackup: Борис\nstatus: draft\n---\nBody.\n';
+    const aliasSet = { primary: null, "z:code": null };
+    const leadingOfBackup = (lines: readonly string[]): void => {
+      const comment = lines.findIndex((line) => line.trim() === "# не звонить");
+      // A comment that is GONE answers -1, which every side test below would accept: it must exist.
+      expect(comment).toBeGreaterThanOrEqual(0);
+      const backup = blockLineIndex(lines, "backup:");
+      expect(comment).toBeLessThan(backup);
+      expect(lines.slice(comment + 1, backup).every((line) => line.trim() === "")).toBe(true);
+    };
+    await runCase(failures, "alias-key-comment.md", async () => {
+      await fs.writeFile(path.join(root, "alias-key-comment.md"), aliasNote);
+      let aliasLanded: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
+      let aliasRefusal: unknown = null;
+      try {
+        aliasLanded = await frontmatterSet(v, { path: "alias-key-comment.md", set: aliasSet });
+      } catch (err) {
+        aliasRefusal = err;
+      }
+      const aliasAfter = await fs.readFile(path.join(root, "alias-key-comment.md"), "utf8");
+      if (aliasLanded === null) {
+        expect(String(aliasRefusal)).toMatch(/Refusing to rewrite frontmatter|frontmatter_set: refusing/u);
+        expect(aliasAfter).toBe(aliasNote);
+        return;
+      }
+      expect(aliasAfter.match(/# не звонить/gu)).toHaveLength(1);
+      leadingOfBackup(frontmatterBlockLines(aliasAfter));
+      const aliasSecond = await frontmatterSet(v, { path: "alias-key-comment.md", set: { status: "done" } });
+      expect(aliasSecond.changed_keys).toEqual(["~status"]);
+      leadingOfBackup(frontmatterBlockLines(await fs.readFile(path.join(root, "alias-key-comment.md"), "utf8")));
+    });
+
+    // The same note on an ORDINARY edit — the comment must not move there either.
+    await runCase(failures, "alias-key-ordinary.md", async () => {
+      await fs.writeFile(path.join(root, "alias-key-ordinary.md"), aliasNote);
+      let ordinaryLanded: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
+      let ordinaryRefusal: unknown = null;
+      try {
+        ordinaryLanded = await frontmatterSet(v, { path: "alias-key-ordinary.md", set: { status: "done" } });
+      } catch (err) {
+        ordinaryRefusal = err;
+      }
+      const ordinaryAfter = await fs.readFile(path.join(root, "alias-key-ordinary.md"), "utf8");
+      if (ordinaryLanded === null) {
+        expect(String(ordinaryRefusal)).toMatch(/Refusing to rewrite frontmatter|frontmatter_set: refusing/u);
+        expect(ordinaryAfter).toBe(aliasNote);
+        return;
+      }
+      expect(ordinaryAfter.match(/# не звонить/gu)).toHaveLength(1);
+      leadingOfBackup(frontmatterBlockLines(ordinaryAfter));
+    });
+
+    // POSITIVE control for that shape — the block's only `#` is scalar CONTENT, so there is no comment
+    // to place around the unresolvable alias key: the edit must land and keep every value.
+    const aliasContent = '---\nprimary: &name Анна\n"z:code": *name\nbackup: "Борис #7"\nstatus: draft\n---\nBody.\n';
+    await runCase(failures, "alias-key-content.md", async () => {
+      await fs.writeFile(path.join(root, "alias-key-content.md"), aliasContent);
+      const contentResult = await frontmatterSet(v, { path: "alias-key-content.md", set: { status: "done" } });
+      expect(contentResult.changed_keys).toEqual(["~status"]);
+      const contentReread = await frontmatterGet(v, { path: "alias-key-content.md" });
+      expect(contentReread.frontmatter.primary).toBe("Анна");
+      expect(contentReread.frontmatter["z:code"]).toBe("Анна");
+      expect(contentReread.frontmatter.backup).toBe("Борис #7");
+      expect(contentReread.frontmatter.status).toBe("done");
     });
 
     // POSITIVE control — a comment that leads its key keeps that key across two real writes.
@@ -759,7 +835,10 @@ describe("frontmatter_set", () => {
       const secondWrite = await frontmatterSet(v, { path: "attachment-stable.md", set: { b: 3 } });
       expect(secondWrite.changed_keys).toEqual(["~b"]);
       const stableLines = frontmatterBlockLines(await fs.readFile(path.join(root, "attachment-stable.md"), "utf8"));
-      expect(stableLines.findIndex((line) => line.trim() === "# c")).toBeLessThan(blockLineIndex(stableLines, "a:"));
+      const stableComment = stableLines.findIndex((line) => line.trim() === "# c");
+      // A comment that is GONE answers -1, which a `<` comparison accepts: it must exist first.
+      expect(stableComment).toBeGreaterThanOrEqual(0);
+      expect(stableComment).toBeLessThan(blockLineIndex(stableLines, "a:"));
     });
     expect(failures).toEqual([]);
   });

@@ -67,11 +67,17 @@
 // FM-01…FM-04 (re-audit of the 4.0.0 comment closure) — a comment also keeps its FORM (an inline
 // comment stays on its key's own line), a column-0 line that declares one of the block's keys in
 // a spelling the key-line recognizer cannot resolve refuses while the block carries a real
-// comment, the "value continues below" test is taken in the block's own context, and the rebuild
-// must be a fixed point of its own re-read.
+// comment, so does a top-level key the loader reads that no recognized key line declares (an
+// alias value, `"z:code": *name`, is the shape that line-level test cannot parse alone), the
+// "value continues below" test is taken in the block's own context, and the rebuild must be a
+// fixed point of its own re-read.
 // D-73 — the classification variant never repeats the line it replaces (a `#` line inside a block
 // scalar stays CONTENT), and a key line whose spelling resolves to a key the canonical form does
 // not name refuses while a real comment is attached to that line.
+// DI-02 / DI-03 (audit of cb45ba1) — the candidate scan keeps EVERY whitespace-preceded `#` of a
+// line, so a real comment that follows a `#` inside a value is classified and protected instead of
+// being dropped by the canonical dump, and a comment must come back attached to the same key in the
+// same form when the rebuilt block is read again.
 
 import { dump, load } from "js-yaml";
 
@@ -445,7 +451,12 @@ interface CommentCandidate {
 
 /**
  * Every comment-LOOKING occurrence of `lines`: a line whose first non-space
- * character is `#`, or the first whitespace-preceded `#` of a line.
+ * character is `#`, or EVERY whitespace-preceded `#` of a line.
+ *
+ * DI-02 — the scan keeps every whitespace-preceded `#`, not the first one alone: a real comment that
+ * follows a `#` inside a value was never reached, so it was neither classified nor protected and the
+ * canonical dump dropped it without any refusal. Occurrences that follow a proven comment on the
+ * same line are that comment's own text; {@link classifyComments} settles them.
  *
  * This is a superset of the real comments — a `#` inside a block scalar or a
  * quoted scalar looks exactly the same — so each occurrence is classified by
@@ -463,7 +474,6 @@ function commentCandidates(lines: readonly BlockLine[]): CommentCandidate[] {
       const prev = line.text.charCodeAt(i - 1);
       if (line.text.charCodeAt(i) === 0x23 && (prev === 0x20 || prev === 0x09)) {
         out.push({ line: index, at: i, text: line.text.slice(i).trimEnd() });
-        break;
       }
     }
   }
@@ -522,12 +532,19 @@ function blockSignature(block: string): string {
  * the variant's mapping and stays CONTENT instead of being refused as a nested
  * comment.
  *
+ * DI-02 — every whitespace-preceded `#` of a line is classified until one of them is proven to be a
+ * comment; the occurrences after that one belong to that comment's own text and are not classified,
+ * so a line never yields two comments and a `#` inside a comment's text is never re-emitted on its
+ * own. The ceiling counts the classifications this loop performs, so a comment whose own text
+ * carries many `#` occurrences costs one classification, not one per occurrence.
+ *
  * @param rawBlock - The original frontmatter block.
  * @param lines - {@link blockLogicalLines} of `rawBlock`.
  * @param candidates - {@link commentCandidates} of `lines`.
  * @returns One boolean per candidate, in candidate order.
- * @throws {Error} When the block itself does not parse to a mapping, or when a
- *   candidate's removal leaves text that does not parse.
+ * @throws {Error} When the block itself does not parse to a mapping, when a
+ *   candidate's removal leaves text that does not parse, or when the block
+ *   needs more than {@link MAX_CLASSIFIED_COMMENTS} classifications.
  */
 function classifyComments(
   rawBlock: string,
@@ -535,9 +552,17 @@ function classifyComments(
   candidates: readonly CommentCandidate[]
 ): boolean[] {
   const baseline = blockSignature(rawBlock);
-  return candidates.map((candidate) => {
-    const variantLines = lines.map((line, index) => {
-      if (index !== candidate.line) return line.raw;
+  const real = new Array<boolean>(candidates.length).fill(false);
+  const settledLines = new Set<number>();
+  let classified = 0;
+  for (const [index, candidate] of candidates.entries()) {
+    if (settledLines.has(candidate.line)) continue;
+    if (classified === MAX_CLASSIFIED_COMMENTS) {
+      throw new Error(`too many comment-looking occurrences (limit ${MAX_CLASSIFIED_COMMENTS})`);
+    }
+    classified += 1;
+    const variantLines = lines.map((line, lineIndex) => {
+      if (lineIndex !== candidate.line) return line.raw;
       if (candidate.at === -1) {
         let indentEnd = 0;
         while (indentEnd < line.text.length && isYamlSpace(line.text.charCodeAt(indentEnd))) indentEnd += 1;
@@ -560,8 +585,12 @@ function classifyComments(
       const shown = lines[candidate.line]?.text.trim() ?? "";
       throw new Error(`a "#" on this line may or may not be a comment: ${shown}`);
     }
-    return signature === baseline;
-  });
+    if (signature === baseline) {
+      real[index] = true;
+      settledLines.add(candidate.line);
+    }
+  }
+  return real;
 }
 
 /**
@@ -589,7 +618,10 @@ function classifyComments(
  *
  * FM-01 — a column-0 line the recognizer cannot resolve that still declares one of the block's own
  * top-level keys (`"z:code": A`) refuses the rewrite as well: every comment around it would be
- * placed by rules that do not see that key. That refusal protects comment PLACEMENT, so it runs
+ * placed by rules that do not see that key. The same refusal covers a top-level key the loader
+ * reads that NO recognized key line declares — a line whose value is an alias (`"z:code": *name`)
+ * does not parse on its own, so the line-level test above cannot see it. That refusal protects
+ * comment PLACEMENT, so it runs
  * only in a block that carries a REAL comment — a block whose `#` occurrences are all classified
  * as content has nothing to place around that line. FM-04 — the "value continues below" test is
  * taken in the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor
@@ -604,12 +636,14 @@ function classifyComments(
  *
  * @param rawBlock - The original frontmatter block (no delimiters).
  * @returns Comments in source order; empty when the block carries none.
- * @throws {Error} When the block is too long to classify, carries more
- *   comment-looking occurrences than {@link MAX_CLASSIFIED_COMMENTS}, an
+ * @throws {Error} When the block is too long to classify, needs more
+ *   classifications than {@link MAX_CLASSIFIED_COMMENTS}, an
  *   occurrence cannot be classified, a real comment is attached to a nested
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
  *   a line declares one of the block's keys in a spelling the recognizer
- *   cannot resolve while the block carries a real comment (FM-01), or a key
+ *   cannot resolve while the block carries a real comment, or a top-level key
+ *   of the block is declared by no line the recognizer resolves while the
+ *   block carries a real comment (FM-01), or a key
  *   line's spelling resolves to a key the canonical form does not name while a
  *   real comment is attached to that line's own region (D-73).
  */
@@ -619,11 +653,6 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   if (candidates.length === 0) return [];
   if (rawBlock.length > MAX_COMMENT_BLOCK_CHARS) {
     throw new Error(`the block is longer than ${MAX_COMMENT_BLOCK_CHARS} characters`);
-  }
-  if (candidates.length > MAX_CLASSIFIED_COMMENTS) {
-    throw new Error(
-      `the block carries ${candidates.length} comment-looking lines (the limit is ${MAX_CLASSIFIED_COMMENTS})`
-    );
   }
   const real = classifyComments(rawBlock, lines, candidates);
   const mapping = parseBlockMapping(rawBlock);
@@ -664,6 +693,10 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   let pending: FrontmatterComment[] = [];
   let contentSinceKey = false;
   let seq = 0;
+  // FM-01 — the keys the lines the recognizer RESOLVED declare (the canonical key and the key the
+  // loader reads from that spelling); every top-level key the loader reads from the block must be
+  // among them (the coverage refusal after the loop).
+  const declaredKeys = new Set<string>();
   const flush = (nextKey: string | null): void => {
     const contiguous = !contentSinceKey;
     for (const comment of pending) {
@@ -705,7 +738,14 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
       // whose OWN region carries a REAL comment: its own inline comment, or a full-line comment that
       // flushes onto it. A block whose `#` occurrences are all content has nothing to re-attach, and
       // a comment that belongs to ANOTHER key is placed by rules that spelling cannot disturb.
-      const spellingMismatch = loaderKeyOf(keyMatch[1]) !== key;
+      const loaderKey = loaderKeyOf(keyMatch[1]);
+      const spellingMismatch = loaderKey !== key;
+      // FM-01 — a resolved key line declares BOTH keys: the one its canonical form names and the one
+      // the loader reads from that spelling (D-73 — `"\x74itle"` canonicalizes to a raw key while the
+      // loader reads `title` from that same line), so the coverage refusal after the loop never counts
+      // a key this line owns as undeclared.
+      declaredKeys.add(key);
+      if (loaderKey !== null) declaredKeys.add(loaderKey);
       if (spellingMismatch && (candidate !== undefined || (pending.length > 0 && !contentSinceKey))) {
         throw new Error(unrecognizedKeySpellingError(line.text));
       }
@@ -741,6 +781,18 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     }
   }
   flush(null);
+  // FM-01 — every top-level key the LOADER reads from this block must be declared by a line the
+  // recognizer resolved. A line it cannot resolve is read as a continuation of the previous key, so a
+  // comment after it attaches to that key and moves when the key is deleted; {@link declaresBlockKey}
+  // cannot see the shape whose VALUE is an alias (`"z:code": *name` has no anchor on its own line).
+  // A resolved line counts for the key its canonical form names AND for the key the loader reads from
+  // its spelling (D-73), so a comment that belongs to another key around such a line still lands.
+  // The refusal protects comment PLACEMENT, so it applies only to a block that carries a REAL comment.
+  if (realByLine.size > 0) {
+    for (const key of Object.keys(mapping)) {
+      if (!declaredKeys.has(key)) throw new Error(undeclaredBlockKeyError(key));
+    }
+  }
   return comments;
 }
 
@@ -777,7 +829,9 @@ function unmatchedKeyLineError(lineText: string): string {
  * A column-0 line the key-line recognizer cannot resolve is still a top-level key of the block for
  * the loader when its own spelling carries the separator (`"z:code": A`, whose quoted key contains
  * a colon). Only that exact shape counts: the line must start at column 0, parse on its own to a
- * mapping, and declare exactly one key the block's own mapping has.
+ * mapping, and declare exactly one key the block's own mapping has. A line whose VALUE is an alias
+ * (`"z:code": *name`) has no anchor on its own and does not parse alone, so this test cannot see it;
+ * the coverage refusal in {@link collectFrontmatterComments} covers that shape.
  *
  * @param lineText - The logical line, without its terminator.
  * @param mapping - The block's own top-level mapping.
@@ -807,6 +861,20 @@ function unrecognizedKeyLineError(lineText: string): string {
   return (
     "this line declares one of the block's top-level keys in a spelling that cannot be recognized, so a " +
     `comment next to it cannot be re-attached: ${lineText.trim()}`
+  );
+}
+
+/**
+ * FM-01 — the refusal for a top-level key of the block that NO line the key-line recognizer resolves
+ * declares, so a comment next to it cannot be placed reliably.
+ *
+ * @param key - The block's own top-level key no recognized key line declares.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function undeclaredBlockKeyError(key: string): string {
+  return (
+    "this block declares a top-level key that no recognizable key line declares, so a comment next " +
+    `to it cannot be re-attached: ${key}`
   );
 }
 
@@ -924,11 +992,12 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
  * comment: every comment-looking occurrence the scan reaches is classified by
  * re-parsing the block without it (an identical mapping proves it is a
- * comment), so no comment it reaches is ever fabricated or dropped. The scan
- * keeps only the first whitespace-preceded `#` of a line, so a real comment
- * that follows a second `#` on that line is never reached and is outside this
- * guarantee (recorded in the CHANGELOG, not fixed here). An occurrence that
- * cannot be classified that way refuses the rewrite instead of guessing.
+ * comment), so no comment it reaches is ever fabricated or dropped. DI-02 — the
+ * scan reaches EVERY whitespace-preceded `#` of a line, so a real comment that
+ * follows a `#` inside a value is classified and protected like any other; the
+ * occurrences after a proven comment belong to that comment's own text. An
+ * occurrence that cannot be classified that way refuses the rewrite instead of
+ * guessing.
  *
  * A comment attached to a NESTED element is refused for the same reason: the
  * rebuild can keep its text, but not which list item, flow element or nested
@@ -937,10 +1006,12 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * The result is verified before it is returned: the rebuilt document must
  * re-parse to exactly `data` with `coerced === false`, its body must equal
  * `body`, every classified comment must still be present, every region of the
- * dump must be exactly one requested key, and rebuilding the result once more
+ * dump must be exactly one requested key, rebuilding the result once more
  * must return it unchanged — a representation the serializer would read back
- * differently is never written (FM-02). Any failure throws, so the caller
- * refuses without writing.
+ * differently is never written (FM-02) — and every comment whose key survives
+ * in `data` must come back attached to that key, on the same side of it and in
+ * the same form when the rebuilt block is read again (DI-03). Any failure
+ * throws, so the caller refuses without writing.
  *
  * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
  * @param body - The exact post-frontmatter body the result must end with.
@@ -952,15 +1023,17 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   `#` that may or may not be a comment, a comment attached to a nested
  *   element, a key line whose key is not one of the block's keys, a line that
  *   declares one of the block's keys in a spelling the recognizer cannot
- *   resolve while the block carries a real comment (FM-01), a key line whose
+ *   resolve, or a top-level key of the block that no recognizable key line
+ *   declares, while the block carries a real comment (FM-01), a key line whose
  *   spelling resolves to a key the canonical form does not name while a comment
  *   is attached to that line (D-73), a comment whose key still exists in `data`
  *   but got no region in the dump, a dump that does not expose one region per
  *   requested key, a block that is never closed, a block longer than
- *   {@link MAX_COMMENT_BLOCK_CHARS} or carrying more than
- *   {@link MAX_CLASSIFIED_COMMENTS} comment-looking occurrences, a rebuild that
- *   fails re-parse, data, body or comment-retention verification, or a rebuild
- *   its own re-read refuses or changes (FM-02).
+ *   {@link MAX_COMMENT_BLOCK_CHARS} or needing more than
+ *   {@link MAX_CLASSIFIED_COMMENTS} classifications, a rebuild that
+ *   fails re-parse, data, body or comment-retention verification, a rebuild
+ *   its own re-read refuses or changes (FM-02), or a comment whose key survives
+ *   in `data` but comes back attached to another key (DI-03).
  * @example
  * ```ts
  * const doc = stringifyFrontmatterPreservingComments(
@@ -993,7 +1066,74 @@ export function stringifyFrontmatterPreservingComments(
   if (reread !== rebuilt) {
     throw new Error("Refusing to rewrite frontmatter — the rebuilt block would be read back differently");
   }
+  // DI-03 — a byte-identical fixed point can still move a comment to another key: the canonical dump
+  // drops the blank line that made the comment trail its key, so the NEXT read attaches it to the
+  // following key. The attachment is compared between the block the rebuild started from and the
+  // block it produced.
+  verifyCommentAttachmentPreserved(source, rebuilt, data);
   return rebuilt;
+}
+
+/**
+ * DI-03 — every comment of `source` whose key survives in `data` must come back attached to that
+ * key, on the same side of it and in the same form when the rebuilt block is read again.
+ *
+ * A comment whose key no longer exists in `data` moves to the block footer by design, and a comment
+ * that belongs to no key keeps that state, so neither is required to keep an attachment. The
+ * comparison is a multiset of attachments, so two comments with the same text on different keys
+ * cannot satisfy each other.
+ *
+ * @param source - The document the rebuild started from.
+ * @param rebuilt - The rebuilt document.
+ * @param data - Target frontmatter object.
+ * @throws {Error} When a comment of `source` whose key survives in `data` does not come back
+ *   attached to that key in the same form.
+ */
+function verifyCommentAttachmentPreserved(source: string, rebuilt: string, data: Record<string, unknown>): void {
+  const beforeBlock = rawBlockOf(source);
+  const afterBlock = rawBlockOf(rebuilt);
+  if (beforeBlock === null || afterBlock === null) return;
+  const available = new Map<string, number>();
+  for (const comment of collectFrontmatterComments(afterBlock)) {
+    const signature = commentAttachment(comment);
+    available.set(signature, (available.get(signature) ?? 0) + 1);
+  }
+  for (const comment of collectFrontmatterComments(beforeBlock)) {
+    if (comment.key === null || !Object.hasOwn(data, comment.key)) continue;
+    const signature = commentAttachment(comment);
+    const left = available.get(signature) ?? 0;
+    if (left === 0) {
+      throw new Error(
+        `Refusing to rewrite frontmatter — this comment would not stay attached to its key on the next read: ${comment.text}`
+      );
+    }
+    available.set(signature, left - 1);
+  }
+}
+
+/**
+ * Stable signature of one comment's attachment — its text, the key it belongs to, the side of that
+ * key it sits on and the form it takes.
+ *
+ * @param comment - One collected comment.
+ * @returns A signature two comments share exactly when their attachments are identical.
+ */
+function commentAttachment(comment: FrontmatterComment): string {
+  return JSON.stringify([comment.text, comment.key, comment.trailing, comment.inline]);
+}
+
+/**
+ * The raw frontmatter block of `doc` — no delimiters, no BOM — or `null` when `doc` opens no block.
+ *
+ * @param doc - Raw note text.
+ * @returns The block exactly as it appears in `doc`, or `null`.
+ */
+function rawBlockOf(doc: string): string | null {
+  const input = doc.charCodeAt(0) === 0xfeff ? doc.slice(1) : doc;
+  if (input === "") return null;
+  const bounds = frontmatterBounds(input);
+  if (bounds === null) return null;
+  return input.slice(bounds.matterStart, bounds.closeStart === -1 ? input.length : bounds.closeStart);
 }
 
 /**

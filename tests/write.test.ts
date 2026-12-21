@@ -1331,16 +1331,16 @@ describe("renameNote (v1.1)", () => {
     // B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a destination name whose
     // wikilink form does not survive the next read used to be written as a
     // literal that points somewhere else, or nowhere, while the tool reported
-    // success. Every (name, link form) pair below is refused and leaves every
-    // fixture byte-identical, with no file at the destination. `readBackNames` are legal
-    // path components on every platform, and each of them is refused WITH the
-    // read-back reason. `platformNames` assert only that the rename is refused
-    // and the disk is untouched: which guard refuses is not asserted, because a
-    // name that is not a legal path component on the host can be refused
-    // earlier. Two of those names are not refusals in the PATH-QUALIFIED form
-    // at all: a leading space and a non-breaking space are interior to the
-    // target there (`RB/F5/ Lead`), the parser keeps them, and those two names
-    // are the positive control below.
+    // success. Every (name, link form) pair below is refused; the caller and the
+    // source keep their bytes and no file appears at the destination.
+    // `readBackNames` are legal path components on every platform, and each of
+    // them is refused WITH the read-back reason. `platformNames` assert only
+    // that the rename is refused and those three facts hold: which guard refuses
+    // is not asserted, because a name that is not a legal path component on the
+    // host can be refused earlier. Two of those names are not refused in the
+    // PATH-QUALIFIED form at all: a leading space and a non-breaking space are
+    // interior to the target there (`RB/F5/ Lead`), the parser keeps them, and
+    // those two names are the positive control below.
     const forms = [
       { dir: "F0", source: "H0", caller: "C0", link: "[[H0]]" },
       { dir: "F1", source: "H1", caller: "C1", link: "![[H1]]" },
@@ -1381,9 +1381,10 @@ describe("renameNote (v1.1)", () => {
 
     // B-01 POSITIVE (path-qualified) — a leading space or a non-breaking space
     // that is INTERIOR to a path-qualified target is kept by the parser, so the
-    // rewritten link reads back exactly as written and still names the renamed
-    // note. The bare form of the same two names is refused above, where the
-    // corpus asserts only the refusal.
+    // rename succeeds and the next read sees the rewritten link's target as the
+    // qualified new path, beside the untouched `Other`. The bare form of the
+    // same two names is refused above, where the corpus asserts only the
+    // refusal.
     const pqDir = path.join(root, "RB", "PQ");
     await fs.mkdir(pqDir, { recursive: true });
     const pqReader = new Vault(root, { enableWrite: false });
@@ -1431,9 +1432,11 @@ describe("renameNote (v1.1)", () => {
     // resolves the synthetic target to the renamed note, while the parser trims
     // the edge whitespace away and reads the old name: the link would stop
     // naming the renamed note although the tool reported success. Each case
-    // below is refused and leaves the disk byte-identical, with no file at the
-    // destination; the dry-run control above shows that the refusal lands while
-    // the plan is still being read.
+    // below is refused with the intended-target diagnostic, and every file the
+    // case reads back afterwards still has its original bytes, with no file at
+    // the destination. The dry-run control above refuses the same shape with
+    // `dry_run: true`; that the check runs before the first write follows from
+    // the planning loop in `src/tools/write.ts`, not from these assertions.
     const intentDir = path.join(root, "RB", "IN");
     await fs.mkdir(intentDir, { recursive: true });
     const in1Source = "# In1\n\nIN1-SOURCE-SENTINEL\n";
@@ -1471,10 +1474,12 @@ describe("renameNote (v1.1)", () => {
     expect(await fs.readFile(path.join(intentDir, "In3.md"), "utf8"), "In3").toBe(in3Source);
     expect(await statOrNullIfMissing(path.join(intentDir, " In3.md")), "In3").toBeNull();
 
-    // Mixed note — the qualified embed IS rewritten and reads back, so the
-    // refusal must come from the intent alone: the message carries no diagnostic
-    // about a rewritten embed. The intent sits behind that rewrite, so its span
-    // is one character further than in the note the plan read.
+    // Mixed note — the refusal names the intended-target diagnostic for the
+    // bare link and carries no diagnostic about a rewritten embed. The fixture
+    // places the bare link behind a qualified embed to the same note, whose
+    // rewrite would be one character longer, so the expected span of the bare
+    // link depends on that rewrite; whether the embed was rewritten is not
+    // asserted here.
     const mxDir = path.join(root, "RB", "MX");
     await fs.mkdir(mxDir, { recursive: true });
     const mxSource = "# Mx\n\nMX-SOURCE-SENTINEL\n";
@@ -1552,8 +1557,9 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(root, "A", "Renamed.md"))).not.toBeNull();
 
     // B-01 POSITIVE — a destination name whose wikilink form reads back
-    // unchanged still renames, and the next read sees exactly one link per
-    // rewritten span plus every link the rename did not touch.
+    // unchanged still renames, and the next read sees the expected targets per
+    // kind: the rewritten name and the untouched `Other` as wikilinks, plus the
+    // rewritten embed where the note carries one.
     const safeNames = ["Ünïcode ✅", "Cafe\u0301", "zero\u200Bwidth", "a[b", "50% & more"];
     // A FULLWIDTH `#` is not a section separator, so this name reads back too.
     const wideName = "Ｆｕｌｌ＃ｗｉｄｔｈ";
@@ -1591,8 +1597,9 @@ describe("renameNote (v1.1)", () => {
     // B-01 POSITIVE (equal raw, reads back) — a folder-only move keeps the
     // basename, so a bare link that already carries the new raw text needs no
     // byte change. This control pins that such a link beside a LONGER qualified
-    // rewrite is not refused: the move succeeds, the bare link is untouched and
-    // the next read still resolves it to the moved note.
+    // rewrite is not refused: the move reports one rewritten link, the caller's
+    // bytes are exactly the expected text, and the next read sees the targets
+    // `Only`, `Other` and `PBB/Only`.
     await fs.mkdir(path.join(root, "PA"), { recursive: true });
     await fs.mkdir(path.join(root, "PBB"), { recursive: true });
     await fs.mkdir(path.join(root, "PC"), { recursive: true });
@@ -1625,10 +1632,9 @@ describe("renameNote (v1.1)", () => {
     expect(keep.total_links_rewritten).toBe(0);
     expect(await fs.readFile(path.join(root, "PS2", "Keep.md"), "utf8")).toBe(keepSource);
 
-    // B-01 POSITIVE (zero rewrites) — a note with no link at all is neither
-    // planned nor refused, and a caller whose only mentions sit in code is never
-    // admitted by the parser, so neither note is rewritten and neither is
-    // refused.
+    // B-01 POSITIVE (zero rewrites) — a peer with no link at all and a peer
+    // whose only mentions sit in code both report zero rewrites and keep their
+    // bytes, while the renamed note appears at its destination.
     await fs.mkdir(path.join(root, "PN"), { recursive: true });
     const pn1Peer = "No link here at all.\n";
     await fs.writeFile(path.join(root, "PN", "Pn1.md"), "# Pn1\n\nPN1-SOURCE-SENTINEL\n");
@@ -1856,8 +1862,9 @@ describe("archiveNote (v1.11)", () => {
     expect(await fs.stat(path.join(root, "Archive", "2026", "Stale.md")).catch(() => null)).not.toBeNull();
 
     // B-01 — a path-qualified backlink rewritten into a folder whose name
-    // carries `#` does not read back as the intended target. archive_note
-    // delegates to rename_note, so it refuses before any write.
+    // carries `#` does not read back as the intended target: the call is refused
+    // with the read-back reason, the caller and the source keep their bytes and
+    // no file appears at the destination.
     const arcSource = "arc body\n";
     const arcCaller = "Qualified [[Inbox/Arc]] here.\n";
     await fs.writeFile(path.join(root, "Inbox", "Arc.md"), arcSource);

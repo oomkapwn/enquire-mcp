@@ -651,8 +651,9 @@ export async function renameNote(
       if (!planned.pointsAtRenamedNote) continue; // another note's link
       if (planned.raw === c.raw) {
         // The literal already carries the new raw text, so no byte changes —
-        // but the parser may still read another target from it (a `|`, `#` or
-        // `^` cut, or a trimmed edge), and then this link stops naming the
+        // but the read-back must still prove it. Equal raw text cuts at the
+        // same separator as before, so only a trimmed edge can change the
+        // target the parser reads from it, and then this link stops naming the
         // renamed note although the tool would report success.
         unchangedIntents.push({
           start: c.sourceStart ?? -1,
@@ -2110,9 +2111,11 @@ function readBackRoleLabel(role: ReadBackExpectation["role"]): string {
  * @param before - Parsed form of the content the plan read.
  * @param rewrites - The exact spans this rename replaces, with their intended read-back.
  * @param unchangedIntents - Links to the renamed note whose literal already carries the new raw text.
- * @param after - The rewritten content this rename would write.
+ * @param after - The content this note would hold afterwards: the rewritten
+ *   content, or the original bytes when this rename replaces no span in it.
  * @param relPath - Vault-relative path named in the refusal.
- * @throws {Error} When the rewritten content would not read back as the plan intends.
+ * @throws {Error} When that content would not read back as the plan intends,
+ *   including when this rename changes no byte of it.
  */
 function assertRewrittenLinksReadBack(
   before: AdmittedLinks,

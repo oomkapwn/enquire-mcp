@@ -1042,11 +1042,7 @@ export function stringifyFrontmatterPreservingComments(
  * @throws {Error} When a comment of `source` whose key survives in `data` does not come back
  *   attached to that key in the same form.
  */
-function verifyCommentAttachmentPreserved(
-  source: string,
-  rebuilt: string,
-  data: Record<string, unknown>
-): void {
+function verifyCommentAttachmentPreserved(source: string, rebuilt: string, data: Record<string, unknown>): void {
   const beforeBlock = rawBlockOf(source);
   const afterBlock = rawBlockOf(rebuilt);
   if (beforeBlock === null || afterBlock === null) return;

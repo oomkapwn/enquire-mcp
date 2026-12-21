@@ -1316,10 +1316,13 @@ describe("renameNote (v1.1)", () => {
     // literal that points somewhere else, or nowhere, while the tool reported
     // success. Every (name, link form) pair below is refused before the first
     // write and leaves every fixture byte-identical. `readBackNames` are legal
-    // on every platform, so they must be refused BY the read-back guard;
-    // `platformNames` are refused by the same guard on POSIX and earlier on
-    // Windows, where such a name is not a legal path component, so they assert
-    // only the refusal and the untouched disk.
+    // path components on every platform, so they must be refused BY the
+    // read-back guard. `platformNames` assert only the refusal and the
+    // untouched disk: on Windows such a name is not a legal path component at
+    // all, so an earlier guard refuses it, and on POSIX the read-back guard
+    // does — except in a PATH-QUALIFIED link, where a leading space or a
+    // non-breaking space is interior to the target (`RB/F5/ Lead`) and the
+    // parser keeps it. That pair is the positive control below, not a refusal.
     const forms = [
       { dir: "F0", source: "H0", caller: "C0", link: "[[H0]]" },
       { dir: "F1", source: "H1", caller: "C1", link: "![[H1]]" },
@@ -1330,6 +1333,8 @@ describe("renameNote (v1.1)", () => {
     ];
     const readBackNames = ["C# Notes", "Issue ^42", "a]]b", "a]b"];
     const platformNames = ["A|B", " Lead", "Trail ", "\u00A0Lead", "a\nb", "a\u2028b"];
+    const interiorWhitespaceNames = [" Lead", "\u00A0Lead"];
+    const platformNamesQualified = platformNames.filter((name) => !interiorWhitespaceNames.includes(name));
     for (const form of forms) {
       const dirAbs = path.join(root, "RB", form.dir);
       const sourceAbs = path.join(dirAbs, `${form.source}.md`);
@@ -1339,7 +1344,8 @@ describe("renameNote (v1.1)", () => {
       await fs.mkdir(dirAbs, { recursive: true });
       await fs.writeFile(sourceAbs, rbSource);
       await fs.writeFile(callerAbs, rbCaller);
-      for (const name of [...readBackNames, ...platformNames]) {
+      const extraNames = form.link.includes("/") ? platformNamesQualified : platformNames;
+      for (const name of [...readBackNames, ...extraNames]) {
         const label = `${form.link} -> ${JSON.stringify(name)}`;
         const from = `RB/${form.dir}/${form.source}.md`;
         const to = `RB/${form.dir}/${name}.md`;
@@ -1353,6 +1359,32 @@ describe("renameNote (v1.1)", () => {
         expect(await fs.readFile(sourceAbs, "utf8"), label).toBe(rbSource);
         expect(await statOrNullIfMissing(path.join(dirAbs, `${name}.md`)), label).toBeNull();
       }
+    }
+
+    // B-01 POSITIVE (path-qualified) — a leading space or a non-breaking space
+    // that is INTERIOR to a path-qualified target is kept by the parser, so the
+    // rewritten link reads back exactly as written and still names the renamed
+    // note. The bare form of the same two names is refused above, because there
+    // the parser trims the target and the link would stop resolving.
+    const pqDir = path.join(root, "RB", "PQ");
+    await fs.mkdir(pqDir, { recursive: true });
+    const pqReader = new Vault(root, { enableWrite: false });
+    await pqReader.ensureExists();
+    for (const [index, name] of interiorWhitespaceNames.entries()) {
+      const pqSource = `# PQ${index}\n\nPQ-SOURCE-SENTINEL\n`;
+      const pqCaller = `Qualified [[RB/PQ/PQ${index}]] and [[Other]].\n`;
+      const pqSourceAbs = path.join(pqDir, `PQ${index}.md`);
+      const pqCallerAbs = path.join(pqDir, `PQCaller${index}.md`);
+      await fs.writeFile(pqSourceAbs, pqSource);
+      await fs.writeFile(pqCallerAbs, pqCaller);
+      const renamed = await renameNote(v, { from: `RB/PQ/PQ${index}.md`, to: `RB/PQ/${name}.md` });
+      expect(renamed.total_links_rewritten, name).toBe(1);
+      expect(await statOrNullIfMissing(path.join(pqDir, `${name}.md`)), name).not.toBeNull();
+      expect(await statOrNullIfMissing(pqSourceAbs), name).toBeNull();
+      const { parsed } = await pqReader.readNote(pqCallerAbs);
+      const targets = parsed.wikilinks.map((link) => link.target).sort();
+      expect(targets, name).toEqual([`RB/PQ/${name}`, "Other"].sort());
+      expect(parsed.embeds, name).toEqual([]);
     }
 
     // B-01 — the literal is proved in the note's OWN context: the parser

@@ -1125,6 +1125,30 @@ describe("frontmatter_set", () => {
       expect(fullLineCommentTexts(deletedLines)).toEqual(["# c"]);
       expect(deletedLines.indexOf("# c")).toBeGreaterThan(blockLineIndex(deletedLines, "a:"));
     });
+
+    // Neighbour — the key a comment leads is the FIRST key of the block and it is deleted. The
+    // comment sat above every key line, so moving it to the block footer would put it below a key
+    // line it never described; it keeps its place on top, and the next ordinary edit still lands.
+    const deletedHeader = "---\n# не звонить\nprimary: Анна\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "deleted-header.md", async () => {
+      await fs.writeFile(path.join(root, "deleted-header.md"), deletedHeader);
+      const headerDeleted = await frontmatterSet(v, { path: "deleted-header.md", set: { primary: null } });
+      expect(headerDeleted.changed_keys).toEqual(["-primary"]);
+      const headerDeletedAfter = await fs.readFile(path.join(root, "deleted-header.md"), "utf8");
+      const headerDeletedReread = await frontmatterGet(v, { path: "deleted-header.md" });
+      expect(headerDeletedReread.frontmatter).toEqual({ status: "draft" });
+      expect(headerDeletedAfter.endsWith("Body.\n")).toBe(true);
+      const headerDeletedLines = frontmatterBlockLines(headerDeletedAfter);
+      expect(fullLineCommentTexts(headerDeletedLines)).toEqual(["# не звонить"]);
+      expect(headerDeletedLines.indexOf("# не звонить")).toBeLessThan(blockLineIndex(headerDeletedLines, "status:"));
+      const headerSecond = await frontmatterSet(v, { path: "deleted-header.md", set: { status: "done" } });
+      expect(headerSecond.changed_keys).toEqual(["~status"]);
+      const headerSecondAfter = await fs.readFile(path.join(root, "deleted-header.md"), "utf8");
+      expect(headerSecondAfter.endsWith("Body.\n")).toBe(true);
+      const headerSecondLines = frontmatterBlockLines(headerSecondAfter);
+      expect(fullLineCommentTexts(headerSecondLines)).toEqual(["# не звонить"]);
+      expect(headerSecondLines.indexOf("# не звонить")).toBeLessThan(blockLineIndex(headerSecondLines, "status:"));
+    });
     expect(failures).toEqual([]);
   });
 

@@ -8,6 +8,7 @@ import {
   stringifyFrontmatterPreservingComments
 } from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
+import { parseNote, type Wikilink } from "../parser.js";
 import { resolvePeriodicNoteName } from "../periodic.js";
 import type { FileEntry, Vault } from "../vault.js";
 import { toVaultSlashPath } from "../vault-path-policy.js";
@@ -432,6 +433,16 @@ export interface RenameNoteResult {
  * existing link to a different note: a link that resolves to nothing today (the
  * rename may make it live), a link that stops resolving, and a link into a
  * destination an explicit `overwrite` replaces.
+ * B-01 — the content this rename would write is also proved to READ BACK as
+ * the plan intends: it is parsed again by the canonical parser, and the rename
+ * refuses before the first write when a rewritten literal would not be
+ * admitted as a link carrying the intended raw text and target, when a link
+ * this rename does not touch would stop reading back the same way, or when the
+ * rewritten note would admit a different number of links. A destination name
+ * whose wikilink form does not survive that read — `|`, `#`, `^`, `]]`, a line
+ * break, edge whitespace, or a backtick that pairs with code elsewhere in the
+ * note — is therefore refused instead of producing a link that points
+ * somewhere else while the tool reports success.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -455,8 +466,9 @@ export interface RenameNoteResult {
  *   `overwrite` is false, source equals destination, destination is a distinct
  *   hardlink, destination identity is unproven or changed, destination is
  *   privacy-excluded, a link to the renamed note cannot be located exactly
- *   in a file that references it (L4-08), or a link would resolve to a
- *   different note after the rename (L4-10).
+ *   in a file that references it (L4-08), a link would resolve to a
+ *   different note after the rename (L4-10), or the rewritten note would not
+ *   read back as the plan intends (B-01).
  * @throws {VaultPathError} If either path resolves outside the vault.
  * @example
  * ```ts
@@ -635,13 +647,19 @@ export async function renameNote(
       rewrites.push({
         start: span.start,
         end: span.end,
-        replacement: `${c.kind === "embed" ? "![[" : "[["}${newRaw}]]`
+        replacement: `${c.kind === "embed" ? "![[" : "[["}${newRaw}]]`,
+        raw: newRaw,
+        target: rewrittenLinkTarget(c.target, postRenameModel.newBasename, postRenameModel.newDir),
+        kind: c.kind
       });
     }
 
     if (rewrites.length === 0) continue;
 
     const { content: newContent, count } = spliceLinkSpanRewrites(content, rewrites, e.relPath);
+    // B-01 — the bytes this rename would write must read back as the links the
+    // plan intends, in this note's own context. Refuses here, before any write.
+    assertRewrittenLinksReadBack(parsed, rewrites, newContent, e.relPath);
 
     // v4.0.0-rc.8 (FA-01 re-sweep, forward direction) — a peer whose on-disk name is
     // not the canonical form the write path resolves (e.g. a leading-space ` Dest.md`)
@@ -1894,6 +1912,12 @@ interface LinkSpanRewrite {
   start: number;
   end: number;
   replacement: string;
+  /** Inner-bracket text the replacement carries. */
+  raw: string;
+  /** Target text the parser must read back from that inner-bracket text. */
+  target: string;
+  /** Whether the occurrence is an embed (`![[…]]`) or a plain wikilink. */
+  kind: "wikilink" | "embed";
 }
 
 /**
@@ -1968,6 +1992,121 @@ function spliceLinkSpanRewrites(
   }
   parts.push(content.slice(cursor));
   return { content: parts.join(""), count: ordered.length };
+}
+
+/** The link view of a parsed note that the read-back verification reads. */
+type AdmittedLinks = { readonly wikilinks: readonly Wikilink[]; readonly embeds: readonly Wikilink[] };
+
+/**
+ * Prove that the rewritten note reads back exactly as the plan intends.
+ *
+ * B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a writer that composes
+ * `[[${raw}]]` / `![[${raw}]]` from a note name must prove that the parser
+ * reads the bytes it is about to write as the link it means. The planner used
+ * to prove only that the SYNTHETIC target resolves in the post-rename
+ * inventory, so a destination name carrying `|`, `#`, `^`, `]]`, a line
+ * terminator or edge whitespace was written as a literal that reads back as a
+ * different target — or as no link at all — while the tool reported success.
+ *
+ * The literal is proved IN CONTEXT: the rewritten content is parsed again by
+ * the same {@link parseNote} the next read runs, with the same call shape —
+ * `Vault.readNote` passes no `limits` argument and neither does this check, so
+ * both sides use the production defaults and the check cannot drift from its
+ * sink. That matters because the parser strips code spans across the whole note
+ * before it extracts links, so a backtick in the destination name can pair with
+ * code elsewhere in the note and hide a link this rename never touched.
+ *
+ * Every link the original content admitted must still be admitted at its
+ * shifted span with the same kind, raw text and target — except the spans this
+ * rename replaces, which must read back with the raw text and target the plan
+ * intended — and the rewritten note must admit exactly as many links as the
+ * original. A parse failure on the rewritten content propagates and refuses
+ * the rename, which is the fail-closed direction.
+ *
+ * @internal
+ * @param before - Parsed form of the content the plan read.
+ * @param rewrites - The exact spans this rename replaces, with their intended read-back.
+ * @param after - The rewritten content this rename would write.
+ * @param relPath - Vault-relative path named in the refusal.
+ * @throws {Error} When the rewritten content would not read back as the plan intends.
+ */
+function assertRewrittenLinksReadBack(
+  before: AdmittedLinks,
+  rewrites: readonly LinkSpanRewrite[],
+  after: string,
+  relPath: string
+): void {
+  const reparsed = parseNote(after);
+  const admitted = new Map<string, Wikilink>();
+  for (const link of reparsed.wikilinks) admitted.set(`wikilink:${link.sourceStart}:${link.sourceEnd}`, link);
+  for (const link of reparsed.embeds) admitted.set(`embed:${link.sourceStart}:${link.sourceEnd}`, link);
+
+  const ordered = [...rewrites].sort((left, right) => left.start - right.start);
+  const replacedSpans = new Set(ordered.map((rewrite) => `${rewrite.start}:${rewrite.end}`));
+  const expected = new Map<string, { raw: string; target: string; literal: string; replaced: boolean }>();
+  let shift = 0;
+  for (const rewrite of ordered) {
+    const start = rewrite.start + shift;
+    expected.set(`${rewrite.kind}:${start}:${start + rewrite.replacement.length}`, {
+      raw: rewrite.raw,
+      target: rewrite.target,
+      literal: rewrite.replacement,
+      replaced: true
+    });
+    shift += rewrite.replacement.length - (rewrite.end - rewrite.start);
+  }
+
+  const original = [
+    ...before.wikilinks.map((link) => ({ kind: "wikilink" as const, link })),
+    ...before.embeds.map((link) => ({ kind: "embed" as const, link }))
+  ].sort((left, right) => (left.link.sourceStart ?? -1) - (right.link.sourceStart ?? -1));
+  let index = 0;
+  let running = 0;
+  for (const { kind, link } of original) {
+    const start = link.sourceStart ?? -1;
+    const end = link.sourceEnd ?? -1;
+    if (replacedSpans.has(`${start}:${end}`)) continue;
+    while (index < ordered.length) {
+      const rewrite = ordered[index];
+      if (rewrite === undefined || rewrite.end > start) break;
+      running += rewrite.replacement.length - (rewrite.end - rewrite.start);
+      index += 1;
+    }
+    const shiftedStart = start + running;
+    const shiftedEnd = end + running;
+    expected.set(`${kind}:${shiftedStart}:${shiftedEnd}`, {
+      raw: link.raw,
+      target: link.target,
+      literal: after.slice(shiftedStart, shiftedEnd),
+      replaced: false
+    });
+  }
+
+  const problems: string[] = [];
+  for (const [key, want] of expected) {
+    const got = admitted.get(key);
+    const label = want.replaced ? "the rewritten link" : "the link this rename does not touch";
+    if (got === undefined) {
+      problems.push(`${label} ${want.literal} would not be a link at all`);
+    } else if (got.raw !== want.raw || got.target !== want.target) {
+      const readBack = `a link to ${JSON.stringify(got.target)} (raw ${JSON.stringify(got.raw)})`;
+      problems.push(`${label} ${want.literal} would read back as ${readBack}`);
+    }
+  }
+  const beforeCount = before.wikilinks.length + before.embeds.length;
+  const afterCount = reparsed.wikilinks.length + reparsed.embeds.length;
+  if (afterCount !== beforeCount) {
+    problems.push(`the rewritten note would admit ${afterCount} links instead of ${beforeCount}`);
+  }
+  if (problems.length === 0) return;
+  const reported = problems.slice(0, 3);
+  const overflow = problems.length > reported.length ? ` (+${problems.length - reported.length} more)` : "";
+  throw new Error(
+    `Refusing to rename — the rewritten links in ${relPath} would not read back as the plan intends: ` +
+      `${reported.join("; ")}${overflow}. Nothing has been written. Choose a destination name whose ` +
+      `wikilink form reads back unchanged (no |, #, ^, ]] or backtick in the name, no leading or trailing ` +
+      `whitespace, no line break), or edit that link by hand, then retry.`
+  );
 }
 
 /**

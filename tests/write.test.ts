@@ -1460,7 +1460,10 @@ describe("renameNote (v1.1)", () => {
       expect(await statOrNullIfMissing(path.join(dirAbs, `S${index}.md`)), name).toBeNull();
       const { parsed } = await reader.readNote(path.join(dirAbs, `K${index}.md`));
       expect(parsed.wikilinks.map((link) => link.target).sort(), name).toEqual([name, "Other"].sort());
-      expect(parsed.embeds.map((link) => link.target), name).toEqual(name === backtickName ? [] : [name]);
+      expect(
+        parsed.embeds.map((link) => link.target),
+        name
+      ).toEqual(name === backtickName ? [] : [name]);
     }
   });
 });

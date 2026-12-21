@@ -230,10 +230,18 @@ describe("frontmatter_set", () => {
     } else {
       const rereadKeep = await frontmatterGet(v, { path: "keep-newlines.md" });
       expect(rereadKeep.frontmatter.note).toBe(beforeKeep.frontmatter.note);
+      // The criterion holds across a REPEATED write too: a second ordinary edit must keep the value.
+      const secondKeep = await frontmatterSet(v, { path: "keep-newlines.md", set: { status: "archived" } });
+      expect(secondKeep.changed_keys).toEqual(["~status"]);
+      const secondReread = await frontmatterGet(v, { path: "keep-newlines.md" });
+      expect(secondReread.frontmatter.note).toBe(beforeKeep.frontmatter.note);
     }
 
     // POSITIVE control — a last value with a single trailing newline still lands.
-    await fs.writeFile(path.join(root, "one-trailing-newline.md"), "---\nstatus: draft\nnote: |\n  Текст\n---\nBody.\n");
+    await fs.writeFile(
+      path.join(root, "one-trailing-newline.md"),
+      "---\nstatus: draft\nnote: |\n  Текст\n---\nBody.\n"
+    );
     const oneTrailing = await frontmatterSet(v, { path: "one-trailing-newline.md", set: { status: "done" } });
     expect(oneTrailing.changed_keys).toEqual(["~status"]);
     const oneTrailingReread = await frontmatterGet(v, { path: "one-trailing-newline.md" });

@@ -1094,6 +1094,14 @@ export interface FrontmatterSetArgs {
  * rebuild its own re-read would change — the edit is REFUSED and nothing is
  * written.
  *
+ * DI-01 / DI-05 — the document this tool is about to write must read back as
+ * the body it read and the frontmatter it reports. A body that opens a
+ * frontmatter block of its own would otherwise become frontmatter on the next
+ * read (deleting the last key writes the document without delimiters), so the
+ * NEXT ordinary edit would replace text the author wrote; a value whose
+ * trailing newlines the canonical dump's trim removes would silently lose
+ * them. Both are refused before anything is written.
+ *
  * @param vault - The vault. Must allow writes.
  * @param args - {@link FrontmatterSetArgs}. `set` must be non-empty.
  * @returns `{ path, changed_keys, before, after, dry_run }` — `before`
@@ -1107,7 +1115,9 @@ export interface FrontmatterSetArgs {
  *   refused — the note's frontmatter block is never closed (the rest of
  *   the file would be replaced by the new block, so the edit is refused) —
  *   the block's comments cannot be preserved verifiably (L4-07, FM-01…FM-04 —
- *   nothing is written) — or the note changed on disk after this operation read it, or is
+ *   nothing is written) — the rewritten note would not read back as the body
+ *   and the frontmatter this operation reports (DI-01 / DI-05 — nothing is
+ *   written) — or the note changed on disk after this operation read it, or is
  *   no longer valid UTF-8: the whole document is rewritten from the content
  *   read once, so nothing is written and the caller must re-run (L4-04).
  * @example
@@ -1232,6 +1242,26 @@ export async function frontmatterSet(
   // edit byte-faithful to the rest of the file (it must only touch the YAML).
   if (!note.parsed.body.endsWith("\n") && newDoc.endsWith("\n")) {
     newDoc = newDoc.slice(0, -1);
+  }
+  // DI-01 / DI-05 — the rewritten document must read back as the body this operation read and the
+  // frontmatter it reports. A body that opens a frontmatter block of its own would otherwise become
+  // frontmatter on the next read (deleting the last key writes the document without delimiters), so
+  // the NEXT ordinary edit would replace text the author wrote; a value whose trailing newlines the
+  // canonical dump's trim removes would silently lose them. Both are refused here, before anything
+  // is written, so the note stays byte-identical.
+  let reread: ReturnType<typeof parseFrontmatter>;
+  try {
+    reread = parseFrontmatter(newDoc);
+  } catch {
+    throw new Error(`frontmatter_set: refusing to edit ${target.relPath} — the rewritten note is not valid YAML.`);
+  }
+  const sameBody = reread.content === note.parsed.body;
+  const sameData = JSON.stringify(reread.data) === JSON.stringify(after);
+  if (reread.coerced || !sameBody || !sameData) {
+    throw new Error(
+      `frontmatter_set: refusing to edit ${target.relPath} — the rewritten note would read back differently ` +
+        `(its body or its frontmatter would not survive the next read), so nothing is written.`
+    );
   }
   // L4-04 (cycle 4, G-03) — this tool replaces the whole document from content
   // it read once above. An out-of-process edit since then must not be discarded

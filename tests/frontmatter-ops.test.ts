@@ -812,9 +812,11 @@ describe("frontmatter_set", () => {
       leadingOfBackup(frontmatterBlockLines(ordinaryAfter));
     });
 
-    // POSITIVE control for that shape — the block's only `#` is scalar CONTENT, so there is no comment
-    // to place around the unresolvable alias key: the edit must land and keep every value.
-    const aliasContent = '---\nprimary: &name Анна\n"z:code": *name\nbackup: "Борис #7"\nstatus: draft\n---\nBody.\n';
+    // POSITIVE control for that shape — the block's only `#` is scalar CONTENT (a block scalar, which
+    // the classifier proves is content), so there is no comment to place around the unresolvable
+    // alias key: the edit must land and keep every value.
+    const aliasContent =
+      '---\nprimary: &name Анна\n"z:code": *name\nnote: |\n  # data\nbackup: Борис\nstatus: draft\n---\nBody.\n';
     await runCase(failures, "alias-key-content.md", async () => {
       await fs.writeFile(path.join(root, "alias-key-content.md"), aliasContent);
       const contentResult = await frontmatterSet(v, { path: "alias-key-content.md", set: { status: "done" } });
@@ -822,7 +824,8 @@ describe("frontmatter_set", () => {
       const contentReread = await frontmatterGet(v, { path: "alias-key-content.md" });
       expect(contentReread.frontmatter.primary).toBe("Анна");
       expect(contentReread.frontmatter["z:code"]).toBe("Анна");
-      expect(contentReread.frontmatter.backup).toBe("Борис #7");
+      expect(contentReread.frontmatter.note).toBe("# data\n");
+      expect(contentReread.frontmatter.backup).toBe("Борис");
       expect(contentReread.frontmatter.status).toBe("done");
     });
 

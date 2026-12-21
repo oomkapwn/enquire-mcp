@@ -67,8 +67,10 @@
 // FM-01…FM-04 (re-audit of the 4.0.0 comment closure) — a comment also keeps its FORM (an inline
 // comment stays on its key's own line), a column-0 line that declares one of the block's keys in
 // a spelling the key-line recognizer cannot resolve refuses while the block carries a real
-// comment, the "value continues below" test is taken in the block's own context, and the rebuild
-// must be a fixed point of its own re-read.
+// comment, so does a top-level key the loader reads that no recognized key line declares (an
+// alias value, `"z:code": *name`, is the shape that line-level test cannot parse alone), the
+// "value continues below" test is taken in the block's own context, and the rebuild must be a
+// fixed point of its own re-read.
 // D-73 — the classification variant never repeats the line it replaces (a `#` line inside a block
 // scalar stays CONTENT), and a key line whose spelling resolves to a key the canonical form does
 // not name refuses while a real comment is attached to that line.
@@ -616,7 +618,10 @@ function classifyComments(
  *
  * FM-01 — a column-0 line the recognizer cannot resolve that still declares one of the block's own
  * top-level keys (`"z:code": A`) refuses the rewrite as well: every comment around it would be
- * placed by rules that do not see that key. That refusal protects comment PLACEMENT, so it runs
+ * placed by rules that do not see that key. The same refusal covers a top-level key the loader
+ * reads that NO recognized key line declares — a line whose value is an alias (`"z:code": *name`)
+ * does not parse on its own, so the line-level test above cannot see it. That refusal protects
+ * comment PLACEMENT, so it runs
  * only in a block that carries a REAL comment — a block whose `#` occurrences are all classified
  * as content has nothing to place around that line. FM-04 — the "value continues below" test is
  * taken in the block's own context ({@link commentInsideOpenCollection}), so an alias whose anchor
@@ -636,7 +641,9 @@ function classifyComments(
  *   occurrence cannot be classified, a real comment is attached to a nested
  *   element (L4-07), a key line's key is not one of the block's keys (L4-07),
  *   a line declares one of the block's keys in a spelling the recognizer
- *   cannot resolve while the block carries a real comment (FM-01), or a key
+ *   cannot resolve while the block carries a real comment, or a top-level key
+ *   of the block is declared by no line the recognizer resolves while the
+ *   block carries a real comment (FM-01), or a key
  *   line's spelling resolves to a key the canonical form does not name while a
  *   real comment is attached to that line's own region (D-73).
  */
@@ -686,6 +693,9 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
   let pending: FrontmatterComment[] = [];
   let contentSinceKey = false;
   let seq = 0;
+  // FM-01 — the keys the lines the recognizer RESOLVED declare; every top-level key the loader reads
+  // from the block must be among them (the coverage refusal after the loop).
+  const declaredKeys = new Set<string>();
   const flush = (nextKey: string | null): void => {
     const contiguous = !contentSinceKey;
     for (const comment of pending) {
@@ -722,6 +732,7 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     if (keyMatch?.[1] !== undefined) {
       const key = canonicalYamlKey(keyMatch[1]);
       if (!Object.hasOwn(mapping, key)) throw new Error(unmatchedKeyLineError(line.text));
+      declaredKeys.add(key);
       // D-73 — the canonical form must name the key the LOADER reads from this spelling; see
       // {@link loaderKeyOf}. The check protects comment attachment, so it applies only to a key line
       // whose OWN region carries a REAL comment: its own inline comment, or a full-line comment that
@@ -763,6 +774,16 @@ function collectFrontmatterComments(rawBlock: string): FrontmatterComment[] {
     }
   }
   flush(null);
+  // FM-01 — every top-level key the LOADER reads from this block must be declared by a line the
+  // recognizer resolved. A line it cannot resolve is read as a continuation of the previous key, so a
+  // comment after it attaches to that key and moves when the key is deleted; {@link declaresBlockKey}
+  // cannot see the shape whose VALUE is an alias (`"z:code": *name` has no anchor on its own line).
+  // The refusal protects comment PLACEMENT, so it applies only to a block that carries a REAL comment.
+  if (realByLine.size > 0) {
+    for (const key of Object.keys(mapping)) {
+      if (!declaredKeys.has(key)) throw new Error(undeclaredBlockKeyError(key));
+    }
+  }
   return comments;
 }
 
@@ -799,7 +820,9 @@ function unmatchedKeyLineError(lineText: string): string {
  * A column-0 line the key-line recognizer cannot resolve is still a top-level key of the block for
  * the loader when its own spelling carries the separator (`"z:code": A`, whose quoted key contains
  * a colon). Only that exact shape counts: the line must start at column 0, parse on its own to a
- * mapping, and declare exactly one key the block's own mapping has.
+ * mapping, and declare exactly one key the block's own mapping has. A line whose VALUE is an alias
+ * (`"z:code": *name`) has no anchor on its own and does not parse alone, so this test cannot see it;
+ * the coverage refusal in {@link collectFrontmatterComments} covers that shape.
  *
  * @param lineText - The logical line, without its terminator.
  * @param mapping - The block's own top-level mapping.
@@ -829,6 +852,20 @@ function unrecognizedKeyLineError(lineText: string): string {
   return (
     "this line declares one of the block's top-level keys in a spelling that cannot be recognized, so a " +
     `comment next to it cannot be re-attached: ${lineText.trim()}`
+  );
+}
+
+/**
+ * FM-01 — the refusal for a top-level key of the block that NO line the key-line recognizer resolves
+ * declares, so a comment next to it cannot be placed reliably.
+ *
+ * @param key - The block's own top-level key no recognized key line declares.
+ * @returns The refusal message; the caller throws it before any write.
+ */
+function undeclaredBlockKeyError(key: string): string {
+  return (
+    "this block declares a top-level key that no recognizable key line declares, so a comment next " +
+    `to it cannot be re-attached: ${key}`
   );
 }
 
@@ -977,7 +1014,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   `#` that may or may not be a comment, a comment attached to a nested
  *   element, a key line whose key is not one of the block's keys, a line that
  *   declares one of the block's keys in a spelling the recognizer cannot
- *   resolve while the block carries a real comment (FM-01), a key line whose
+ *   resolve, or a top-level key of the block that no recognizable key line
+ *   declares, while the block carries a real comment (FM-01), a key line whose
  *   spelling resolves to a key the canonical form does not name while a comment
  *   is attached to that line (D-73), a comment whose key still exists in `data`
  *   but got no region in the dump, a dump that does not expose one region per

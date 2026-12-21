@@ -1037,6 +1037,35 @@ describe("renameNote (v1.1)", () => {
     // Caller NOT modified.
     const caller = await fs.readFile(path.join(root, "Caller.md"), "utf8");
     expect(caller).toContain("[[Source]]");
+
+    // B-01 — a plan whose rewritten link would not read back is refused in
+    // dry_run too, and the refusal names what the next read would see instead.
+    const hostileBytes = "hostile body\n";
+    const hostileCaller = "Sees [[Hostile]] here.\n";
+    await fs.writeFile(path.join(root, "Hostile.md"), hostileBytes);
+    await fs.writeFile(path.join(root, "HostileCaller.md"), hostileCaller);
+    const attempt = renameNote(v, { from: "Hostile.md", to: "C# Notes.md", dry_run: true });
+    await expect(attempt).rejects.toThrow(/would read back as a link to "C"/u);
+    expect(await fs.readFile(path.join(root, "HostileCaller.md"), "utf8")).toBe(hostileCaller);
+    expect(await fs.readFile(path.join(root, "Hostile.md"), "utf8")).toBe(hostileBytes);
+    expect(await statOrNullIfMissing(path.join(root, "C# Notes.md"))).toBeNull();
+
+    // B-01 (equal raw) — a link to the renamed note whose literal ALREADY
+    // carries the new raw text gets no byte changed, so nothing proved that the
+    // parser reads the intended target from it. The planner resolves the
+    // synthetic target to the renamed note, while the parser trims the leading
+    // space away and reads the old name, so even a dry run refuses instead of
+    // reporting a plan.
+    const intentBytes = "intent body\n";
+    const intentCaller = "Already new [[ Intent]].\n";
+    await fs.writeFile(path.join(root, "Intent.md"), intentBytes);
+    await fs.writeFile(path.join(root, "IntentCaller.md"), intentCaller);
+    const intentAttempt = renameNote(v, { from: "Intent.md", to: " Intent.md", dry_run: true });
+    await expect(intentAttempt).rejects.toThrow(/would not read back/u);
+    await expect(intentAttempt).rejects.toThrow(/instead of the intended target " Intent"/u);
+    expect(await fs.readFile(path.join(root, "IntentCaller.md"), "utf8")).toBe(intentCaller);
+    expect(await fs.readFile(path.join(root, "Intent.md"), "utf8")).toBe(intentBytes);
+    expect(await statOrNullIfMissing(path.join(root, " Intent.md"))).toBeNull();
   });
 
   it("supports moving across folders (rename to a different directory)", async () => {
@@ -1277,7 +1306,7 @@ describe("renameNote (v1.1)", () => {
     expect(txt).not.toContain("[[Foo]]");
   });
 
-  it("L4-10: refuses the whole rename when a rewritten link would resolve to ANOTHER note", async () => {
+  it("L4-10 / B-01: refuses a rewritten link that would resolve elsewhere or would not read back", async () => {
     const v = new Vault(root, { enableWrite: true });
     await v.ensureExists();
     await fs.mkdir(path.join(root, "A"), { recursive: true });
@@ -1298,6 +1327,177 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(root, "A", "Bar.md"))).toBeNull();
     expect(await fs.readFile(path.join(root, "B", "References.md"), "utf8")).toBe(references);
     expect(await fs.readFile(path.join(root, "B", "Bar.md"), "utf8")).toBe(otherBytes);
+
+    // B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a destination name whose
+    // wikilink form does not survive the next read used to be written as a
+    // literal that points somewhere else, or nowhere, while the tool reported
+    // success. Every (name, link form) pair below is refused; the caller and the
+    // source keep their bytes and no file appears at the destination.
+    // `readBackNames` are legal path components on every platform, and each of
+    // them is refused WITH the read-back reason. `platformNames` assert only
+    // that the rename is refused and those three facts hold: which guard refuses
+    // is not asserted, because a name that is not a legal path component on the
+    // host can be refused earlier. Two of those names are not refused in the
+    // PATH-QUALIFIED form at all: a leading space and a non-breaking space are
+    // interior to the target there (`RB/F5/ Lead`), the parser keeps them, and
+    // those two names are the positive control below.
+    const forms = [
+      { dir: "F0", source: "H0", caller: "C0", link: "[[H0]]" },
+      { dir: "F1", source: "H1", caller: "C1", link: "![[H1]]" },
+      { dir: "F2", source: "H2", caller: "C2", link: "[[H2|alias]]" },
+      { dir: "F3", source: "H3", caller: "C3", link: "[[H3#Heading]]" },
+      { dir: "F4", source: "H4", caller: "C4", link: "[[H4^blk]]" },
+      { dir: "F5", source: "H5", caller: "C5", link: "[[RB/F5/H5]]" }
+    ];
+    const readBackNames = ["C# Notes", "Issue ^42", "a]]b", "a]b"];
+    const platformNames = ["A|B", " Lead", "Trail ", "\u00A0Lead", "a\nb", "a\u2028b"];
+    const interiorWhitespaceNames = [" Lead", "\u00A0Lead"];
+    const platformNamesQualified = platformNames.filter((name) => !interiorWhitespaceNames.includes(name));
+    for (const form of forms) {
+      const dirAbs = path.join(root, "RB", form.dir);
+      const sourceAbs = path.join(dirAbs, `${form.source}.md`);
+      const callerAbs = path.join(dirAbs, `${form.caller}.md`);
+      const rbSource = `# ${form.source}\n\nRB-SOURCE-SENTINEL\n`;
+      const rbCaller = `See ${form.link} and [[Other]].\n`;
+      await fs.mkdir(dirAbs, { recursive: true });
+      await fs.writeFile(sourceAbs, rbSource);
+      await fs.writeFile(callerAbs, rbCaller);
+      const extraNames = form.link.includes("/") ? platformNamesQualified : platformNames;
+      for (const name of [...readBackNames, ...extraNames]) {
+        const label = `${form.link} -> ${JSON.stringify(name)}`;
+        const from = `RB/${form.dir}/${form.source}.md`;
+        const to = `RB/${form.dir}/${name}.md`;
+        const attempt = renameNote(v, { from, to });
+        if (readBackNames.includes(name)) {
+          await expect(attempt, label).rejects.toThrow(/would not read back/u);
+        } else {
+          await expect(attempt, label).rejects.toThrow();
+        }
+        expect(await fs.readFile(callerAbs, "utf8"), label).toBe(rbCaller);
+        expect(await fs.readFile(sourceAbs, "utf8"), label).toBe(rbSource);
+        expect(await statOrNullIfMissing(path.join(dirAbs, `${name}.md`)), label).toBeNull();
+      }
+    }
+
+    // B-01 POSITIVE (path-qualified) — a leading space or a non-breaking space
+    // that is INTERIOR to a path-qualified target is kept by the parser, so the
+    // rename succeeds and the next read sees the rewritten link's target as the
+    // qualified new path, beside the untouched `Other`. The bare form of the
+    // same two names is refused above, where the corpus asserts only the
+    // refusal.
+    const pqDir = path.join(root, "RB", "PQ");
+    await fs.mkdir(pqDir, { recursive: true });
+    const pqReader = new Vault(root, { enableWrite: false });
+    await pqReader.ensureExists();
+    for (const [index, name] of interiorWhitespaceNames.entries()) {
+      const pqSource = `# PQ${index}\n\nPQ-SOURCE-SENTINEL\n`;
+      const pqCaller = `Qualified [[RB/PQ/PQ${index}]] and [[Other]].\n`;
+      const pqSourceAbs = path.join(pqDir, `PQ${index}.md`);
+      const pqCallerAbs = path.join(pqDir, `PQCaller${index}.md`);
+      await fs.writeFile(pqSourceAbs, pqSource);
+      await fs.writeFile(pqCallerAbs, pqCaller);
+      const renamed = await renameNote(v, { from: `RB/PQ/PQ${index}.md`, to: `RB/PQ/${name}.md` });
+      expect(renamed.total_links_rewritten, name).toBe(1);
+      expect(await statOrNullIfMissing(path.join(pqDir, `${name}.md`)), name).not.toBeNull();
+      expect(await statOrNullIfMissing(pqSourceAbs), name).toBeNull();
+      const { parsed } = await pqReader.readNote(pqCallerAbs);
+      const targets = parsed.wikilinks.map((link) => link.target).sort();
+      expect(targets, name).toEqual([`RB/PQ/${name}`, "Other"].sort());
+      expect(parsed.embeds, name).toEqual([]);
+    }
+
+    // B-01 — the literal is proved in the note's OWN context: the parser
+    // strips code spans across the whole note before it extracts links, so a
+    // backtick in the destination name pairs with the unmatched backtick below
+    // and can hide the rewritten link together with a link the rename never
+    // touched. An isolated-literal check would have let this rename through.
+    // This control asserts the refusal and the untouched disk; the balanced
+    // counterpart in the positive registration pins that untouched links
+    // survive when the code spans pair up.
+    const ctxDir = path.join(root, "RB", "Ctx");
+    const ctxSource = "# Ctx\n\nCTX-SOURCE-SENTINEL\n";
+    const ctxCaller = "Code ` example [[Other]] and [[Ctx]].\n";
+    await fs.mkdir(ctxDir, { recursive: true });
+    await fs.writeFile(path.join(ctxDir, "Ctx.md"), ctxSource);
+    await fs.writeFile(path.join(ctxDir, "CtxCaller.md"), ctxCaller);
+    const ctxAttempt = renameNote(v, { from: "RB/Ctx/Ctx.md", to: "RB/Ctx/a`b.md" });
+    await expect(ctxAttempt).rejects.toThrow(/would not read back/u);
+    expect(await fs.readFile(path.join(ctxDir, "CtxCaller.md"), "utf8")).toBe(ctxCaller);
+    expect(await fs.readFile(path.join(ctxDir, "Ctx.md"), "utf8")).toBe(ctxSource);
+    expect(await statOrNullIfMissing(path.join(ctxDir, "a`b.md"))).toBeNull();
+
+    // B-01 (equal raw) — a link to the renamed note whose literal ALREADY
+    // carries the new raw text is not rewritten, so before this cycle nothing
+    // proved that the parser reads the intended target from it. The planner
+    // resolves the synthetic target to the renamed note, while the parser trims
+    // the edge whitespace away and reads the old name: the link would stop
+    // naming the renamed note although the tool reported success. Each case
+    // below is refused with the intended-target diagnostic, and every file the
+    // case reads back afterwards still has its original bytes, with no file at
+    // the destination. The dry-run control above refuses the same shape with
+    // `dry_run: true`; that the check runs before the first write follows from
+    // the planning loop in `src/tools/write.ts`, not from these assertions.
+    const intentDir = path.join(root, "RB", "IN");
+    await fs.mkdir(intentDir, { recursive: true });
+    const in1Source = "# In1\n\nIN1-SOURCE-SENTINEL\n";
+    const in1Caller = "Already new [[ In1]] and [[Other]].\n";
+    await fs.writeFile(path.join(intentDir, "In1.md"), in1Source);
+    await fs.writeFile(path.join(intentDir, "In1Caller.md"), in1Caller);
+    const in1Attempt = renameNote(v, { from: "RB/IN/In1.md", to: "RB/IN/ In1.md" });
+    await expect(in1Attempt, "In1").rejects.toThrow(/would not read back/u);
+    await expect(in1Attempt, "In1").rejects.toThrow(/instead of the intended target " In1"/u);
+    expect(await fs.readFile(path.join(intentDir, "In1Caller.md"), "utf8"), "In1").toBe(in1Caller);
+    expect(await fs.readFile(path.join(intentDir, "In1.md"), "utf8"), "In1").toBe(in1Source);
+    expect(await statOrNullIfMissing(path.join(intentDir, " In1.md")), "In1").toBeNull();
+
+    // The same shape with a `#section` suffix: the planner keeps the suffix, so
+    // the literal again needs no byte change.
+    const in2Source = "# In2\n\nIN2-SOURCE-SENTINEL\n";
+    const in2Caller = "Heading [[ In2#sec]] and [[Other]].\n";
+    await fs.writeFile(path.join(intentDir, "In2.md"), in2Source);
+    await fs.writeFile(path.join(intentDir, "In2Caller.md"), in2Caller);
+    const in2Attempt = renameNote(v, { from: "RB/IN/In2.md", to: "RB/IN/ In2.md" });
+    await expect(in2Attempt, "In2").rejects.toThrow(/would not read back/u);
+    await expect(in2Attempt, "In2").rejects.toThrow(/instead of the intended target " In2"/u);
+    expect(await fs.readFile(path.join(intentDir, "In2Caller.md"), "utf8"), "In2").toBe(in2Caller);
+    expect(await fs.readFile(path.join(intentDir, "In2.md"), "utf8"), "In2").toBe(in2Source);
+    expect(await statOrNullIfMissing(path.join(intentDir, " In2.md")), "In2").toBeNull();
+
+    // The renamed note's OWN link is planned the same way, so a self-link that
+    // already carries the new raw text is refused too, and the source file keeps
+    // its bytes.
+    const in3Source = "Self [[ In3]] and [[Other]].\n";
+    await fs.writeFile(path.join(intentDir, "In3.md"), in3Source);
+    const in3Attempt = renameNote(v, { from: "RB/IN/In3.md", to: "RB/IN/ In3.md" });
+    await expect(in3Attempt, "In3").rejects.toThrow(/would not read back/u);
+    await expect(in3Attempt, "In3").rejects.toThrow(/instead of the intended target " In3"/u);
+    expect(await fs.readFile(path.join(intentDir, "In3.md"), "utf8"), "In3").toBe(in3Source);
+    expect(await statOrNullIfMissing(path.join(intentDir, " In3.md")), "In3").toBeNull();
+
+    // Mixed note — the refusal names the intended-target diagnostic for the
+    // bare link and carries no diagnostic about a rewritten embed. The fixture
+    // places the bare link behind a qualified embed to the same note, whose
+    // rewrite would be one character longer, so the expected span of the bare
+    // link depends on that rewrite; whether the embed was rewritten is not
+    // asserted here.
+    const mxDir = path.join(root, "RB", "MX");
+    await fs.mkdir(mxDir, { recursive: true });
+    const mxSource = "# Mx\n\nMX-SOURCE-SENTINEL\n";
+    const mxCaller = "Qualified ![[RB/MX/Mx]] then bare [[ Mx]].\n";
+    await fs.writeFile(path.join(mxDir, "Mx.md"), mxSource);
+    await fs.writeFile(path.join(mxDir, "MxCaller.md"), mxCaller);
+    let mxError: unknown = null;
+    try {
+      await renameNote(v, { from: "RB/MX/Mx.md", to: "RB/MX/ Mx.md" });
+    } catch (reason) {
+      mxError = reason;
+    }
+    expect(mxError, "Mx").toBeInstanceOf(Error);
+    expect(String(mxError), "Mx").toMatch(/instead of the intended target " Mx"/u);
+    expect(String(mxError), "Mx").not.toMatch(/the rewritten link !\[\[/u);
+    expect(await fs.readFile(path.join(mxDir, "MxCaller.md"), "utf8"), "Mx").toBe(mxCaller);
+    expect(await fs.readFile(path.join(mxDir, "Mx.md"), "utf8"), "Mx").toBe(mxSource);
+    expect(await statOrNullIfMissing(path.join(mxDir, " Mx.md")), "Mx").toBeNull();
   });
 
   it("L4-10: refuses the whole rename when an EXISTING link would start resolving to the renamed note", async () => {
@@ -1355,6 +1555,116 @@ describe("renameNote (v1.1)", () => {
     await renameNote(v, { from: "A/Second.md", to: "A/Renamed.md" });
     expect(await fs.readFile(path.join(root, "Z", "Ref.md"), "utf8")).toBe(refBytes);
     expect(await statOrNullIfMissing(path.join(root, "A", "Renamed.md"))).not.toBeNull();
+
+    // B-01 POSITIVE — a destination name whose wikilink form reads back
+    // unchanged still renames, and the next read sees the expected targets per
+    // kind: the rewritten name and the untouched `Other` as wikilinks, plus the
+    // rewritten embed where the note carries one.
+    const safeNames = ["Ünïcode ✅", "Cafe\u0301", "zero\u200Bwidth", "a[b", "50% & more"];
+    // A FULLWIDTH `#` is not a section separator, so this name reads back too.
+    const wideName = "Ｆｕｌｌ＃ｗｉｄｔｈ";
+    // A backtick name reads back while nothing in the note pairs with it; the
+    // context control above is the same shape in a note that carries a second,
+    // unmatched backtick, where it is refused.
+    const backtickName = "a`b";
+    // A fresh read-only vault, so the read-back assertion cannot be answered
+    // from the writer's own note cache.
+    const reader = new Vault(root, { enableWrite: false });
+    await reader.ensureExists();
+    for (const [index, name] of [...safeNames, wideName, backtickName].entries()) {
+      const dirRel = `Safe${index}`;
+      const dirAbs = path.join(root, dirRel);
+      const safeSource = `# S${index}\n\nSAFE-SOURCE-SENTINEL\n`;
+      // Two rewritten literals in one note would pair their backticks with
+      // each other, so the backtick name carries exactly one link.
+      const embed = name === backtickName ? "" : ` and ![[S${index}]]`;
+      const safeCaller = `Bare [[S${index}]]${embed} plus [[Other]].\n`;
+      await fs.mkdir(dirAbs, { recursive: true });
+      await fs.writeFile(path.join(dirAbs, `S${index}.md`), safeSource);
+      await fs.writeFile(path.join(dirAbs, `K${index}.md`), safeCaller);
+      const renamed = await renameNote(v, { from: `${dirRel}/S${index}.md`, to: `${dirRel}/${name}.md` });
+      expect(renamed.total_links_rewritten, name).toBe(name === backtickName ? 1 : 2);
+      expect(await statOrNullIfMissing(path.join(dirAbs, `${name}.md`)), name).not.toBeNull();
+      expect(await statOrNullIfMissing(path.join(dirAbs, `S${index}.md`)), name).toBeNull();
+      const { parsed } = await reader.readNote(path.join(dirAbs, `K${index}.md`));
+      expect(parsed.wikilinks.map((link) => link.target).sort(), name).toEqual([name, "Other"].sort());
+      expect(
+        parsed.embeds.map((link) => link.target),
+        name
+      ).toEqual(name === backtickName ? [] : [name]);
+    }
+
+    // B-01 POSITIVE (equal raw, reads back) — a folder-only move keeps the
+    // basename, so a bare link that already carries the new raw text needs no
+    // byte change. This control pins that such a link beside a LONGER qualified
+    // rewrite is not refused: the move reports one rewritten link, the caller's
+    // bytes are exactly the expected text, and the next read sees the targets
+    // `Only`, `Other` and `PBB/Only`.
+    await fs.mkdir(path.join(root, "PA"), { recursive: true });
+    await fs.mkdir(path.join(root, "PBB"), { recursive: true });
+    await fs.mkdir(path.join(root, "PC"), { recursive: true });
+    const paSource = "# Only\n\nPA-SOURCE-SENTINEL\n";
+    const paRef = "Qualified [[PA/Only]] then bare [[Only]] and [[Other]].\n";
+    await fs.writeFile(path.join(root, "PA", "Only.md"), paSource);
+    await fs.writeFile(path.join(root, "PC", "PaRef.md"), paRef);
+    const pa = await renameNote(v, { from: "PA/Only.md", to: "PBB/Only.md" });
+    expect(pa.total_links_rewritten).toBe(1);
+    const paRefAfter = await fs.readFile(path.join(root, "PC", "PaRef.md"), "utf8");
+    expect(paRefAfter).toBe("Qualified [[PBB/Only]] then bare [[Only]] and [[Other]].\n");
+    const paParsed = await reader.readNote(path.join(root, "PC", "PaRef.md"));
+    const paTargets = paParsed.parsed.wikilinks.map((link) => link.target).sort();
+    expect(paTargets).toEqual(["Only", "Other", "PBB/Only"].sort());
+
+    // B-01 POSITIVE (self-link) — the renamed note's own link is rewritten in
+    // the same pass; a self-link that already carries the new raw text needs no
+    // byte change, so the move succeeds with no note rewritten.
+    await fs.mkdir(path.join(root, "PS"), { recursive: true });
+    await fs.mkdir(path.join(root, "PS2"), { recursive: true });
+    const psSource = "Self [[Self]] and [[Other]].\n";
+    await fs.writeFile(path.join(root, "PS", "Self.md"), psSource);
+    const ps = await renameNote(v, { from: "PS/Self.md", to: "PS/Self2.md" });
+    expect(ps.total_links_rewritten).toBe(1);
+    const psAfter = await fs.readFile(path.join(root, "PS", "Self2.md"), "utf8");
+    expect(psAfter).toBe("Self [[Self2]] and [[Other]].\n");
+    const keepSource = "Self [[Keep]].\n";
+    await fs.writeFile(path.join(root, "PS", "Keep.md"), keepSource);
+    const keep = await renameNote(v, { from: "PS/Keep.md", to: "PS2/Keep.md" });
+    expect(keep.total_links_rewritten).toBe(0);
+    expect(await fs.readFile(path.join(root, "PS2", "Keep.md"), "utf8")).toBe(keepSource);
+
+    // B-01 POSITIVE (zero rewrites) — a peer with no link at all and a peer
+    // whose only mentions sit in code both report zero rewrites and keep their
+    // bytes, while the renamed note appears at its destination.
+    await fs.mkdir(path.join(root, "PN"), { recursive: true });
+    const pn1Peer = "No link here at all.\n";
+    await fs.writeFile(path.join(root, "PN", "Pn1.md"), "# Pn1\n\nPN1-SOURCE-SENTINEL\n");
+    await fs.writeFile(path.join(root, "PN", "Pn1Peer.md"), pn1Peer);
+    const pn1 = await renameNote(v, { from: "PN/Pn1.md", to: "PN/Pn1b.md" });
+    expect(pn1.total_links_rewritten).toBe(0);
+    expect(pn1.files_updated).toEqual([]);
+    expect(await fs.readFile(path.join(root, "PN", "Pn1Peer.md"), "utf8")).toBe(pn1Peer);
+    expect(await statOrNullIfMissing(path.join(root, "PN", "Pn1b.md"))).not.toBeNull();
+    const pn2Peer = "Inline `[[Pn2]]` and fenced:\n\n```\n[[Pn2]]\n```\n";
+    await fs.writeFile(path.join(root, "PN", "Pn2.md"), "# Pn2\n\nPN2-SOURCE-SENTINEL\n");
+    await fs.writeFile(path.join(root, "PN", "Pn2Peer.md"), pn2Peer);
+    const pn2 = await renameNote(v, { from: "PN/Pn2.md", to: "PN/Pn2b.md" });
+    expect(pn2.total_links_rewritten).toBe(0);
+    expect(await fs.readFile(path.join(root, "PN", "Pn2Peer.md"), "utf8")).toBe(pn2Peer);
+    expect(await statOrNullIfMissing(path.join(root, "PN", "Pn2b.md"))).not.toBeNull();
+
+    // B-01 POSITIVE (context) — with a BALANCED code span in the note, the
+    // rewritten link and the untouched link both survive the next read, which
+    // admits exactly the two wikilinks and no embed.
+    await fs.mkdir(path.join(root, "PX"), { recursive: true });
+    const pxCaller = "Code `example` plus [[CtxPos]] and [[Other]].\n";
+    await fs.writeFile(path.join(root, "PX", "CtxPos.md"), "# CtxPos\n\nPX-SOURCE-SENTINEL\n");
+    await fs.writeFile(path.join(root, "PX", "CtxPosCaller.md"), pxCaller);
+    const px = await renameNote(v, { from: "PX/CtxPos.md", to: "PX/CtxPos2.md" });
+    expect(px.total_links_rewritten).toBe(1);
+    const pxParsed = await reader.readNote(path.join(root, "PX", "CtxPosCaller.md"));
+    const pxTargets = pxParsed.parsed.wikilinks.map((link) => link.target).sort();
+    expect(pxTargets).toEqual(["CtxPos2", "Other"].sort());
+    expect(pxParsed.parsed.embeds).toEqual([]);
   });
 });
 
@@ -1550,6 +1860,20 @@ describe("archiveNote (v1.11)", () => {
     const out = await archiveNote(v, { path: "Inbox/Stale.md", archive_folder: "Archive/2026" });
     expect(out.to).toBe(path.join("Archive", "2026", "Stale.md"));
     expect(await fs.stat(path.join(root, "Archive", "2026", "Stale.md")).catch(() => null)).not.toBeNull();
+
+    // B-01 — a path-qualified backlink rewritten into a folder whose name
+    // carries `#` does not read back as the intended target: the call is refused
+    // with the read-back reason, the caller and the source keep their bytes and
+    // no file appears at the destination.
+    const arcSource = "arc body\n";
+    const arcCaller = "Qualified [[Inbox/Arc]] here.\n";
+    await fs.writeFile(path.join(root, "Inbox", "Arc.md"), arcSource);
+    await fs.writeFile(path.join(root, "ArcCaller.md"), arcCaller);
+    const attempt = archiveNote(v, { path: "Inbox/Arc.md", archive_folder: "Arc#1" });
+    await expect(attempt).rejects.toThrow(/would not read back/u);
+    expect(await fs.readFile(path.join(root, "ArcCaller.md"), "utf8")).toBe(arcCaller);
+    expect(await fs.readFile(path.join(root, "Inbox", "Arc.md"), "utf8")).toBe(arcSource);
+    expect(await statOrNullIfMissing(path.join(root, "Arc#1", "Arc.md"))).toBeNull();
   });
 
   it("dry_run previews without touching disk", async () => {

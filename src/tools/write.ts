@@ -8,6 +8,7 @@ import {
   stringifyFrontmatterPreservingComments
 } from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
+import { parseNote, type Wikilink } from "../parser.js";
 import { resolvePeriodicNoteName } from "../periodic.js";
 import type { FileEntry, Vault } from "../vault.js";
 import { toVaultSlashPath } from "../vault-path-policy.js";
@@ -432,6 +433,18 @@ export interface RenameNoteResult {
  * existing link to a different note: a link that resolves to nothing today (the
  * rename may make it live), a link that stops resolving, and a link into a
  * destination an explicit `overwrite` replaces.
+ * B-01 — the content this rename would leave behind is also proved to READ
+ * BACK as the plan intends: it is parsed again by the canonical parser, and
+ * the rename refuses before the first write when a rewritten literal would not
+ * be admitted as a link carrying the intended raw text and target, when a link
+ * to the renamed note that already carries the new raw text (and is therefore
+ * not rewritten) would not read back as the target the planner resolved for
+ * it, when a link this rename does not touch would stop reading back the same
+ * way, or when the note would admit a different number of links. A destination
+ * name whose wikilink form does not survive that read — `|`, `#`, `^`, `]`, a
+ * line break, edge whitespace, or a backtick that pairs with code elsewhere in
+ * the note — is therefore refused instead of producing a link that points
+ * somewhere else while the tool reports success.
  * Pre-v3.7.13 the order was (backlinks → source → rename), which left
  * backlinks rewritten to the NEW name pointing at a phantom destination
  * when the rename step failed.
@@ -455,8 +468,9 @@ export interface RenameNoteResult {
  *   `overwrite` is false, source equals destination, destination is a distinct
  *   hardlink, destination identity is unproven or changed, destination is
  *   privacy-excluded, a link to the renamed note cannot be located exactly
- *   in a file that references it (L4-08), or a link would resolve to a
- *   different note after the rename (L4-10).
+ *   in a file that references it (L4-08), a link would resolve to a
+ *   different note after the rename (L4-10), or the note this rename would
+ *   leave behind would not read back as the plan intends (B-01).
  * @throws {VaultPathError} If either path resolves outside the vault.
  * @example
  * ```ts
@@ -618,30 +632,58 @@ export async function renameNote(
     ];
     // One resolution per distinct raw inner text (the raw determines the
     // target), then one admitted span per occurrence.
-    const newRawByRaw = new Map<string, string>();
+    const plannedByRaw = new Map<string, PlannedLinkRewrite>();
     const rewrites: LinkSpanRewrite[] = [];
+    // B-01 — an occurrence that already carries the new raw text is not
+    // rewritten, so no byte would prove that the parser reads the intended
+    // target from it. The read-back check below must still see it.
+    const unchangedIntents: UnchangedLinkIntent[] = [];
     for (const c of candidates) {
-      let newRaw = newRawByRaw.get(c.raw);
-      if (newRaw === undefined) {
+      let planned = plannedByRaw.get(c.raw);
+      if (planned === undefined) {
         // L4-10 — resolve against the post-rename model. A rewrite that would
         // point at another note, and an untouched link that would start
         // pointing at the renamed note, both refuse the whole rename here —
         // before the first write.
-        newRaw = planLinkTargetAfterRename(postRenameModel, c, e);
-        newRawByRaw.set(c.raw, newRaw);
+        planned = planLinkTargetAfterRename(postRenameModel, c, e);
+        plannedByRaw.set(c.raw, planned);
       }
-      if (newRaw === c.raw) continue; // another note's link, or already correct
+      if (!planned.pointsAtRenamedNote) continue; // another note's link
+      if (planned.raw === c.raw) {
+        // The literal already carries the new raw text, so no byte changes —
+        // but the read-back must still prove it. Equal raw text cuts at the
+        // same separator as before, so only a trimmed edge can change the
+        // target the parser reads from it, and then this link stops naming the
+        // renamed note although the tool would report success.
+        unchangedIntents.push({
+          start: c.sourceStart ?? -1,
+          end: c.sourceEnd ?? -1,
+          kind: c.kind,
+          raw: planned.raw,
+          target: planned.target
+        });
+        continue;
+      }
       const span = admittedLinkSpan(content, c, e.relPath);
       rewrites.push({
         start: span.start,
         end: span.end,
-        replacement: `${c.kind === "embed" ? "![[" : "[["}${newRaw}]]`
+        replacement: `${c.kind === "embed" ? "![[" : "[["}${planned.raw}]]`,
+        raw: planned.raw,
+        target: planned.target,
+        kind: c.kind
       });
     }
 
-    if (rewrites.length === 0) continue;
+    if (rewrites.length === 0 && unchangedIntents.length === 0) continue;
 
-    const { content: newContent, count } = spliceLinkSpanRewrites(content, rewrites, e.relPath);
+    const { content: newContent, count } =
+      rewrites.length === 0 ? { content, count: 0 } : spliceLinkSpanRewrites(content, rewrites, e.relPath);
+    // B-01 — the bytes this rename would write must read back as the links the
+    // plan intends, in this note's own context. Refuses here, before any write.
+    assertRewrittenLinksReadBack(parsed, rewrites, unchangedIntents, newContent, e.relPath);
+
+    if (rewrites.length === 0) continue;
 
     // v4.0.0-rc.8 (FA-01 re-sweep, forward direction) — a peer whose on-disk name is
     // not the canonical form the write path resolves (e.g. a leading-space ` Dest.md`)
@@ -1834,12 +1876,21 @@ function describePostRenameResolution(resolution: PostRenameResolution): string 
  * @param model - The post-rename model built for this rename.
  * @param candidate - One parsed wikilink / embed occurrence.
  * @param note - The note that carries the link.
- * @returns The raw inner-bracket text to write (`candidate.raw` when unchanged).
+ * @returns The raw inner-bracket text to write, the target the parser must read
+ *   back from it, and whether the occurrence is a link to the renamed note
+ *   (`candidate.raw`, `candidate.target` and `false` when it is not).
  * @throws {Error} When the link would not keep resolving to the same note after the rename.
  */
-function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLinkCandidate, note: FileEntry): string {
+function planLinkTargetAfterRename(
+  model: PostRenameModel,
+  candidate: AdmittedLinkCandidate,
+  note: FileEntry
+): PlannedLinkRewrite {
   const before = findBestMatch(model.before, candidate.target, note.relPath);
   const noteAfter = note.absPath === model.fromAbs ? model.source.relPath : note.relPath;
+  // B-01 — the caller must tell a link that belongs to another note from a
+  // link to the renamed note whose raw text already equals the new one.
+  const untouched: PlannedLinkRewrite = { raw: candidate.raw, target: candidate.target, pointsAtRenamedNote: false };
 
   // A link to the renamed note itself: its rewritten target must resolve to the moved note.
   if (before !== null && before.absPath === model.fromAbs) {
@@ -1853,13 +1904,13 @@ function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLi
           `Nothing has been written. Rename the colliding note (or edit that link by hand), then retry.`
       );
     }
-    return newRaw;
+    return { raw: newRaw, target: newTarget, pointsAtRenamedNote: true };
   }
 
   // A link that resolved to nothing may become live; that is not a redirect of an existing link.
-  if (before === null) return candidate.raw;
+  if (before === null) return untouched;
   // A link into the destination an explicit overwrite replaces keeps its path.
-  if (model.isDestination(before)) return candidate.raw;
+  if (model.isDestination(before)) return untouched;
 
   // Any other link must keep resolving to the same note. Only two things can
   // change that: the renamed note becoming a candidate for this target, or the
@@ -1867,12 +1918,12 @@ function planLinkTargetAfterRename(model: PostRenameModel, candidate: AdmittedLi
   // same-folder preference both depend on it).
   const folderChanged = note.absPath === model.fromAbs && path.dirname(noteAfter) !== path.dirname(note.relPath);
   if (!folderChanged && !matchesAnyResolutionBranch(model, model.source, candidate.target, noteAfter)) {
-    return candidate.raw;
+    return untouched;
   }
   const after = resolveAfterRename(model, candidate.target, noteAfter);
   // A link that stops resolving breaks, but it does not move to another note.
-  if (after.kind === "none") return candidate.raw;
-  if (after.kind === "entry" && after.entry === before) return candidate.raw;
+  if (after.kind === "none") return untouched;
+  if (after.kind === "entry" && after.entry === before) return untouched;
   throw new Error(
     `Refusing to rename — the existing link [[${candidate.raw}]] in ${note.relPath} would resolve to ` +
       `${describePostRenameResolution(after)} instead of ${before.relPath}. ` +
@@ -1889,11 +1940,48 @@ interface AdmittedLinkCandidate {
   sourceEnd: number | undefined;
 }
 
+/** What the rename planner decided for one admitted occurrence. */
+interface PlannedLinkRewrite {
+  /** Inner-bracket text the occurrence must carry after the rename. */
+  raw: string;
+  /** Target text the parser must read back from that inner-bracket text. */
+  target: string;
+  /** Whether the occurrence is a link to the note being renamed. */
+  pointsAtRenamedNote: boolean;
+}
+
+/**
+ * One link to the renamed note whose literal already carries the new raw text.
+ *
+ * B-01 — such an occurrence is not rewritten, so no byte would prove that the
+ * parser reads the intended target from it. The read-back verification reads
+ * these spans from the note the plan read and expects the target the planner
+ * resolved for them.
+ */
+interface UnchangedLinkIntent {
+  /** Start offset of the admitted span in the content the plan read. */
+  start: number;
+  /** End offset of the admitted span in the content the plan read. */
+  end: number;
+  /** Whether the occurrence is an embed (`![[…]]`) or a plain wikilink. */
+  kind: "wikilink" | "embed";
+  /** Inner-bracket text the occurrence must carry after the rename. */
+  raw: string;
+  /** Target text the parser must read back from that inner-bracket text. */
+  target: string;
+}
+
 /** One exact source span to replace, with the text that replaces it. */
 interface LinkSpanRewrite {
   start: number;
   end: number;
   replacement: string;
+  /** Inner-bracket text the replacement carries. */
+  raw: string;
+  /** Target text the parser must read back from that inner-bracket text. */
+  target: string;
+  /** Whether the occurrence is an embed (`![[…]]`) or a plain wikilink. */
+  kind: "wikilink" | "embed";
 }
 
 /**
@@ -1968,6 +2056,161 @@ function spliceLinkSpanRewrites(
   }
   parts.push(content.slice(cursor));
   return { content: parts.join(""), count: ordered.length };
+}
+
+/** The link view of a parsed note that the read-back verification reads. */
+type AdmittedLinks = { readonly wikilinks: readonly Wikilink[]; readonly embeds: readonly Wikilink[] };
+
+/** One expected read-back of a link occurrence in the note this rename leaves behind. */
+interface ReadBackExpectation {
+  raw: string;
+  target: string;
+  literal: string;
+  role: "rewritten" | "intended" | "untouched";
+}
+
+/** The refusal wording for one expected occurrence. */
+function readBackRoleLabel(role: ReadBackExpectation["role"]): string {
+  if (role === "rewritten") return "the rewritten link";
+  if (role === "intended") return "the link to the renamed note";
+  return "the link this rename does not touch";
+}
+
+/**
+ * Prove that the note this rename would leave behind reads back exactly as the
+ * plan intends.
+ *
+ * B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a writer that composes
+ * `[[${raw}]]` / `![[${raw}]]` from a note name must prove that the parser
+ * reads the bytes it is about to write as the link it means. The planner used
+ * to prove only that the SYNTHETIC target resolves in the post-rename
+ * inventory, so a destination name carrying `|`, `#`, `^`, `]`, a line
+ * terminator or edge whitespace was written as a literal that reads back as a
+ * different target — or as no link at all — while the tool reported success.
+ *
+ * The literal is proved IN CONTEXT: the rewritten content is parsed again by
+ * the same {@link parseNote} the next read runs, with the same call shape —
+ * `Vault.readNote` passes no `limits` argument and neither does this check, so
+ * both sides use the production defaults this call site was verified against.
+ * That matters because the parser strips code spans across the whole note
+ * before it extracts links, so a backtick in the destination name can pair
+ * with code elsewhere in the note and hide a link this rename never touched.
+ *
+ * Three kinds of occurrence are checked. Every span this rename replaces must
+ * read back with the raw text and target the plan intended. Every occurrence
+ * that already carried the new raw text — a link to the renamed note that
+ * needs no byte change — must read back with the target the plan intended for
+ * it, because the parser may still read another target from that literal.
+ * Every other link the original content admitted must still be admitted at its
+ * shifted span with the same kind, raw text and target. The rewritten note
+ * must also admit exactly as many links as the original. A parse failure on
+ * the rewritten content propagates and refuses the rename, which is the
+ * fail-closed direction.
+ *
+ * @internal
+ * @param before - Parsed form of the content the plan read.
+ * @param rewrites - The exact spans this rename replaces, with their intended read-back.
+ * @param unchangedIntents - Links to the renamed note whose literal already carries the new raw text.
+ * @param after - The content this note would hold afterwards: the rewritten
+ *   content, or the original bytes when this rename replaces no span in it.
+ * @param relPath - Vault-relative path named in the refusal.
+ * @throws {Error} When that content would not read back as the plan intends,
+ *   including when this rename changes no byte of it.
+ */
+function assertRewrittenLinksReadBack(
+  before: AdmittedLinks,
+  rewrites: readonly LinkSpanRewrite[],
+  unchangedIntents: readonly UnchangedLinkIntent[],
+  after: string,
+  relPath: string
+): void {
+  const reparsed = parseNote(after);
+  const admitted = new Map<string, Wikilink>();
+  for (const link of reparsed.wikilinks) admitted.set(`wikilink:${link.sourceStart}:${link.sourceEnd}`, link);
+  for (const link of reparsed.embeds) admitted.set(`embed:${link.sourceStart}:${link.sourceEnd}`, link);
+
+  const ordered = [...rewrites].sort((left, right) => left.start - right.start);
+  const replacedSpans = new Set(ordered.map((rewrite) => `${rewrite.start}:${rewrite.end}`));
+  const intentsBySpan = new Map<string, UnchangedLinkIntent>();
+  for (const intent of unchangedIntents) intentsBySpan.set(`${intent.kind}:${intent.start}:${intent.end}`, intent);
+
+  const expected = new Map<string, ReadBackExpectation>();
+  let shift = 0;
+  for (const rewrite of ordered) {
+    const start = rewrite.start + shift;
+    expected.set(`${rewrite.kind}:${start}:${start + rewrite.replacement.length}`, {
+      raw: rewrite.raw,
+      target: rewrite.target,
+      literal: rewrite.replacement,
+      role: "rewritten"
+    });
+    shift += rewrite.replacement.length - (rewrite.end - rewrite.start);
+  }
+
+  const original = [
+    ...before.wikilinks.map((link) => ({ kind: "wikilink" as const, link })),
+    ...before.embeds.map((link) => ({ kind: "embed" as const, link }))
+  ].sort((left, right) => (left.link.sourceStart ?? -1) - (right.link.sourceStart ?? -1));
+  const coveredIntents = new Set<string>();
+  let index = 0;
+  let running = 0;
+  for (const { kind, link } of original) {
+    const start = link.sourceStart ?? -1;
+    const end = link.sourceEnd ?? -1;
+    if (replacedSpans.has(`${start}:${end}`)) continue;
+    while (index < ordered.length) {
+      const rewrite = ordered[index];
+      if (rewrite === undefined || rewrite.end > start) break;
+      running += rewrite.replacement.length - (rewrite.end - rewrite.start);
+      index += 1;
+    }
+    const shiftedStart = start + running;
+    const shiftedEnd = end + running;
+    const intentKey = `${kind}:${start}:${end}`;
+    const intent = intentsBySpan.get(intentKey);
+    if (intent !== undefined) coveredIntents.add(intentKey);
+    expected.set(`${kind}:${shiftedStart}:${shiftedEnd}`, {
+      raw: intent?.raw ?? link.raw,
+      target: intent?.target ?? link.target,
+      literal: after.slice(shiftedStart, shiftedEnd),
+      role: intent === undefined ? "untouched" : "intended"
+    });
+  }
+
+  const problems: string[] = [];
+  for (const intent of unchangedIntents) {
+    if (coveredIntents.has(`${intent.kind}:${intent.start}:${intent.end}`)) continue;
+    problems.push(
+      `the link to the renamed note at offset ${intent.start} could not be located in the note this rename read`
+    );
+  }
+  for (const [key, want] of expected) {
+    const got = admitted.get(key);
+    const label = readBackRoleLabel(want.role);
+    if (got === undefined) {
+      problems.push(`${label} ${want.literal} would not be a link at that position`);
+    } else if (got.raw !== want.raw || got.target !== want.target) {
+      const readBack = `a link to ${JSON.stringify(got.target)} (raw ${JSON.stringify(got.raw)})`;
+      const insteadOf =
+        want.role === "intended" ? ` instead of the intended target ${JSON.stringify(want.target)}` : "";
+      problems.push(`${label} ${want.literal} would read back as ${readBack}${insteadOf}`);
+    }
+  }
+  const beforeCount = before.wikilinks.length + before.embeds.length;
+  const afterCount = reparsed.wikilinks.length + reparsed.embeds.length;
+  if (afterCount !== beforeCount) {
+    problems.push(`the rewritten note would admit ${afterCount} links instead of ${beforeCount}`);
+  }
+  if (problems.length === 0) return;
+  const reported = problems.slice(0, 3);
+  const overflow = problems.length > reported.length ? ` (+${problems.length - reported.length} more)` : "";
+  throw new Error(
+    `Refusing to rename — the links in ${relPath} would not read back as the plan intends: ` +
+      `${reported.join("; ")}${overflow}. Nothing has been written. Choose a destination name whose ` +
+      `wikilink form reads back unchanged (no |, #, ^ or ] in the name, no backtick that would pair with ` +
+      `code in the note, no leading or trailing whitespace, no line break), or edit that link by hand, ` +
+      `then retry.`
+  );
 }
 
 /**

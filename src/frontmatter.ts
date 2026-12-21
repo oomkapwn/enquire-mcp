@@ -79,8 +79,8 @@
 // being dropped by the canonical dump, an occurrence whose variant does not parse no longer refuses
 // a line that carries a proven comment further right, and a comment must come back attached to the
 // same key in the same form when the rebuilt block is read again. A blank line does not break the
-// contiguity between a comment and the key below it, and a comment that belongs to no key keeps its
-// place above every key.
+// contiguity between a comment and the key below it, and a comment that sat above every key line
+// keeps that place — including when its key no longer exists in the target data.
 
 import { dump, load } from "js-yaml";
 
@@ -1055,9 +1055,10 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * the NEXT key), a full-line comment stays a line of its own. Comments whose key
  * no longer exists go to the block footer, in source order; a comment whose key
  * still exists in `data` is never moved there — the rewrite refuses instead.
- * A comment that belongs to no key (a block whose lines declare no key at all)
- * keeps its place ABOVE every key: it is emitted before the first region, never
- * in the footer (DI-03).
+ * A comment that sat ABOVE every key line of its block keeps that place — one
+ * that belongs to no key (a block whose lines declare no key at all) and one
+ * whose key the target data no longer has: it is emitted before the first
+ * region, never in the footer (DI-03).
  * Nothing is written by this function; the caller writes only what it returns.
  *
  * A `#` inside a block scalar or a multi-line quoted scalar is CONTENT, not a
@@ -1081,8 +1082,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  * must return it unchanged — a representation the serializer would read back
  * differently is never written (FM-02) — and every comment whose key survives
  * in `data` must come back attached to that key, on the same side of it and in
- * the same form when the rebuilt block is read again, while a comment that
- * belongs to no key must come back above every key line (DI-03). Any failure
+ * the same form when the rebuilt block is read again, while a comment that sat
+ * above every key line must come back above every key line (DI-03). Any failure
  * throws, so the caller refuses without writing.
  *
  * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
@@ -1105,8 +1106,8 @@ function splitTopLevelRegions(text: string): Array<{ key: string | null; lines: 
  *   {@link MAX_CLASSIFIED_COMMENTS} classifications, a rebuild that
  *   fails re-parse, data, body or comment-retention verification, a rebuild
  *   its own re-read refuses or changes (FM-02), a comment whose key survives
- *   in `data` but comes back attached to another key, or a comment that
- *   belongs to no key that would come back below a key line (DI-03).
+ *   in `data` but comes back attached to another key, or a comment that sat
+ *   above every key line that would come back below a key line (DI-03).
  * @example
  * ```ts
  * const doc = stringifyFrontmatterPreservingComments(
@@ -1150,20 +1151,21 @@ export function stringifyFrontmatterPreservingComments(
 /**
  * DI-03 — every comment of `source` whose key survives in `data` must come back attached to that
  * key, on the same side of it and in the same form when the rebuilt block is read again, and a
- * comment that belongs to no key must come back ABOVE every key line.
+ * comment that sat ABOVE every key line of `source` must come back above every key line.
  *
  * A comment whose key no longer exists in `data` moves to the block footer by design and is not
- * required to keep an attachment. A comment that belongs to no key keeps `key: null` in its own
- * block, but the rebuilt block may give it the first key the target data adds — what it must never
- * do is put a key line above it. The comparison is a multiset of attachments, so two comments with
- * the same text on different keys cannot satisfy each other.
+ * required to keep an attachment — unless it sat above every key line of its block, which it must
+ * keep: the footer would put it below a key line it never described. A comment that belongs to no
+ * key keeps `key: null` in its own block, but the rebuilt block may give it the first key the
+ * target data adds — what it must never do is put a key line above it. The comparison is a multiset
+ * of attachments, so two comments with the same text on different keys cannot satisfy each other.
  *
  * @param source - The document the rebuild started from.
  * @param rebuilt - The rebuilt document.
  * @param data - Target frontmatter object.
  * @throws {Error} When a comment of `source` whose key survives in `data` does not come back
- *   attached to that key in the same form, or a comment that belongs to no key comes back below a
- *   key line.
+ *   attached to that key in the same form, or a comment that sat above every key line comes back
+ *   below a key line.
  */
 function verifyCommentAttachmentPreserved(source: string, rebuilt: string, data: Record<string, unknown>): void {
   const beforeBlock = rawBlockOf(source);
@@ -1177,7 +1179,8 @@ function verifyCommentAttachmentPreserved(source: string, rebuilt: string, data:
     if (comment.header) availableAboveKeys.set(comment.text, (availableAboveKeys.get(comment.text) ?? 0) + 1);
   }
   for (const comment of collectFrontmatterComments(beforeBlock)) {
-    if (comment.key === null) {
+    const keyGone = comment.key === null || !Object.hasOwn(data, comment.key);
+    if (keyGone && comment.header) {
       const above = availableAboveKeys.get(comment.text) ?? 0;
       if (above === 0) {
         throw new Error(
@@ -1187,7 +1190,7 @@ function verifyCommentAttachmentPreserved(source: string, rebuilt: string, data:
       availableAboveKeys.set(comment.text, above - 1);
       continue;
     }
-    if (!Object.hasOwn(data, comment.key)) continue;
+    if (keyGone) continue;
     const signature = commentAttachment(comment);
     const left = available.get(signature) ?? 0;
     if (left === 0) {
@@ -1274,10 +1277,13 @@ function rebuildFrontmatterPreservingComments(
   }
 
   const byKey = new Map<string, { leading: FrontmatterComment[]; trailing: FrontmatterComment[] }>();
-  const header: FrontmatterComment[] = [];
+  // DI-03 — a comment that sat ABOVE every key line of its block keeps that place: one that belongs
+  // to no key at all, and one whose key the target data no longer has (the block footer would put
+  // it below a key line it never described).
+  const top: FrontmatterComment[] = [];
   for (const comment of collected) {
     if (comment.key === null) {
-      header.push(comment);
+      top.push(comment);
       continue;
     }
     const bucket = byKey.get(comment.key) ?? { leading: [], trailing: [] };
@@ -1287,15 +1293,11 @@ function rebuildFrontmatterPreservingComments(
   }
 
   const emittedKeys = new Set<string>();
-  const lines: string[] = [];
-  // DI-03 — a comment that belongs to no key sat before every key line of its block (a block whose
-  // lines declare no key at all), so it is emitted BEFORE the first region. Moving it to the block
-  // footer would put it below a key line and change what it documents on the next read.
-  for (const comment of header) lines.push(comment.text);
+  const dumpLines: string[] = [];
   for (const region of regions) {
     const bucket = region.key === null ? undefined : byKey.get(region.key);
     if (region.key !== null && bucket !== undefined) {
-      for (const comment of bucket.leading) lines.push(comment.text);
+      for (const comment of bucket.leading) dumpLines.push(comment.text);
       emittedKeys.add(region.key);
     }
     const regionLines = [...region.lines];
@@ -1313,7 +1315,7 @@ function rebuildFrontmatterPreservingComments(
         regionLines.push(comment.text);
       }
     }
-    lines.push(...regionLines);
+    dumpLines.push(...regionLines);
   }
   const leftovers: FrontmatterComment[] = [];
   for (const [key, bucket] of byKey) {
@@ -1324,9 +1326,16 @@ function rebuildFrontmatterPreservingComments(
     if (Object.hasOwn(data, key)) {
       throw new Error(`Refusing to rewrite frontmatter — a comment cannot stay attached to its key: ${key}`);
     }
-    leftovers.push(...bucket.leading, ...bucket.trailing);
+    for (const comment of [...bucket.leading, ...bucket.trailing]) {
+      if (comment.header) top.push(comment);
+      else leftovers.push(comment);
+    }
   }
+  top.sort((left, right) => left.seq - right.seq);
   leftovers.sort((left, right) => left.seq - right.seq);
+  const lines: string[] = [];
+  for (const comment of top) lines.push(comment.text);
+  lines.push(...dumpLines);
   for (const comment of leftovers) lines.push(comment.text);
 
   const newBlock = lines.length === 0 ? "" : `${lines.join(eol)}${eol}`;

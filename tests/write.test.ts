@@ -1331,16 +1331,16 @@ describe("renameNote (v1.1)", () => {
     // B-01 (Codex BLOCKER-1, MiniMax M4 BLOCKER-1) — a destination name whose
     // wikilink form does not survive the next read used to be written as a
     // literal that points somewhere else, or nowhere, while the tool reported
-    // success. Every (name, link form) pair below is refused before the first
-    // write and leaves every fixture byte-identical. `readBackNames` are legal
+    // success. Every (name, link form) pair below is refused and leaves every
+    // fixture byte-identical, with no file at the destination. `readBackNames` are legal
     // path components on every platform, and each of them is refused WITH the
     // read-back reason. `platformNames` assert only that the rename is refused
     // and the disk is untouched: which guard refuses is not asserted, because a
     // name that is not a legal path component on the host can be refused
-    // earlier. One pair is not a refusal at all: in a PATH-QUALIFIED link a
-    // leading space or a non-breaking space is interior to the target
-    // (`RB/F5/ Lead`) and the parser keeps it, so that pair is the positive
-    // control below.
+    // earlier. Two of those names are not refusals in the PATH-QUALIFIED form
+    // at all: a leading space and a non-breaking space are interior to the
+    // target there (`RB/F5/ Lead`), the parser keeps them, and those two names
+    // are the positive control below.
     const forms = [
       { dir: "F0", source: "H0", caller: "C0", link: "[[H0]]" },
       { dir: "F1", source: "H1", caller: "C1", link: "![[H1]]" },
@@ -1431,7 +1431,9 @@ describe("renameNote (v1.1)", () => {
     // resolves the synthetic target to the renamed note, while the parser trims
     // the edge whitespace away and reads the old name: the link would stop
     // naming the renamed note although the tool reported success. Each case
-    // below is refused before the first write and leaves the disk untouched.
+    // below is refused and leaves the disk byte-identical, with no file at the
+    // destination; the dry-run control above shows that the refusal lands while
+    // the plan is still being read.
     const intentDir = path.join(root, "RB", "IN");
     await fs.mkdir(intentDir, { recursive: true });
     const in1Source = "# In1\n\nIN1-SOURCE-SENTINEL\n";
@@ -1459,7 +1461,8 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(intentDir, " In2.md")), "In2").toBeNull();
 
     // The renamed note's OWN link is planned the same way, so a self-link that
-    // already carries the new raw text is refused before the source is written.
+    // already carries the new raw text is refused too, and the source file keeps
+    // its bytes.
     const in3Source = "Self [[ In3]] and [[Other]].\n";
     await fs.writeFile(path.join(intentDir, "In3.md"), in3Source);
     const in3Attempt = renameNote(v, { from: "RB/IN/In3.md", to: "RB/IN/ In3.md" });
@@ -1469,8 +1472,9 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(intentDir, " In3.md")), "In3").toBeNull();
 
     // Mixed note — the qualified embed IS rewritten and reads back, so the
-    // refusal must come from the intent alone, and the read-back check has to
-    // follow the intent span across the shift that rewrite introduces.
+    // refusal must come from the intent alone: the message carries no diagnostic
+    // about a rewritten embed. The intent sits behind that rewrite, so its span
+    // is one character further than in the note the plan read.
     const mxDir = path.join(root, "RB", "MX");
     await fs.mkdir(mxDir, { recursive: true });
     const mxSource = "# Mx\n\nMX-SOURCE-SENTINEL\n";
@@ -1485,7 +1489,7 @@ describe("renameNote (v1.1)", () => {
     }
     expect(mxError, "Mx").toBeInstanceOf(Error);
     expect(String(mxError), "Mx").toMatch(/instead of the intended target " Mx"/u);
-    expect(String(mxError), "Mx").not.toMatch(/the rewritten link/u);
+    expect(String(mxError), "Mx").not.toMatch(/the rewritten link !\[\[/u);
     expect(await fs.readFile(path.join(mxDir, "MxCaller.md"), "utf8"), "Mx").toBe(mxCaller);
     expect(await fs.readFile(path.join(mxDir, "Mx.md"), "utf8"), "Mx").toBe(mxSource);
     expect(await statOrNullIfMissing(path.join(mxDir, " Mx.md")), "Mx").toBeNull();
@@ -1585,10 +1589,10 @@ describe("renameNote (v1.1)", () => {
     }
 
     // B-01 POSITIVE (equal raw, reads back) — a folder-only move keeps the
-    // basename, so a bare link that already carries the new raw text is an
-    // intent with no byte change. It reads back as the intended target, so the
-    // move succeeds, and the read-back check follows the intent span across the
-    // shift the qualified rewrite before it introduces.
+    // basename, so a bare link that already carries the new raw text needs no
+    // byte change. This control pins that such a link beside a LONGER qualified
+    // rewrite is not refused: the move succeeds, the bare link is untouched and
+    // the next read still resolves it to the moved note.
     await fs.mkdir(path.join(root, "PA"), { recursive: true });
     await fs.mkdir(path.join(root, "PBB"), { recursive: true });
     await fs.mkdir(path.join(root, "PC"), { recursive: true });
@@ -1605,8 +1609,8 @@ describe("renameNote (v1.1)", () => {
     expect(paTargets).toEqual(["Only", "Other", "PBB/Only"].sort());
 
     // B-01 POSITIVE (self-link) — the renamed note's own link is rewritten in
-    // the same pass; a self-link that already carries the new raw text is an
-    // intent that reads back, so the move succeeds with nothing written.
+    // the same pass; a self-link that already carries the new raw text needs no
+    // byte change, so the move succeeds with no note rewritten.
     await fs.mkdir(path.join(root, "PS"), { recursive: true });
     await fs.mkdir(path.join(root, "PS2"), { recursive: true });
     const psSource = "Self [[Self]] and [[Other]].\n";
@@ -1623,7 +1627,8 @@ describe("renameNote (v1.1)", () => {
 
     // B-01 POSITIVE (zero rewrites) — a note with no link at all is neither
     // planned nor refused, and a caller whose only mentions sit in code is never
-    // admitted by the parser, so neither one becomes an intent.
+    // admitted by the parser, so neither note is rewritten and neither is
+    // refused.
     await fs.mkdir(path.join(root, "PN"), { recursive: true });
     const pn1Peer = "No link here at all.\n";
     await fs.writeFile(path.join(root, "PN", "Pn1.md"), "# Pn1\n\nPN1-SOURCE-SENTINEL\n");
@@ -1642,8 +1647,8 @@ describe("renameNote (v1.1)", () => {
     expect(await statOrNullIfMissing(path.join(root, "PN", "Pn2b.md"))).not.toBeNull();
 
     // B-01 POSITIVE (context) — with a BALANCED code span in the note, the
-    // rewritten link and the untouched link both survive the next read, and the
-    // note admits exactly as many links as it admitted before.
+    // rewritten link and the untouched link both survive the next read, which
+    // admits exactly the two wikilinks and no embed.
     await fs.mkdir(path.join(root, "PX"), { recursive: true });
     const pxCaller = "Code `example` plus [[CtxPos]] and [[Other]].\n";
     await fs.writeFile(path.join(root, "PX", "CtxPos.md"), "# CtxPos\n\nPX-SOURCE-SENTINEL\n");

@@ -856,9 +856,11 @@ describe("frontmatter_set", () => {
     // DI-02 (the continuation line of a quoted scalar) — a real comment that follows a `#` INSIDE the
     // value on the same line must never disappear. The scan stopped at the first `#` of a line whose
     // first non-space character is `#`, so this comment was never classified, the rebuild collected
-    // no comment at all and the canonical dump dropped it without any refusal. Either the edit
-    // refuses with the nested-element reason and the note stays byte-identical, or it lands and the
-    // comment survives with the data and the body unchanged.
+    // no comment at all and the canonical dump dropped it without any refusal. The second entry of
+    // this note's flow sequence is the plain scalar `12"`: the quote inside it is what closes the
+    // scalar in a variant that drops the line's tail, which is why the pre-fix read landed. Either the
+    // edit refuses with the nested-element reason and the note stays byte-identical, or it lands and
+    // the comment survives with the data and the body unchanged.
     const continuationNote = '---\nsizes: ["Box\n  #7", # сохранить указание\n  12"]\nstatus: draft\n---\nBody.\n';
     await runCase(failures, "continuation-comment.md", async () => {
       await fs.writeFile(path.join(root, "continuation-comment.md"), continuationNote);
@@ -877,7 +879,7 @@ describe("frontmatter_set", () => {
       }
       expect(occurrenceCount(after, "# сохранить указание")).toBe(1);
       const reread = await frontmatterGet(v, { path: "continuation-comment.md" });
-      expect(reread.frontmatter).toEqual({ sizes: ["Box #7", 12], status: "done" });
+      expect(reread.frontmatter).toEqual({ sizes: ["Box #7", '12"'], status: "done" });
       expect(after.endsWith("Body.\n")).toBe(true);
     });
 
@@ -901,7 +903,7 @@ describe("frontmatter_set", () => {
       }
       expect(occurrenceCount(after, "# сохранить указание")).toBe(1);
       const reread = await frontmatterGet(v, { path: "continuation-two-hashes.md" });
-      expect(reread.frontmatter).toEqual({ sizes: ["Box #7 # 9", 12], status: "done" });
+      expect(reread.frontmatter).toEqual({ sizes: ["Box #7 # 9", '12"'], status: "done" });
       expect(after.endsWith("Body.\n")).toBe(true);
     });
 
@@ -925,7 +927,60 @@ describe("frontmatter_set", () => {
       }
       expect(occurrenceCount(after, "# сохранить указание")).toBe(1);
       const reread = await frontmatterGet(v, { path: "continuation-no-lead.md" });
-      expect(reread.frontmatter).toEqual({ sizes: ["Box 7 #7", 12], status: "done" });
+      expect(reread.frontmatter).toEqual({ sizes: ["Box 7 #7", '12"'], status: "done" });
+      expect(after.endsWith("Body.\n")).toBe(true);
+    });
+
+    // DI-02 (the audited form) — the flow sequence closes on the NEXT line, so no variant of the
+    // continuation line parses on its own: replacing it by `#` or dropping its tail leaves the quoted
+    // scalar open. The scan stopped at the first `#`, so the line was refused as "may or may not be a
+    // comment" although the comment to its right is provably real, and nothing was written. Either the
+    // nested-element refusal stands and the note stays byte-identical, or it lands and the comment
+    // survives with the data and the body unchanged.
+    const bracketNote = '---\nsizes: ["Box\n  #7", # сохранить указание\n  12]\nstatus: draft\n---\nBody.\n';
+    await runCase(failures, "continuation-bracket.md", async () => {
+      await fs.writeFile(path.join(root, "continuation-bracket.md"), bracketNote);
+      let landed: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
+      let refusal: unknown = null;
+      try {
+        landed = await frontmatterSet(v, { path: "continuation-bracket.md", set: { status: "done" } });
+      } catch (err) {
+        refusal = err;
+      }
+      const after = await fs.readFile(path.join(root, "continuation-bracket.md"), "utf8");
+      if (landed === null) {
+        expect(String(refusal)).toMatch(/attached to a nested element/u);
+        expect(after).toBe(bracketNote);
+        return;
+      }
+      expect(occurrenceCount(after, "# сохранить указание")).toBe(1);
+      const reread = await frontmatterGet(v, { path: "continuation-bracket.md" });
+      expect(reread.frontmatter).toEqual({ sizes: ["Box #7", 12], status: "done" });
+      expect(after.endsWith("Body.\n")).toBe(true);
+    });
+
+    // The same form with SEVERAL `#` occurrences before the real comment: every variant that drops one
+    // of them leaves the scalar open, so none of them parses and the comment further right is the only
+    // occurrence that can settle the line.
+    const bracketTwoHash = '---\nsizes: ["Box\n  #7 # 9", # сохранить указание\n  12]\nstatus: draft\n---\nBody.\n';
+    await runCase(failures, "continuation-bracket-two-hashes.md", async () => {
+      await fs.writeFile(path.join(root, "continuation-bracket-two-hashes.md"), bracketTwoHash);
+      let landed: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
+      let refusal: unknown = null;
+      try {
+        landed = await frontmatterSet(v, { path: "continuation-bracket-two-hashes.md", set: { status: "done" } });
+      } catch (err) {
+        refusal = err;
+      }
+      const after = await fs.readFile(path.join(root, "continuation-bracket-two-hashes.md"), "utf8");
+      if (landed === null) {
+        expect(String(refusal)).toMatch(/attached to a nested element/u);
+        expect(after).toBe(bracketTwoHash);
+        return;
+      }
+      expect(occurrenceCount(after, "# сохранить указание")).toBe(1);
+      const reread = await frontmatterGet(v, { path: "continuation-bracket-two-hashes.md" });
+      expect(reread.frontmatter).toEqual({ sizes: ["Box #7 # 9", 12], status: "done" });
       expect(after.endsWith("Body.\n")).toBe(true);
     });
 
@@ -1034,6 +1089,39 @@ describe("frontmatter_set", () => {
       expect(fullLineCommentTexts(trailingLines)).toEqual(["# список"]);
       expect(trailingLines.indexOf("# список")).toBeGreaterThan(blockLineIndex(trailingLines, "people:"));
       expect(trailingLines.indexOf("# список")).toBeLessThan(blockLineIndex(trailingLines, "status:"));
+    });
+
+    // Neighbour — SEVERAL comments above one key with blank lines between them keep their order and
+    // still lead that key.
+    const twoComments = "---\na: 1\n\n# c1\n\n# c2\nb: 2\n---\nBody.\n";
+    await runCase(failures, "two-comments.md", async () => {
+      await fs.writeFile(path.join(root, "two-comments.md"), twoComments);
+      const twoResult = await frontmatterSet(v, { path: "two-comments.md", set: { a: 2 } });
+      expect(twoResult.changed_keys).toEqual(["~a"]);
+      const twoAfter = await fs.readFile(path.join(root, "two-comments.md"), "utf8");
+      const twoReread = await frontmatterGet(v, { path: "two-comments.md" });
+      expect(twoReread.frontmatter).toEqual({ a: 2, b: 2 });
+      expect(twoAfter.endsWith("Body.\n")).toBe(true);
+      const twoLines = frontmatterBlockLines(twoAfter);
+      expect(fullLineCommentTexts(twoLines)).toEqual(["# c1", "# c2"]);
+      expect(twoLines.indexOf("# c1")).toBeGreaterThan(blockLineIndex(twoLines, "a:"));
+      expect(twoLines.indexOf("# c2")).toBeLessThan(blockLineIndex(twoLines, "b:"));
+    });
+
+    // Neighbour — the key a comment leads is DELETED: the comment is not lost, it moves to the block
+    // footer (the documented place for a comment whose key is gone) and the edit lands.
+    const deletedLead = "---\na: 1\n\n# c\nb: 2\n---\nBody.\n";
+    await runCase(failures, "deleted-lead.md", async () => {
+      await fs.writeFile(path.join(root, "deleted-lead.md"), deletedLead);
+      const deleted = await frontmatterSet(v, { path: "deleted-lead.md", set: { b: null } });
+      expect(deleted.changed_keys).toEqual(["-b"]);
+      const deletedAfter = await fs.readFile(path.join(root, "deleted-lead.md"), "utf8");
+      const deletedReread = await frontmatterGet(v, { path: "deleted-lead.md" });
+      expect(deletedReread.frontmatter).toEqual({ a: 1 });
+      expect(deletedAfter.endsWith("Body.\n")).toBe(true);
+      const deletedLines = frontmatterBlockLines(deletedAfter);
+      expect(fullLineCommentTexts(deletedLines)).toEqual(["# c"]);
+      expect(deletedLines.indexOf("# c")).toBeGreaterThan(blockLineIndex(deletedLines, "a:"));
     });
     expect(failures).toEqual([]);
   });

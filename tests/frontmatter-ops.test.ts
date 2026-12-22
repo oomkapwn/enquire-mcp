@@ -599,7 +599,11 @@ describe("frontmatter_set", () => {
       expect(reread.frontmatter.status).toBe("done");
       const note = reread.frontmatter.note;
       expect(typeof note).toBe("string");
-      expect(String(note).split("\n").filter((line) => line.startsWith("# line ")).length).toBe(33);
+      expect(
+        String(note)
+          .split("\n")
+          .filter((line) => line.startsWith("# line ")).length
+      ).toBe(33);
     });
     // NEGATIVE control — the ceiling still refuses a block that really needs more than 64
     // classifications (DI-11 stays open): 65 occurrences refuse and nothing is written.

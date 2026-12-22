@@ -1081,22 +1081,27 @@ function isFooterComment(comment: FrontmatterComment, lastKey: string | null): b
 
 /**
  * M-02 — one scalar re-emitted in a form that is safe INSIDE a flow collection, or `null` when the
- * dumper cannot produce one on a single line. The scalar is dumped as the only entry of a flow
- * sequence, so js-yaml applies its flow-context quoting rules; the brackets are then stripped.
+ * dumper cannot produce one on a single line. A string is written as a JSON double-quoted scalar,
+ * which YAML 1.2 accepts verbatim and which never needs context-dependent quoting; every other
+ * scalar goes through the dumper, whose text does not depend on the surrounding style. The caller
+ * parses the composed line before using it, so an unsupported scalar falls back to the canonical
+ * region.
  *
  * @param value - One scalar frontmatter value.
  * @returns The flow-safe representation, or `null`.
  */
 function flowScalar(value: unknown): string | null {
-  let wrapped: string;
+  if (typeof value === "string") {
+    const quoted = JSON.stringify(value);
+    return quoted.includes("\n") ? null : quoted;
+  }
+  let dumped: string;
   try {
-    wrapped = dump([value]).trim();
+    dumped = dump(value).trim();
   } catch {
     return null;
   }
-  if (!wrapped.startsWith("[") || !wrapped.endsWith("]")) return null;
-  const inner = wrapped.slice(1, -1).trim();
-  return inner.includes("\n") ? null : inner;
+  return dumped.includes("\n") ? null : dumped;
 }
 
 /**
@@ -1146,9 +1151,17 @@ function flowRegionLine(key: string | null, data: Record<string, unknown>): stri
   if (key === null || !Object.hasOwn(data, key)) return null;
   const value = normalizeDateOnly(data[key]);
   const flow = flowValue(value);
-  const flowKey = flowScalar(key);
-  if (flow === null || flowKey === null) return null;
-  const line = `${flowKey}: ${flow}`;
+  if (flow === null) return null;
+  // The region key stands at the start of its own line, so it keeps the dumper's block-context
+  // spelling; only the value sits inside a flow collection.
+  let dumpedKey: string;
+  try {
+    dumpedKey = dump(key).trim();
+  } catch {
+    return null;
+  }
+  if (dumpedKey.includes("\n")) return null;
+  const line = `${dumpedKey}: ${flow}`;
   const keyMatch = TOP_LEVEL_KEY_RE.exec(line);
   if (keyMatch?.[1] === undefined || canonicalYamlKey(keyMatch[1]) !== key) return null;
   let parsed: Record<string, unknown>;

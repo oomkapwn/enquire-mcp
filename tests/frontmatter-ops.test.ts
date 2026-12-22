@@ -369,14 +369,24 @@ describe("frontmatter_set", () => {
     expect(scalarAfter).toContain("# real comment");
     expect(scalarAfter).not.toMatch(/^# not a comment$/mu);
 
-    // A `#` that may or may not be a comment is REFUSED rather than guessed,
-    // and the refusal writes nothing.
-    const ambiguous = "---\n# keep\ntitle: 'Issue # 5'\n---\nBody.\n";
-    await fs.writeFile(path.join(root, "ambiguous-hash.md"), ambiguous);
-    await expect(frontmatterSet(v, { path: "ambiguous-hash.md", set: { status: "done" } })).rejects.toThrow(
-      /cannot be preserved verifiably/u
-    );
-    expect(await fs.readFile(path.join(root, "ambiguous-hash.md"), "utf8")).toBe(ambiguous);
+    // M-05 — a `#` inside a PROVABLY quoted scalar is CONTENT: the block parses as written and the
+    // parser ignores a comment, so removing the tail from that `#` can only stop the block parsing
+    // because the `#` never started a comment. The edit lands and keeps the value and the comment;
+    // the nested-element refusals above stay the negative control for a comment that really sits
+    // inside a collection.
+    const quotedHash = "---\n# keep\ntitle: 'Issue # 5'\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "quoted-hash.md"), quotedHash);
+    const quotedHashResult = await frontmatterSet(v, { path: "quoted-hash.md", set: { status: "done" } });
+    expect(quotedHashResult.changed_keys).toEqual(["+status"]);
+    const quotedHashReread = await frontmatterGet(v, { path: "quoted-hash.md" });
+    expect(quotedHashReread.frontmatter).toEqual({ title: "Issue # 5", status: "done" });
+    const quotedHashLines = frontmatterBlockLines(await fs.readFile(path.join(root, "quoted-hash.md"), "utf8"));
+    expect(fullLineCommentTexts(quotedHashLines)).toEqual(["# keep"]);
+    // A repeated ordinary edit keeps the value and the comment.
+    const quotedHashSecond = await frontmatterSet(v, { path: "quoted-hash.md", set: { status: "archived" } });
+    expect(quotedHashSecond.changed_keys).toEqual(["~status"]);
+    const quotedHashSecondReread = await frontmatterGet(v, { path: "quoted-hash.md" });
+    expect(quotedHashSecondReread.frontmatter).toEqual({ title: "Issue # 5", status: "archived" });
 
     // A1 — a key line whose RAW spelling differs from the parsed key (YAML separation before
     // the colon, node properties on the key) found no region in the canonical dump, so its
@@ -572,6 +582,47 @@ describe("frontmatter_set", () => {
         expect(String(refusal)).toMatch(/Refusing to rewrite frontmatter/u);
         expect(await fs.readFile(path.join(root, "nbsp-inline.md"), "utf8")).toBe(nbspInline);
       }
+    });
+    // M-01 — one physical `#` used to yield TWO candidates when the line was indented (the full-line
+    // candidate plus the same `#` again as a whitespace-preceded occurrence), so a block scalar of 33
+    // indented `#` lines exceeded the 64-classification ceiling. Each occurrence is classified once
+    // now, so 33 lines land; the ceiling itself is unchanged.
+    const indentedHashNote = (count: number): string => {
+      const lines = Array.from({ length: count }, (_, index) => `  # line ${index}`).join("\n");
+      return `---\nnote: |\n${lines}\nstatus: draft\n---\nBody.\n`;
+    };
+    await runCase(failures, "m01-indented-hashes-33.md", async () => {
+      await fs.writeFile(path.join(root, "m01-indented-hashes-33.md"), indentedHashNote(33));
+      const landed = await frontmatterSet(v, { path: "m01-indented-hashes-33.md", set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "m01-indented-hashes-33.md" });
+      expect(reread.frontmatter.status).toBe("done");
+      const note = reread.frontmatter.note;
+      expect(typeof note).toBe("string");
+      expect(String(note).split("\n").filter((line) => line.startsWith("# line ")).length).toBe(33);
+    });
+    // NEGATIVE control — the ceiling still refuses a block that really needs more than 64
+    // classifications (DI-11 stays open): 65 occurrences refuse and nothing is written.
+    await runCase(failures, "m01-indented-hashes-65.md", async () => {
+      const note = indentedHashNote(65);
+      await fs.writeFile(path.join(root, "m01-indented-hashes-65.md"), note);
+      await expect(frontmatterSet(v, { path: "m01-indented-hashes-65.md", set: { status: "done" } })).rejects.toThrow(
+        /too many comment-looking occurrences/u
+      );
+      expect(await fs.readFile(path.join(root, "m01-indented-hashes-65.md"), "utf8")).toBe(note);
+    });
+
+    // M-03 — a key line whose spelling carries an escape the canonical form does not decode resolves to
+    // one of the block's own keys for the LOADER, and nothing is attached to that line, so the edit
+    // lands: the membership refusal protects comment attachment only. The negative control is
+    // `key-escape.md` above, where the same spelling WITH a comment of its own still refuses.
+    await runCase(failures, "m03-escaped-key-content.md", async () => {
+      const note = '---\n"\\x74itle": draft\nnote: |\n  # data\nstatus: draft\n---\nBody.\n';
+      await fs.writeFile(path.join(root, "m03-escaped-key-content.md"), note);
+      const landed = await frontmatterSet(v, { path: "m03-escaped-key-content.md", set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      const reread = await frontmatterGet(v, { path: "m03-escaped-key-content.md" });
+      expect(reread.frontmatter).toEqual({ title: "draft", note: "# data\n", status: "done" });
     });
     expect(failures).toEqual([]);
   });
@@ -1153,6 +1204,65 @@ describe("frontmatter_set", () => {
       expect(fullLineCommentTexts(headerSecondLines)).toEqual(["# не звонить"]);
       const headerSecondAt = headerSecondLines.indexOf("# не звонить");
       expect(headerSecondAt).toBeGreaterThan(blockLineIndex(headerSecondLines, "status:"));
+    });
+    // M-02 — a comment that leads the NEXT key while the key above it carries a flow collection: the
+    // canonical dump expands that collection into continuation lines, and the next read would then
+    // attach the comment to the key ABOVE it. The rebuild keeps that region on one flow line, so the
+    // attachment survives the expansion and a following property addition. The negative controls are
+    // `trailing-after-content.md` and `compact-trailing.md` above, where a comment that follows
+    // CONTENT keeps the key above it.
+    const flowLead = "---\ntags: [project, idea]\n# note\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "m02-flow-lead.md", async () => {
+      await fs.writeFile(path.join(root, "m02-flow-lead.md"), flowLead);
+      const first = await frontmatterSet(v, { path: "m02-flow-lead.md", set: { status: "done" } });
+      expect(first.changed_keys).toEqual(["~status"]);
+      const firstLines = frontmatterBlockLines(await fs.readFile(path.join(root, "m02-flow-lead.md"), "utf8"));
+      const firstStatus = blockLineIndex(firstLines, "status:");
+      expect(firstLines[firstStatus - 1]?.trim()).toBe("# note");
+      const firstReread = await frontmatterGet(v, { path: "m02-flow-lead.md" });
+      expect(firstReread.frontmatter).toEqual({ tags: ["project", "idea"], status: "done" });
+      const second = await frontmatterSet(v, { path: "m02-flow-lead.md", set: { priority: 1 } });
+      expect(second.changed_keys).toEqual(["+priority"]);
+      const secondLines = frontmatterBlockLines(await fs.readFile(path.join(root, "m02-flow-lead.md"), "utf8"));
+      const secondStatus = blockLineIndex(secondLines, "status:");
+      expect(secondLines[secondStatus - 1]?.trim()).toBe("# note");
+      const secondReread = await frontmatterGet(v, { path: "m02-flow-lead.md" });
+      expect(secondReread.frontmatter).toEqual({ tags: ["project", "idea"], status: "done", priority: 1 });
+    });
+
+    // M-04 — a comment that trailed the LAST key of its block stays in the block footer when the edit
+    // appends a property: the next read must not turn it into the leading comment of the key the edit
+    // added (the owner's footer decision of 21.12.2026). The first case is the owner's own sequence:
+    // delete the first key, then add a property. The negative control is `deleted-lead.md` above,
+    // where a comment whose key is deleted still moves to the footer.
+    const footerNote = "---\n# не звонить\nprimary: Анна\nstatus: draft\n---\nBody.\n";
+    await runCase(failures, "m04-footer-append.md", async () => {
+      await fs.writeFile(path.join(root, "m04-footer-append.md"), footerNote);
+      const deleted = await frontmatterSet(v, { path: "m04-footer-append.md", set: { primary: null } });
+      expect(deleted.changed_keys).toEqual(["-primary"]);
+      const afterDelete = frontmatterBlockLines(await fs.readFile(path.join(root, "m04-footer-append.md"), "utf8"));
+      expect(afterDelete.indexOf("# не звонить")).toBeGreaterThan(blockLineIndex(afterDelete, "status:"));
+      const added = await frontmatterSet(v, { path: "m04-footer-append.md", set: { backup: "Борис" } });
+      expect(added.changed_keys).toEqual(["+backup"]);
+      const afterAdd = frontmatterBlockLines(await fs.readFile(path.join(root, "m04-footer-append.md"), "utf8"));
+      expect(fullLineCommentTexts(afterAdd)).toEqual(["# не звонить"]);
+      expect(afterAdd.indexOf("# не звонить")).toBeGreaterThan(blockLineIndex(afterAdd, "backup:"));
+      const reread = await frontmatterGet(v, { path: "m04-footer-append.md" });
+      expect(reread.frontmatter).toEqual({ status: "draft", backup: "Борис" });
+      const again = await frontmatterSet(v, { path: "m04-footer-append.md", set: { status: "done" } });
+      expect(again.changed_keys).toEqual(["~status"]);
+      const afterAgain = frontmatterBlockLines(await fs.readFile(path.join(root, "m04-footer-append.md"), "utf8"));
+      expect(afterAgain.indexOf("# не звонить")).toBeGreaterThan(blockLineIndex(afterAgain, "backup:"));
+    });
+    // The same shape without a deletion: a footer comment above an appended property stays in the footer.
+    const footerPlain = "---\nstatus: draft\n# footer\n---\nBody.\n";
+    await runCase(failures, "m04-footer-plain.md", async () => {
+      await fs.writeFile(path.join(root, "m04-footer-plain.md"), footerPlain);
+      const added = await frontmatterSet(v, { path: "m04-footer-plain.md", set: { priority: 1 } });
+      expect(added.changed_keys).toEqual(["+priority"]);
+      const lines = frontmatterBlockLines(await fs.readFile(path.join(root, "m04-footer-plain.md"), "utf8"));
+      expect(fullLineCommentTexts(lines)).toEqual(["# footer"]);
+      expect(lines.indexOf("# footer")).toBeGreaterThan(blockLineIndex(lines, "priority:"));
     });
     expect(failures).toEqual([]);
   });

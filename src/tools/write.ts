@@ -5,7 +5,7 @@ import {
   hasUnterminatedFrontmatterBlock,
   parseFrontmatter,
   stringifyFrontmatter,
-  stringifyFrontmatterPreservingComments
+  stringifyFrontmatterPreservingUntouchedKeys
 } from "../frontmatter.js";
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
 import { parseNote, type Wikilink } from "../parser.js";
@@ -1112,29 +1112,27 @@ export interface FrontmatterSetArgs {
 }
 
 /**
- * Atomic YAML frontmatter mutation — set, update, or delete keys via a
- * `parseFrontmatter`∘`stringifyFrontmatter` round-trip (js-yaml@5).
+ * Atomic YAML frontmatter mutation — set, update, or delete keys, rebuilt over the note's own block
+ * (js-yaml@5).
  *
  * Replaces the error-prone "find/replace YAML text" pattern. Parses the
- * frontmatter, applies the diff, re-serializes via js-yaml (so date-like
- * strings, multi-line values, pipe-containing strings, etc. stay correct).
+ * frontmatter, applies the diff, and re-serializes ONLY the keys the diff changes (so date-like
+ * strings, multi-line values, pipe-containing strings, etc. stay correct), while every key the diff
+ * does not change keeps the lines the author wrote.
  * Reports per-key change markers in `changed_keys`: `"+key"` for added,
  * `"~key"` for updated, `"-key"` for deleted. No-op writes (every value
  * already matches) are skipped — the response still reports the empty diff.
  * WRITE TOOL — only registered with `--enable-write`.
  *
- * L4-07 — a canonical dump drops every author comment, so a note whose
- * frontmatter block carries comments is rebuilt by
- * `stringifyFrontmatterPreservingComments`, which keeps the same canonical data
- * and re-attaches the block's real comments in the FORM they had: a comment on
- * a key's own line stays on that line (FM-02). When those comments cannot be
- * preserved verifiably — a comment attached to a nested element, a key line the
- * block's own keys do not resolve, a line that declares one of the block's keys
- * in a spelling the recognizer cannot resolve while the block carries a real
- * comment (FM-01), a key line whose spelling resolves to a key the canonical
- * form does not name while a comment is attached to that line (D-73), or a
- * rebuild its own re-read would change — the edit is REFUSED and nothing is
- * written.
+ * A1-01 / GLM-01 / M4-NEW-01 — an untouched key keeps its own lines: an integer beyond 2^53 keeps its
+ * digits, a numeric scalar keeps its spelling, and YAML anchors and aliases keep the link between
+ * them. L4-07 — a comment that belongs to an untouched key is preserved with it, whatever its
+ * position; around a key the edit changes, a comment that leads it stays above it, a comment on its
+ * own line stays on that line (FM-02), a comment that trails it stays below it, and a comment whose
+ * key the edit deletes moves to the block footer. When the block cannot be rebuilt verifiably — a
+ * comment sits inside a key the edit changes, a key the edit changes or deletes has no key line the
+ * rebuild can resolve (FM-01, D-73), a neighbouring comment would come back attached to another key,
+ * or the rebuild its own re-read would change — the edit is REFUSED and nothing is written.
  *
  * DI-01 / DI-05 — the document this tool is about to write must read back as
  * the body it read and the frontmatter it reports. A body that opens a
@@ -1156,8 +1154,8 @@ export interface FrontmatterSetArgs {
  *   that was read, and writing it would land on a different file, so it is
  *   refused — the note's frontmatter block is never closed (the rest of
  *   the file would be replaced by the new block, so the edit is refused) —
- *   the block's comments cannot be preserved verifiably (L4-07, FM-01…FM-04 —
- *   nothing is written) — the rewritten note would not read back as the body
+ *   the block cannot be rebuilt without losing text the author wrote (A1-01 / GLM-01 / M4-NEW-01,
+ *   L4-07, FM-01…FM-04 — nothing is written) — the rewritten note would not read back as the body
  *   and the frontmatter this operation reports (DI-01 / DI-05 — nothing is
  *   written) — or the note changed on disk after this operation read it, or is
  *   no longer valid UTF-8: the whole document is rewritten from the content
@@ -1268,15 +1266,11 @@ export async function frontmatterSet(
   if (changed.length === 0 || args.dry_run === true) {
     return { path: target.relPath, changed_keys: changed, before, after, dry_run: args.dry_run === true };
   }
-  // Round-trip via the shared frontmatter serializer — same writer pattern as createNote.
-  // L4-07 — the canonical dump drops every author comment, so a block that carries
-  // comments is rebuilt by the comment-preserving serializer instead. It returns
-  // `null` for a block without comments (the canonical writer below stays
-  // authoritative there) and THROWS when the comments cannot be preserved
-  // verifiably, so that refusal writes nothing.
-  let newDoc =
-    stringifyFrontmatterPreservingComments(note.content, note.parsed.body, after) ??
-    stringifyFrontmatter(note.parsed.body, after);
+  // A1-01 / GLM-01 / M4-NEW-01 — the block is rebuilt from the bytes the author wrote: every key this
+  // edit does not change keeps its own lines (anchors, aliases, numeric spelling, comments), and only
+  // the keys the edit changes are re-serialized. The rebuild THROWS when that preservation is
+  // impossible or cannot be verified, so that refusal writes nothing.
+  let newDoc = stringifyFrontmatterPreservingUntouchedKeys(note.content, note.parsed.body, after);
   // v3.10.0-rc.48 (roundtrip-serialization-fidelity) — `stringifyFrontmatter` always
   // appends a trailing "\n" to the body (the behavior ported from gray-matter). The parser's `.body`
   // faithfully preserves the original body's trailing-newline state, so if the body had NO

@@ -17,7 +17,7 @@
 *Gemessen: Der BGE-Cross-Encoder-Reranker bringt **+15.5 NDCG@10 / +24.7 MRR** gegenüber reinem Hybrid auf einer [reproduzierbaren 60-Abfragen-Ablation](./docs/benchmarks.md) — der vollständige moderne IR-Stack, der das von **Ihnen** geschriebene Markdown zurückholt (zitiert, editierbar), niemals eine Cloud-Paraphrase.*
 
 [![CI](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/oomkapwn/enquire-mcp/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-2386%20contracts-brightgreen.svg)](#️-vertrauen)
+[![tests](https://img.shields.io/badge/tests-2394%20contracts-brightgreen.svg)](#️-vertrauen)
 [![stable](https://img.shields.io/badge/v4.0.x-stable-brightgreen.svg)](./STABILITY.md)
 [![release](https://img.shields.io/badge/release-GitHub%20Releases-brightgreen.svg)](https://github.com/oomkapwn/enquire-mcp/releases)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-8A2BE2.svg)](https://modelcontextprotocol.io/)
@@ -55,7 +55,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis**. E
 > 3. **Keine von enquire initiierten ausgehenden Netzwerkaufrufe während `serve`.** Das q8-Embedding-Modell läuft **auf Ihrem Rechner** und indexiert das von **Ihnen** geschriebene Markdown — deshalb ist es ein expliziter einmaliger lokaler Download (~118 MB), kein Cloud-API-Schlüssel. Inhalte werden nur an den verbundenen MCP-Client zurückgegeben; dessen oder eines Tunnels Umgang mit den Daten ist dessen eigene Vertrauensgrenze ([erzwungen](./SECURITY.md), nicht nur angestrebt).
 > 4. **Frischebewusster Abruf.** Jeder Treffer meldet, wie alt die Notiz ist; das optionale Reranking nach Aktualität erlaubt es einem Agenten, frisches Wissen zu bevorzugen und veraltete Fakten zur erneuten Überprüfung zu markieren — die vergessensbewusste Front, aufgebaut auf der `mtime`, die Ihre Dateien bereits besitzen.
 
-**47 Tools · 19 MCP-Prompts · 2386+ Unit-Tests · 50+ Sprachen · v4.0.x stable · semver-gebunden · MIT · ausschließlich über GitHub Releases.**
+**47 Tools · 19 MCP-Prompts · 2394+ Unit-Tests · 50+ Sprachen · v4.0.x stable · semver-gebunden · MIT · ausschließlich über GitHub Releases.**
 
 ---
 
@@ -74,7 +74,7 @@ Ihr Obsidian-Vault wird zum **persistenten, abfragbaren Langzeitgedächtnis**. E
 | **Die gesamte Obsidian-Wissensoberfläche** | ✅ Markdown, Wikilinks, Frontmatter, Canvas, Bases, PDF und OCR |
 | **Agentischer Abruf für schwierige Fragen** | ✅ HyDE, Unterfragenzerlegung, Context Packs, GraphRAG-light und 19 MCP-Prompts |
 | **Skalierung ohne Kontrollverlust** | ✅ HNSW-Live-Updates, Persistenz, adaptives Refill und int8-Quantisierung |
-| **Produktionsvertrauen** | ✅ Standardmäßig read-only, Privacy-Filter, authentifiziertes HTTP, Semver-Verträge, 2386 Tests, 13 Release-Gates und 8 prüfbare GitHub-Release-Assets ab dem nächsten Release |
+| **Produktionsvertrauen** | ✅ Standardmäßig read-only, Privacy-Filter, authentifiziertes HTTP, Semver-Verträge, 2394 Tests, 13 Release-Gates und 8 prüfbare GitHub-Release-Assets ab dem nächsten Release |
 
 **Ein Vault. Ihre Agenten. Der vollständige Stack. Kein Cloud-Lock-in.**
 
@@ -289,7 +289,7 @@ Plus 3 MCP-Ressourcen (`obsidian://vault/info`, `obsidian://note/{path}`, `obsid
 | **HTTP-Transport** | Bearer-Auth (konstantzeitiges SHA-256 + `timingSafeEqual`), Rate-Limit pro Token, striktes CORS |
 | **Frontmatter** | `js-yaml@5` `load` (YAML-1.2-Core-Schema, standardmäßig sicher) — keine Code-Ausführung |
 | **Cache- + Indexdateien** | Enquire setzt für vertrauliche Dateien nach Möglichkeit `0600`, sofern POSIX-Modi unterstützt werden; ein von Enquire erstelltes Elternverzeichnis startet mit `0700`, ein vorhandenes/benutzerdefiniertes bleibt vom Betreiber verwaltet |
-| **2386 Unit-Tests · 13 release-erforderliche CI-Checks · alle 13 aktuell branch-geschützt** | Aktuell verifizierte Release-Posture; die operativen Details sind unten fixiert. |
+| **2394 Unit-Tests · 13 release-erforderliche CI-Checks · alle 13 aktuell branch-geschützt** | Aktuell verifizierte Release-Posture; die operativen Details sind unten fixiert. |
 | **CI** | `release.yml` zählt direkt **13 Release-Gates** auf, die alle auf jedem PR laufen: `lint`, `test (22)`, `test (24)`, `smoke`, `audit`, `coverage`, `version-consistency`, `docs`, `oia`, `protocol-conformance`, `package-consumer`, `mcpb-basic` und `docker`. Der gepinnte Windows-Hostile-Filesystem-Job `test-windows` ist ein zusätzlicher benannter Check-Run, der transitiv als blockierende Voraussetzung von `smoke` erzwungen wird. Die Branch-Protection erzwingt jetzt alle **13** davon (Branch-Protection-Snapshot live verifiziert am 2026-08-21). `test-macos` ist der einzige beratende Job mit `continue-on-error`. Das `docker`-Gate baut das Image und führt begrenzte CLI- und MCP-Introspektionsproben aus; CodeQL führt über das [GitHub Default Setup](https://docs.github.com/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-default-setup-for-code-scanning) zwei getrennte ungeschützte Analysen aus. Vor der Veröffentlichung des GitHub Releases prüft `release.yml` die 13 direkt aufgezählten Gates auf dem getaggten SHA erneut. |
 | **Coverage** | Zeilen ≥86 % · Statements ≥82 % · Funktionen ≥75 % · Branches ≥74 % (abgesichert) |
 | **Releases** | Ein GitHub Release pro Tag · semver · 8 veröffentlichte Assets pro Release ab dem nächsten Release (MCPB-Basic-Bundle und vollständiges Verteilungsarchiv, jeweils mit Prüfsumme, dazu Inhaltsmanifest, SBOM, Drittanbieter-Lizenzen und Build-/Release-Herkunftsprotokoll) |
@@ -330,7 +330,7 @@ Kanal: nur GitHub Releases — jeder Tag veröffentlicht ab dem nächsten Releas
 ```bash
 git clone https://github.com/oomkapwn/enquire-mcp.git
 cd enquire-mcp && npm install
-npm test       # vollständige Suite (2386 Tests)
+npm test       # vollständige Suite (2394 Tests)
 npm run lint   # null Warnungen
 npm run build  # tsc → dist/
 ```

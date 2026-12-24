@@ -28,7 +28,8 @@ import { defaultIndexFile, type TokenizeMode } from "./fts5.js";
 import { buildPrivacyArgs, CONFIG_TIERS, type ConfigTier, isConfigTier, shellQuote } from "./mcp-config.js";
 import { assertEmbedDbFilePath, assertFtsIndexFilePath } from "./persistence-path.js";
 import { EMBED_DB_SCHEMA_VERSION, FTS_SCHEMA_VERSION } from "./schema-contract.js";
-import { Vault } from "./vault.js";
+import { compileGlob, Vault } from "./vault.js";
+import { toVaultSlashPath } from "./vault-path-policy.js";
 import { watcherActivationGuardPath } from "./watcher-activation-guard.js";
 
 /** Severity buckets surfaced in the diagnostic UI. */
@@ -994,6 +995,79 @@ export interface RunDoctorOptions {
 }
 
 /**
+ * Report whether every configured privacy pattern matches at least one markdown note.
+ *
+ * post-4.0.0 (M4-01 / GLM-02) — a privacy pattern that matches nothing excludes nothing
+ * (`--exclude-glob`) or admits nothing (`--read-paths`), and the usual causes are a typo,
+ * a case difference or a Unicode-form mismatch. The check enumerates the vault WITHOUT
+ * the user filters — a second {@link Vault} instance, so the hidden/reserved path policy
+ * still applies — and tests each configured pattern with the same {@link compileGlob}
+ * matcher the runtime uses. It is advisory: it never changes `ready`, and it is not
+ * emitted at all when no privacy filter is configured.
+ *
+ * @param vaultRoot - Vault path exactly as the caller supplied it.
+ * @param excludeGlobs - Configured `--exclude-glob` denylist patterns.
+ * @param readPaths - Configured `--read-paths` allowlist patterns.
+ * @returns One advisory check: `ok`, `warn` naming the patterns that match no note, or
+ *   `unverified` when the unfiltered inventory does not fit the bounded listing envelope.
+ */
+async function privacyPatternCoverageCheck(
+  vaultRoot: string,
+  excludeGlobs: readonly string[],
+  readPaths: readonly string[]
+): Promise<DoctorCheck> {
+  const id = "privacy:unmatched-patterns";
+  const label = "Privacy patterns match at least one note";
+  let notePaths: string[];
+  try {
+    const unfiltered = new Vault(vaultRoot);
+    await unfiltered.ensureExists();
+    const entries = await unfiltered.listMarkdown();
+    notePaths = entries.map((entry) => toVaultSlashPath(entry.relPath));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      id,
+      label,
+      status: "unverified",
+      required: false,
+      detail: `pattern coverage could not be verified against the unfiltered markdown inventory: ${msg}`,
+      hint: "Re-run doctor once the vault inventory fits the bounded listing envelope"
+    };
+  }
+  const unmatched: string[] = [];
+  for (const [flag, patterns] of [
+    ["--exclude-glob", excludeGlobs],
+    ["--read-paths", readPaths]
+  ] as const) {
+    for (const pattern of patterns) {
+      if (pattern.trim().length === 0) continue;
+      const matcher = compileGlob(pattern);
+      if (!notePaths.some((notePath) => matcher.test(notePath))) {
+        unmatched.push(`${flag} ${JSON.stringify(pattern)}`);
+      }
+    }
+  }
+  if (unmatched.length === 0) {
+    return {
+      id,
+      label,
+      status: "ok",
+      required: false,
+      detail: `every configured privacy pattern matches at least one of ${notePaths.length} markdown note(s)`
+    };
+  }
+  return {
+    id,
+    label,
+    status: "warn",
+    required: false,
+    detail: `no markdown note matches: ${unmatched.join(", ")}`,
+    hint: "Check it for a typo, a case difference or a Unicode-form mismatch (NFC vs NFD)"
+  };
+}
+
+/**
  * Run all the diagnostic checks. Pure data — caller decides how to
  * render (CLI banner, JSON, MCP tool response).
  *
@@ -1106,6 +1180,14 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorResult> {
       detail: msg,
       hint: "Check the path exists and is a directory"
     });
+  }
+
+  // post-4.0.0 (M4-01 / GLM-02) — advisory coverage check for privacy patterns that match
+  // no note. It runs only for a valid, active filter configuration on a readable vault: an
+  // invalid configuration already produced the `privacy` error above, and this check must
+  // not enumerate vault content in that case.
+  if (privacyActive && privacyConfigValid && vaultExists) {
+    checks.push(await privacyPatternCoverageCheck(opts.vault, opts.excludeGlobs ?? [], opts.readPaths ?? []));
   }
 
   // Every serve path checks the default embedding database even when the

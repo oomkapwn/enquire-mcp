@@ -171,6 +171,38 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
       write.mockRestore();
     }
     expect(await fs.readFile(file, "utf8")).toBe(original);
+    // An entry the rebuild cannot resolve bounds the region above it, so a key BEFORE it can still be
+    // changed or deleted without touching it.
+    const neighbour = '---\na: 1\n"z:code": A\nstatus: draft\n---\nBody.\n';
+    const neighbourFile = path.join(root, "opaque-neighbour.md");
+    await fs.writeFile(neighbourFile, neighbour);
+    const landed = await frontmatterSet(v, { path: "opaque-neighbour.md", set: { a: 2 } });
+    expect(landed.changed_keys).toEqual(["~a"]);
+    expect(await fs.readFile(neighbourFile, "utf8")).toBe(neighbour.replace("a: 1", "a: 2"));
+    const removed = await frontmatterSet(v, { path: "opaque-neighbour.md", set: { a: null } });
+    expect(removed.changed_keys).toEqual(["-a"]);
+    expect(await fs.readFile(neighbourFile, "utf8")).toBe('---\n"z:code": A\nstatus: draft\n---\nBody.\n');
+    // A comment above such an entry belongs to that entry, so deleting the key below it keeps it there.
+    const headerNote = '---\n# comment for zcode\n"z:code": A\ntitle: draft\n---\nBody.\n';
+    const headerFile = path.join(root, "opaque-header.md");
+    await fs.writeFile(headerFile, headerNote);
+    const headerEdit = await frontmatterSet(v, { path: "opaque-header.md", set: { title: null } });
+    expect(headerEdit.changed_keys).toEqual(["-title"]);
+    expect(await fs.readFile(headerFile, "utf8")).toBe('---\n# comment for zcode\n"z:code": A\n---\nBody.\n');
+    // A comment that leads a DELETED key moves to the footer even when such an entry sits above it, and
+    // an appended key lands before that footer.
+    const orphanNote = '---\na: 1\n"z:code": A\n# c\nb: 2\n---\nBody.\n';
+    const orphanFile = path.join(root, "opaque-orphan.md");
+    await fs.writeFile(orphanFile, orphanNote);
+    const orphanEdit = await frontmatterSet(v, { path: "opaque-orphan.md", set: { b: null, c: 1 } });
+    expect(orphanEdit.changed_keys).toEqual(["-b", "+c"]);
+    expect(await fs.readFile(orphanFile, "utf8")).toBe('---\na: 1\n"z:code": A\nc: 1\n# c\n---\nBody.\n');
+    // A block whose only entry is such an entry still takes an appended key before its footer comment.
+    const onlyOpaque = '---\n"z:code": A\n# footer\n---\nBody.\n';
+    const onlyOpaqueFile = path.join(root, "opaque-only.md");
+    await fs.writeFile(onlyOpaqueFile, onlyOpaque);
+    await frontmatterSet(v, { path: "opaque-only.md", set: { status: "x" } });
+    expect(await fs.readFile(onlyOpaqueFile, "utf8")).toBe('---\n"z:code": A\nstatus: x\n# footer\n---\nBody.\n');
   });
 
   it("POSITIVE control — an ordinary edit lands and every other key reads back unchanged", async () => {
@@ -186,6 +218,15 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     expect(after).toBe("---\nstatus: published\ntags: [project, idea]\n---\n\nDraft body.\n");
     const reread = await frontmatterGet(v, { path: "draft.md" });
     expect(reread.frontmatter).toEqual({ status: "published", tags: ["project", "idea"] });
+    // A changed LAST key may change shape while a footer comment stays in the footer: nothing follows
+    // the comment, so no attachment can flip.
+    const shrink = "---\npeople:\n  - Анна\n# footer\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "shrink-last.md"), shrink);
+    const shrunk = await frontmatterSet(v, { path: "shrink-last.md", set: { people: "Вера" } });
+    expect(shrunk.changed_keys).toEqual(["~people"]);
+    expect(await fs.readFile(path.join(root, "shrink-last.md"), "utf8")).toBe(
+      "---\npeople: Вера\n# footer\n---\nBody.\n"
+    );
   });
 
   it("NEGATIVE control — an untouched block scalar above the classifier ceiling still lands", async () => {

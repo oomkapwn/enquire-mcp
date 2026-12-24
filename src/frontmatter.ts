@@ -1118,7 +1118,7 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
         // they are already moving to the footer or nothing follows this entry at all.
         const hasFollowingEntry =
           appendedKeys.length > 0 || regions.slice(index + 1).some((candidate) => !isDeleted(candidate.key));
-        if (tailComments && !tailOrphans && hasFollowingEntry && continued !== (replacement.length > 1)) {
+        if (tailComments && !tailOrphans && hasFollowingEntry && continued !== replacement.length > 1) {
           const flow = !continued && replacement.length > 1 ? flowRegionLine(key, data) : null;
           if (flow === null) throw new Error(reattachedCommentError(key));
           replacement.splice(0, replacement.length, keyComment === undefined ? flow : `${flow} ${keyComment.text}`);

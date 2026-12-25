@@ -183,6 +183,14 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     const closingDeleted = frontmatterSet(v, { path: "nested-comment-closing.md", set: { people: null } });
     await expect(closingDeleted).rejects.toThrow(/attached to a nested element/u);
     expect(await fs.readFile(closingFile, "utf8")).toBe(closing);
+    // The other outcome of the attachment protection: a value that continues below the key line and
+    // shrinks to one line would move a comment that trails it onto the key below, so the edit refuses.
+    const shrinkTail = "---\npeople:\n  - Анна\n# tail\ntitle: x\n---\nBody.\n";
+    const shrinkTailFile = path.join(root, "shrink-tail.md");
+    await fs.writeFile(shrinkTailFile, shrinkTail);
+    const shrinkRefused = frontmatterSet(v, { path: "shrink-tail.md", set: { people: "Вера" } });
+    await expect(shrinkRefused).rejects.toThrow(/would come back attached to another key/u);
+    expect(await fs.readFile(shrinkTailFile, "utf8")).toBe(shrinkTail);
   });
 
   it("refuses when a key this edit changes has no key line the rebuild can resolve", async () => {
@@ -289,6 +297,42 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     const tailDeleted = await frontmatterSet(v, { path: "tail-note.md", set: { status: null } });
     expect(tailDeleted.changed_keys).toEqual(["-status"]);
     expect(await fs.readFile(tailNoteFile, "utf8")).toBe("---\n  # n\ntitle: x\n---\nBody.\n");
+    // A shape change of a value the key line completes keeps a comment that follows it when NOTHING
+    // follows the key: the comment lands inside the new multi-line value, and the data and the fixed
+    // point stay correct.
+    const lastKey = "---\nstatus: draft\n  # n\n---\nBody.\n";
+    const lastKeyFile = path.join(root, "last-key-shape.md");
+    await fs.writeFile(lastKeyFile, lastKey);
+    const lastKeyChanged = await frontmatterSet(v, { path: "last-key-shape.md", set: { status: ["a", "b"] } });
+    expect(lastKeyChanged.changed_keys).toEqual(["~status"]);
+    expect(await fs.readFile(lastKeyFile, "utf8")).toBe("---\nstatus:\n  - a\n  - b\n  # n\n---\nBody.\n");
+    const lastKeyReread = await frontmatterGet(v, { path: "last-key-shape.md" });
+    expect(lastKeyReread.frontmatter).toEqual({ status: ["a", "b"] });
+    // The same holds for the delete of that key, and when the edit deletes every key below it.
+    const lastKeyDelete = "---\nstatus: draft\n  # n\n---\nBody.\n";
+    const lastKeyDeleteFile = path.join(root, "last-key-delete.md");
+    await fs.writeFile(lastKeyDeleteFile, lastKeyDelete);
+    const lastKeyDeleted = await frontmatterSet(v, { path: "last-key-delete.md", set: { status: null } });
+    expect(lastKeyDeleted.changed_keys).toEqual(["-status"]);
+    expect(await fs.readFile(lastKeyDeleteFile, "utf8")).toBe("---\n  # n\n---\nBody.\n");
+    const tailSet = { status: ["a", "b"], title: null };
+    const tailAfterDelete = "---\nstatus: draft\n  # n\ntitle: x\n---\nBody.\n";
+    const tailAfterDeleteFile = path.join(root, "tail-after-delete.md");
+    await fs.writeFile(tailAfterDeleteFile, tailAfterDelete);
+    const tailBoth = await frontmatterSet(v, { path: "tail-after-delete.md", set: tailSet });
+    expect(tailBoth.changed_keys).toEqual(["~status", "-title"]);
+    expect(await fs.readFile(tailAfterDeleteFile, "utf8")).toBe("---\nstatus:\n  - a\n  - b\n  # n\n---\nBody.\n");
+    // With a key BELOW it the same shape change cannot leave the comment where it was: the region is
+    // collapsed into one flow line, so the comment keeps leading the next key.
+    const flowTail = "---\nstatus: draft\n# tail\ntitle: x\n---\nBody.\n";
+    const flowTailFile = path.join(root, "flow-tail.md");
+    await fs.writeFile(flowTailFile, flowTail);
+    const flowChanged = await frontmatterSet(v, { path: "flow-tail.md", set: { status: ["a", "b"] } });
+    expect(flowChanged.changed_keys).toEqual(["~status"]);
+    const flowExpected = '---\nstatus: ["a", "b"]\n# tail\ntitle: x\n---\nBody.\n';
+    expect(await fs.readFile(flowTailFile, "utf8")).toBe(flowExpected);
+    const flowReread = await frontmatterGet(v, { path: "flow-tail.md" });
+    expect(flowReread.frontmatter).toEqual({ status: ["a", "b"], title: "x" });
   });
 
   it("NEGATIVE control — an untouched block scalar above the classifier ceiling still lands", async () => {

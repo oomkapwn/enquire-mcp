@@ -1112,9 +1112,12 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
       for (let line = region.keyLine + 1; line < region.valueEnd; line += 1) {
         if (realByLine.has(line)) throw new Error(nestedValueCommentError(lines[line]?.text ?? ""));
       }
+      // A comment that closes a value which CONTINUES below the key line sits inside that value, so
+      // replacing the value would move it. A comment that follows a value the key line completes is
+      // outside it: it stays in place, and only a shape change can move it (the attachment check below).
       for (let line = region.valueEnd; line < region.end; line += 1) {
         const candidate = realByLine.get(line);
-        if (candidate?.at === -1 && isNestedCommentLine(lines[line]?.text ?? "")) {
+        if (continued && candidate?.at === -1 && isNestedCommentLine(lines[line]?.text ?? "")) {
           throw new Error(nestedValueCommentError(lines[line]?.text ?? ""));
         }
       }
@@ -1254,10 +1257,12 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  * the block footer.
  *
  * A comment that belongs to a key this edit does not change is preserved with that key, and a key the
- * edit keeps verbatim is never classified, so no ceiling bounds what an untouched key may contain. A
- * comment inside a key this edit changes cannot be preserved — one that closes the value included —
- * so the edit is refused before any write; a comment on the changed key's own line stays on that line,
- * and a comment whose key this edit deletes moves to the block footer in source order.
+ * edit keeps verbatim is never classified, so no classification ceiling bounds what an untouched key
+ * may contain. A comment inside a key this edit changes cannot be preserved — one that closes a value
+ * continuing below the key line included — so the edit is refused before any write; a comment on the
+ * changed key's own line stays on that line, a comment that follows a value the key line completes
+ * stays where it is, and a comment whose key this edit deletes moves to the block footer in source
+ * order.
  *
  * A top-level entry written in a spelling this rebuild cannot resolve to one of the block's keys (a
  * quoted key that contains a colon, an explicit `? key`) bounds the region above it and is never
@@ -1277,8 +1282,8 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  *   opens no frontmatter block (there is nothing to preserve).
  * @throws {Error} When the block is never closed or is not a YAML mapping, when a key this edit changes
  *   or deletes has no key line the rebuild can resolve, when a comment sits inside a key this edit
- *   changes (including one that closes its value), when a neighbouring comment would come back
- *   attached to another entry, when a key this edit changes needs more than
+ *   changes (including one that closes a value continuing below the key line), when a neighbouring
+ *   comment would come back attached to another entry, when a key this edit changes needs more than
  *   {@link MAX_CLASSIFIED_COMMENTS} classifications or its block is longer than
  *   {@link MAX_COMMENT_BLOCK_CHARS} characters, or when the rebuilt document fails verification.
  * @example

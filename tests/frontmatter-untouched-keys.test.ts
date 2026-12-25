@@ -278,6 +278,17 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     const indentedDelete = await frontmatterSet(v, { path: "indented-root.md", set: { a: null } });
     expect(indentedDelete.changed_keys).toEqual(["-a"]);
     expect(await fs.readFile(indentedFile, "utf8")).toBe("---\n  b: 2\n  c: 3\n---\nBody.\n");
+    // A comment that follows a value the key line COMPLETES is outside that value, so an ordinary
+    // change or delete keeps it in place instead of refusing.
+    const tailNote = "---\nstatus: draft\n  # n\ntitle: x\n---\nBody.\n";
+    const tailNoteFile = path.join(root, "tail-note.md");
+    await fs.writeFile(tailNoteFile, tailNote);
+    const tailChanged = await frontmatterSet(v, { path: "tail-note.md", set: { status: "done" } });
+    expect(tailChanged.changed_keys).toEqual(["~status"]);
+    expect(await fs.readFile(tailNoteFile, "utf8")).toBe("---\nstatus: done\n  # n\ntitle: x\n---\nBody.\n");
+    const tailDeleted = await frontmatterSet(v, { path: "tail-note.md", set: { status: null } });
+    expect(tailDeleted.changed_keys).toEqual(["-status"]);
+    expect(await fs.readFile(tailNoteFile, "utf8")).toBe("---\n  # n\ntitle: x\n---\nBody.\n");
   });
 
   it("NEGATIVE control — an untouched block scalar above the classifier ceiling still lands", async () => {

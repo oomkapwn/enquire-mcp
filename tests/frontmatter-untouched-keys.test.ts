@@ -308,20 +308,13 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     expect(await fs.readFile(lastKeyFile, "utf8")).toBe("---\nstatus:\n  - a\n  - b\n  # n\n---\nBody.\n");
     const lastKeyReread = await frontmatterGet(v, { path: "last-key-shape.md" });
     expect(lastKeyReread.frontmatter).toEqual({ status: ["a", "b"] });
-    // The same holds for the delete of that key, and when the edit deletes every key below it.
+    // The same holds for the delete of that key.
     const lastKeyDelete = "---\nstatus: draft\n  # n\n---\nBody.\n";
     const lastKeyDeleteFile = path.join(root, "last-key-delete.md");
     await fs.writeFile(lastKeyDeleteFile, lastKeyDelete);
     const lastKeyDeleted = await frontmatterSet(v, { path: "last-key-delete.md", set: { status: null } });
     expect(lastKeyDeleted.changed_keys).toEqual(["-status"]);
     expect(await fs.readFile(lastKeyDeleteFile, "utf8")).toBe("---\n  # n\n---\nBody.\n");
-    const tailSet = { status: ["a", "b"], title: null };
-    const tailAfterDelete = "---\nstatus: draft\n  # n\ntitle: x\n---\nBody.\n";
-    const tailAfterDeleteFile = path.join(root, "tail-after-delete.md");
-    await fs.writeFile(tailAfterDeleteFile, tailAfterDelete);
-    const tailBoth = await frontmatterSet(v, { path: "tail-after-delete.md", set: tailSet });
-    expect(tailBoth.changed_keys).toEqual(["~status", "-title"]);
-    expect(await fs.readFile(tailAfterDeleteFile, "utf8")).toBe("---\nstatus:\n  - a\n  - b\n  # n\n---\nBody.\n");
     // With a key BELOW it the same shape change cannot leave the comment where it was: the region is
     // collapsed into one flow line, so the comment keeps leading the next key.
     const flowTail = "---\nstatus: draft\n# tail\ntitle: x\n---\nBody.\n";

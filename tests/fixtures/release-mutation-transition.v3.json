@@ -34,7 +34,7 @@
       "reason": "reviewed source bytes changed while catalogue identity stayed fixed",
       "witness": {
         "from": "sha256:5b0eff418ec0c12fb950512904762ca5afc9c71c8c09968325c2c08fddbf94de",
-        "to": "sha256:cdfc09399ed10e0273bd903cb56960d0475e9054369f7fa7a3e75bb031b28a02"
+        "to": "sha256:a633b855e9ddf10761d08915be804314756252612876d6a57adc68f0a91549d7"
       }
     },
     {

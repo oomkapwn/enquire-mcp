@@ -502,9 +502,8 @@ describe("frontmatter_set", () => {
 
     // FM-04 (D-73) — a key spelling whose escape the canonical form does not decode (`"\x74itle"`,
     // which the loader reads as `title`) next to the LITERAL spelling of the same characters
-    // (`'\x74itle'`) satisfies the membership check for BOTH lines, so the comment on the escaped
-    // line would be re-attached to the literal key and land in the block footer once that key is
-    // deleted while `title` survives. The rewrite refuses before writing anything.
+    // (`'\x74itle'`): deleting the literal key removes the anchor the escaped line's alias points at,
+    // so that untouched line cannot be kept and the rewrite refuses before writing anything.
     const fm04EscapeCollision =
       "---\n'\\x74itle': &name Анна\n\"\\x74itle\": *name # keep\nstatus: draft\n---\nBody.\n";
     const fm04EscapeSet = { "\\x74itle": null, status: "done" };
@@ -629,8 +628,9 @@ describe("frontmatter_set", () => {
 
     // M-03 — a key line whose spelling carries an escape the canonical form does not decode resolves to
     // one of the block's own keys for the LOADER, and nothing is attached to that line, so the edit
-    // lands: the membership refusal protects comment attachment only. The negative control is
-    // `key-escape.md` above, where the same spelling WITH a comment of its own still refuses.
+    // lands: the membership refusal protects comment attachment only. The neighbouring control is
+    // `key-escape.md` above, where the same spelling WITH a comment of its own lands as well, because
+    // the key this edit does not change keeps its own line.
     await runCase(failures, "m03-escaped-key-content.md", async () => {
       const note = '---\n"\\x74itle": draft\nnote: |\n  # data\nstatus: draft\n---\nBody.\n';
       await fs.writeFile(path.join(root, "m03-escaped-key-content.md"), note);

@@ -120,6 +120,24 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     expect(result.changed_keys).toEqual(["+status"]);
     const after = await fs.readFile(path.join(root, "append.md"), "utf8");
     expect(after).toBe("---\nid: 1234567890123456789\nstatus: done\n# footer\n---\nBody.\n");
+    // An untouched key that ends with a NESTED comment keeps that comment inside its own block: the
+    // appended key goes after it, never between the value and the comment that describes it.
+    const nestedTail = "---\npeople:\n  - Анна\n  # note\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "append-nested-tail.md"), nestedTail);
+    await frontmatterSet(v, { path: "append-nested-tail.md", set: { status: "done" } });
+    expect(await fs.readFile(path.join(root, "append-nested-tail.md"), "utf8")).toBe(
+      "---\npeople:\n  - Анна\n  # note\nstatus: done\n---\nBody.\n"
+    );
+    // A `|+` scalar whose trailing blank lines belong to its value keeps them: the appended key goes
+    // after them, so the value survives byte for byte instead of losing its trailing newlines.
+    const keepBlanks = "---\nnote: |+\n  Текст\n\n\n---\nBody.\n";
+    await fs.writeFile(path.join(root, "append-keep-blanks.md"), keepBlanks);
+    await frontmatterSet(v, { path: "append-keep-blanks.md", set: { status: "done" } });
+    expect(await fs.readFile(path.join(root, "append-keep-blanks.md"), "utf8")).toBe(
+      "---\nnote: |+\n  Текст\n\n\nstatus: done\n---\nBody.\n"
+    );
+    const keepBlanksReread = await frontmatterGet(v, { path: "append-keep-blanks.md" });
+    expect(keepBlanksReread.frontmatter.note).toBe("Текст\n\n\n");
   });
 
   it("refuses when an untouched alias loses the anchor this edit removes", async () => {
@@ -154,6 +172,17 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
       write.mockRestore();
     }
     expect(await fs.readFile(file, "utf8")).toBe(original);
+    // A comment that CLOSES the value of the key this edit changes sits inside that value as well, so
+    // the edit refuses instead of leaving it under the new value or beside the deleted key.
+    const closing = "---\npeople:\n  - Анна\n  # note\nstatus: draft\n---\nBody.\n";
+    const closingFile = path.join(root, "nested-comment-closing.md");
+    await fs.writeFile(closingFile, closing);
+    const closingChanged = frontmatterSet(v, { path: "nested-comment-closing.md", set: { people: ["Вера"] } });
+    await expect(closingChanged).rejects.toThrow(/attached to a nested element/u);
+    expect(await fs.readFile(closingFile, "utf8")).toBe(closing);
+    const closingDeleted = frontmatterSet(v, { path: "nested-comment-closing.md", set: { people: null } });
+    await expect(closingDeleted).rejects.toThrow(/attached to a nested element/u);
+    expect(await fs.readFile(closingFile, "utf8")).toBe(closing);
   });
 
   it("refuses when a key this edit changes has no key line the rebuild can resolve", async () => {
@@ -227,6 +256,28 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     expect(await fs.readFile(path.join(root, "shrink-last.md"), "utf8")).toBe(
       "---\npeople: Вера\n# footer\n---\nBody.\n"
     );
+    // The same edit may also APPEND a key: the appended key is emitted before the footer comment, so no
+    // attachment can flip because the changed key lost its continuation lines.
+    const shrinkSet = { people: "Вера", status: "x" };
+    await fs.writeFile(path.join(root, "shrink-append.md"), shrink);
+    const shrinkAppended = await frontmatterSet(v, { path: "shrink-append.md", set: shrinkSet });
+    expect(shrinkAppended.changed_keys).toEqual(["~people", "+status"]);
+    expect(await fs.readFile(path.join(root, "shrink-append.md"), "utf8")).toBe(
+      "---\npeople: Вера\nstatus: x\n# footer\n---\nBody.\n"
+    );
+    // A root mapping written with one uniform indentation is read at that indentation, so its keys
+    // change, append and delete like any other.
+    const indentedFile = path.join(root, "indented-root.md");
+    await fs.writeFile(indentedFile, "---\n  a: 1\n  b: 2\n---\nBody.\n");
+    const indentedSet = await frontmatterSet(v, { path: "indented-root.md", set: { a: 2 } });
+    expect(indentedSet.changed_keys).toEqual(["~a"]);
+    expect(await fs.readFile(indentedFile, "utf8")).toBe("---\n  a: 2\n  b: 2\n---\nBody.\n");
+    const indentedAppend = await frontmatterSet(v, { path: "indented-root.md", set: { c: 3 } });
+    expect(indentedAppend.changed_keys).toEqual(["+c"]);
+    expect(await fs.readFile(indentedFile, "utf8")).toBe("---\n  a: 2\n  b: 2\n  c: 3\n---\nBody.\n");
+    const indentedDelete = await frontmatterSet(v, { path: "indented-root.md", set: { a: null } });
+    expect(indentedDelete.changed_keys).toEqual(["-a"]);
+    expect(await fs.readFile(indentedFile, "utf8")).toBe("---\n  b: 2\n  c: 3\n---\nBody.\n");
   });
 
   it("NEGATIVE control — an untouched block scalar above the classifier ceiling still lands", async () => {
@@ -239,5 +290,30 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     expect(result.changed_keys).toEqual(["~status"]);
     const after = await fs.readFile(path.join(root, "many-hashes.md"), "utf8");
     expect(after).toBe(original.replace("status: draft", "status: done"));
+    // An untouched LAST key that carries more comment-looking lines than the ceiling still takes an
+    // appended key: a key the edit keeps verbatim is never classified.
+    const scalarLast = `---\nnote: |\n${scalarLines}\n---\nBody.\n`;
+    await fs.writeFile(path.join(root, "many-hashes-last.md"), scalarLast);
+    const appended = await frontmatterSet(v, { path: "many-hashes-last.md", set: { status: "done" } });
+    expect(appended.changed_keys).toEqual(["+status"]);
+    expect(await fs.readFile(path.join(root, "many-hashes-last.md"), "utf8")).toBe(
+      `---\nnote: |\n${scalarLines}\nstatus: done\n---\nBody.\n`
+    );
+    // The same key followed by a key the edit deletes keeps its own lines as well.
+    const scalarNext = `---\nnote: |\n${scalarLines}\nstatus: draft\n---\nBody.\n`;
+    await fs.writeFile(path.join(root, "many-hashes-next.md"), scalarNext);
+    const deleted = await frontmatterSet(v, { path: "many-hashes-next.md", set: { status: null } });
+    expect(deleted.changed_keys).toEqual(["-status"]);
+    expect(await fs.readFile(path.join(root, "many-hashes-next.md"), "utf8")).toBe(
+      `---\nnote: |\n${scalarLines}\n---\nBody.\n`
+    );
+    // The block-size ceiling still refuses a key the edit CHANGES inside a block longer than 64 KiB.
+    const padding = "x".repeat(70 * 1024);
+    const huge = `---\nstatus: draft # note\npad: ${padding}\n---\nBody.\n`;
+    const hugeFile = path.join(root, "huge-block.md");
+    await fs.writeFile(hugeFile, huge);
+    const hugeEdit = frontmatterSet(v, { path: "huge-block.md", set: { status: "done" } });
+    await expect(hugeEdit).rejects.toThrow(/longer than 65536 characters/u);
+    expect(await fs.readFile(hugeFile, "utf8")).toBe(huge);
   });
 });

@@ -807,20 +807,30 @@ interface KeyRegion {
 }
 
 /**
- * True for a column-0 line that starts a top-level entry in a spelling this rebuild cannot resolve to
- * one of the block's keys (`"z:code": A`, `? complex`, a key line whose spelling names no key of the
- * block). Such a line bounds the region above it and is never replaced.
+ * A logical line's leading YAML separation and the line without it.
  *
  * @param text - The logical line, without its terminator.
+ * @returns The leading space / tab run and the rest of the line.
+ */
+function splitIndent(text: string): { indent: string; rest: string } {
+  let end = 0;
+  while (end < text.length && isYamlSpace(text.charCodeAt(end))) end += 1;
+  return { indent: text.slice(0, end), rest: text.slice(end) };
+}
+
+/**
+ * True for an entry line, taken without its leading separation, that this rebuild cannot resolve to one
+ * of the block's keys (`"z:code": A`, `? complex`, a key line whose spelling names no key of the
+ * block). Such a line bounds the region above it and is never replaced.
+ *
+ * @param rest - The logical line without its leading YAML separation.
  * @returns True when the line starts an entry this rebuild cannot read.
  */
-function isOpaqueEntryLine(text: string): boolean {
-  if (isBlankYamlLine(text)) return false;
-  const first = text.charCodeAt(0);
-  // An indented line continues the entry above it, a column-0 `#` line is a comment and a column-0
-  // `- ` line is a block-sequence item, so none of them starts an entry of its own.
-  if (first === 0x20 || first === 0x09 || first === 0x23) return false;
-  if (/^-(\s|$)/.test(text)) return false;
+function isOpaqueEntryLine(rest: string): boolean {
+  if (rest === "") return false;
+  // A `#` line is a comment and a `- ` line is a block-sequence item, so neither starts an entry.
+  if (rest.charCodeAt(0) === 0x23) return false;
+  if (/^-(\s|$)/.test(rest)) return false;
   return true;
 }
 
@@ -920,26 +930,47 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
   }
   const lines = blockLogicalLines(rawBlock);
 
-  // The key a column-0 key line declares: the key the LOADER reads from that spelling when the block's
-  // own mapping has it, otherwise the canonical form. A column-0 line whose spelling resolves to no key
-  // of the block is an OPAQUE entry: it bounds the region above it and is never replaced, so a key it
-  // declares cannot be changed or deleted by this edit.
+  // The block's root indentation: the leading separation of its first entry line. A comment or a blank
+  // line does not define it, and an ordinary block has none.
+  let rootIndent = "";
+  for (const line of lines) {
+    if (isBlankYamlLine(line.text)) continue;
+    const { indent, rest } = splitIndent(line.text);
+    if (rest.charCodeAt(0) === 0x23) continue;
+    rootIndent = indent;
+    break;
+  }
+  const rootIndentLength = rootIndent.length;
+  const isCommentLine = (text: string): boolean => splitIndent(text).rest.charCodeAt(0) === 0x23;
+  const isTopLevelCommentLine = (text: string): boolean =>
+    isCommentLine(text) && splitIndent(text).indent.length <= rootIndentLength;
+  const isNestedCommentLine = (text: string): boolean =>
+    isCommentLine(text) && splitIndent(text).indent.length > rootIndentLength;
+
+  // The key an entry line at the root indentation declares: the key the LOADER reads from that spelling
+  // when the block's own mapping has it, otherwise the canonical form. An entry line whose spelling
+  // resolves to no key of the block is an OPAQUE entry: it bounds the region above it and is never
+  // replaced, so a key it declares cannot be changed or deleted by this edit. A deeper line continues
+  // the entry above it.
   const regions: KeyRegion[] = [];
   for (const [index, line] of lines.entries()) {
-    const captured = TOP_LEVEL_KEY_RE.exec(line.text)?.[1];
+    const { indent, rest } = splitIndent(line.text);
     let key: string | null = null;
-    if (captured !== undefined) {
-      const loader = loaderKeyOf(captured);
-      const canonical = canonicalYamlKey(captured);
-      if (loader !== null && Object.hasOwn(sourceMapping, loader)) {
-        key = loader;
-      } else if (Object.hasOwn(sourceMapping, canonical)) {
-        key = canonical;
+    if (indent.length === rootIndentLength) {
+      const captured = TOP_LEVEL_KEY_RE.exec(rest)?.[1];
+      if (captured !== undefined) {
+        const loader = loaderKeyOf(captured);
+        const canonical = canonicalYamlKey(captured);
+        if (loader !== null && Object.hasOwn(sourceMapping, loader)) {
+          key = loader;
+        } else if (Object.hasOwn(sourceMapping, canonical)) {
+          key = canonical;
+        }
       }
     }
     if (key !== null) {
       regions.push({ key, keyLine: index, end: lines.length, valueEnd: lines.length });
-    } else if (isOpaqueEntryLine(line.text)) {
+    } else if (indent.length <= rootIndentLength && isOpaqueEntryLine(rest)) {
       regions.push({ key: null, keyLine: index, end: lines.length, valueEnd: lines.length });
     }
   }
@@ -966,63 +997,23 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
   }
   const appendedKeys = Object.keys(data).filter((key) => !Object.hasOwn(sourceMapping, key));
 
-  // Only the spans this edit has to read line by line are classified: a region it keeps verbatim never
-  // needs to know which of its `#` occurrences are comments.
+  // A region this edit keeps verbatim is never classified: an untouched key's comments cannot move, so
+  // only a key the edit changes or deletes needs to know which of its `#` occurrences are comments.
   const candidates = commentCandidates(lines);
-  const candidateLines = new Set(candidates.map((candidate) => candidate.line));
-  const tailIsPlain = (region: KeyRegion): boolean => {
-    for (let index = region.keyLine + 1; index < region.end; index += 1) {
-      const line = lines[index];
-      if (line === undefined) continue;
-      if (isBlankYamlLine(line.text) || candidateLines.has(index)) return false;
-    }
-    return true;
-  };
-  const hasPlainContinuation = (region: KeyRegion): boolean => {
-    for (let index = region.keyLine + 1; index < region.end; index += 1) {
-      const line = lines[index];
-      if (line === undefined) continue;
-      if (isBlankYamlLine(line.text) || candidateLines.has(index)) continue;
-      return true;
-    }
-    return false;
-  };
-  const lastPlainValueLine = (region: KeyRegion): number => {
-    let last = region.keyLine;
-    for (let index = region.keyLine + 1; index < region.end; index += 1) {
-      const line = lines[index];
-      if (line === undefined) continue;
-      if (isBlankYamlLine(line.text) || candidateLines.has(index)) continue;
-      last = index;
-    }
-    return last;
-  };
   const spans: Array<readonly [number, number]> = [];
   const analysed = new Set<KeyRegion>();
-  for (const [index, region] of regions.entries()) {
-    const next = regions[index + 1];
-    const nextDeleted = next !== undefined && isDeleted(next.key);
-    const isLast = next === undefined;
-    let needs = false;
-    let spanStart = region.keyLine;
-    if (isDeleted(region.key) || isTouched(region.key)) {
-      needs = candidateLines.has(region.keyLine) || !tailIsPlain(region);
-    } else if (nextDeleted) {
-      needs = !hasPlainContinuation(region) && !tailIsPlain(region);
-    } else if (isLast && appendedKeys.length > 0) {
-      // Only the tail after the last plainly-value line decides where an appended key goes, so the
-      // lines above it are never classified.
-      needs = !tailIsPlain(region);
-      spanStart = lastPlainValueLine(region);
-    }
-    if (!needs) continue;
-    spans.push([spanStart, region.end]);
+  for (const region of regions) {
+    if (!isDeleted(region.key) && !isTouched(region.key)) continue;
+    const hasCandidate = candidates.some(
+      (candidate) => candidate.line >= region.keyLine && candidate.line < region.end
+    );
+    if (!hasCandidate) continue;
+    spans.push([region.keyLine, region.end]);
     analysed.add(region);
   }
   const firstRegion = regions[0];
   const headerEnd = firstRegion === undefined ? lines.length : firstRegion.keyLine;
   const firstDeleted = firstRegion !== undefined && isDeleted(firstRegion.key);
-  if (firstDeleted && candidates.some((candidate) => candidate.line < headerEnd)) spans.push([0, headerEnd]);
 
   const realByLine = new Map<number, CommentCandidate>();
   const selected = candidates.filter((candidate) =>
@@ -1059,21 +1050,48 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
     region.valueEnd = valueEnd;
   }
 
+  // True when anything but a blank line and a top-level comment follows the region's first line: such a
+  // line belongs to the value (scalar content, a sequence item, a nested comment), so every comment of
+  // this region trails it instead of leading the entry below.
+  const regionContinues = (region: KeyRegion): boolean => {
+    for (let index = region.keyLine + 1; index < region.end; index += 1) {
+      const text = lines[index]?.text ?? "";
+      if (isBlankYamlLine(text)) continue;
+      if (isTopLevelCommentLine(text)) continue;
+      return true;
+    }
+    return false;
+  };
+  // Where an appended key goes inside `[from, to)`: after the lines that belong to the value (its
+  // trailing blank lines and a nested comment included) and before the top-level comments that stay in
+  // the block footer.
+  const appendInsertionPoint = (from: number, to: number): number => {
+    let start = to;
+    while (start > from) {
+      const text = lines[start - 1]?.text ?? "";
+      if (isTopLevelCommentLine(text) || isBlankYamlLine(text)) start -= 1;
+      else break;
+    }
+    while (start < to && isBlankYamlLine(lines[start]?.text ?? "")) start += 1;
+    return start;
+  };
+
   const out: string[] = [];
   const orphans: string[] = [];
   const pushRaw = (index: number): void => {
     const line = lines[index];
     if (line !== undefined) out.push(line.raw);
   };
+  const emitSynthesized = (regionLines: readonly string[]): void => {
+    for (const text of regionLines) out.push(`${rootIndent}${text}${eol}`);
+  };
   const emitAppended = (): void => {
-    for (const key of appendedKeys) {
-      for (const text of dumpedRegionLines(key, data[key])) out.push(`${text}${eol}`);
-    }
+    for (const key of appendedKeys) emitSynthesized(dumpedRegionLines(key, data[key]));
   };
   for (let index = 0; index < headerEnd; index += 1) {
-    const candidate = realByLine.get(index);
-    if (firstDeleted && candidate?.at === -1) {
-      orphans.push(candidate.text);
+    const text = lines[index]?.text ?? "";
+    if (firstDeleted && isTopLevelCommentLine(text)) {
+      orphans.push(text.trim());
       continue;
     }
     pushRaw(index);
@@ -1085,16 +1103,20 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
     const deleted = isDeleted(key);
     const touched = isTouched(key);
     const nextDeleted = next !== undefined && isDeleted(next.key);
-    const continued = region.valueEnd > region.keyLine + 1;
-    const split = deleted || touched || nextDeleted || (isLast && appendedKeys.length > 0);
-    const tailStart = split ? region.valueEnd : region.end;
-    // A comment that trails a key this edit deletes, or that leads the deleted entry below it, has no
-    // key left: it moves to the block footer in source order.
-    const tailOrphans = (deleted && continued) || (!deleted && !continued && nextDeleted);
+    const appends = isLast && appendedKeys.length > 0;
     if (key !== null && (deleted || touched)) {
+      const continued = region.valueEnd > region.keyLine + 1;
+      // A comment that trails a key this edit deletes, or that leads the deleted entry below it, has no
+      // key left: it moves to the block footer in source order.
+      const tailOrphans = (deleted && continued) || (!deleted && !continued && nextDeleted);
       for (let line = region.keyLine + 1; line < region.valueEnd; line += 1) {
+        if (realByLine.has(line)) throw new Error(nestedValueCommentError(lines[line]?.text ?? ""));
+      }
+      for (let line = region.valueEnd; line < region.end; line += 1) {
         const candidate = realByLine.get(line);
-        if (candidate !== undefined) throw new Error(nestedValueCommentError(lines[line]?.text ?? ""));
+        if (candidate?.at === -1 && isNestedCommentLine(lines[line]?.text ?? "")) {
+          throw new Error(nestedValueCommentError(lines[line]?.text ?? ""));
+        }
       }
       const keyComment = realByLine.get(region.keyLine);
       if (deleted) {
@@ -1114,32 +1136,52 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
           if (realByLine.get(line)?.at === -1) tailComments = true;
         }
         // The tail comments lead the NEXT entry while this key's value sits on one line, and they trail
-        // THIS key while it continues below; a shape change would move them to the other entry, unless
-        // they are already moving to the footer or nothing follows this entry at all.
-        const hasFollowingEntry =
-          appendedKeys.length > 0 || regions.slice(index + 1).some((candidate) => !isDeleted(candidate.key));
+        // THIS key while it continues below; a shape change would move them to the other entry. An
+        // appended key is emitted before those comments, so it never takes them over.
+        const hasFollowingEntry = regions.slice(index + 1).some((candidate) => !isDeleted(candidate.key));
         if (tailComments && !tailOrphans && hasFollowingEntry && continued !== replacement.length > 1) {
           const flow = !continued && replacement.length > 1 ? flowRegionLine(key, data) : null;
           if (flow === null) throw new Error(reattachedCommentError(key));
           replacement.splice(0, replacement.length, keyComment === undefined ? flow : `${flow} ${keyComment.text}`);
         }
-        for (const text of replacement) out.push(`${text}${eol}`);
+        emitSynthesized(replacement);
       }
-    } else {
-      for (let line = region.keyLine; line < tailStart; line += 1) pushRaw(line);
-    }
-    if (isLast && appendedKeys.length > 0) emitAppended();
-    for (let line = tailStart; line < region.end; line += 1) {
-      const candidate = realByLine.get(line);
-      if (tailOrphans && candidate?.at === -1) {
-        orphans.push(candidate.text);
-        continue;
+      const insertion = appends ? appendInsertionPoint(region.valueEnd, region.end) : region.valueEnd;
+      for (let line = region.valueEnd; line < region.end; line += 1) {
+        if (appends && line === insertion) emitAppended();
+        const candidate = realByLine.get(line);
+        if (tailOrphans && candidate?.at === -1) {
+          orphans.push(candidate.text);
+          continue;
+        }
+        pushRaw(line);
       }
-      pushRaw(line);
+      if (appends && insertion === region.end) emitAppended();
+      continue;
     }
+    if (nextDeleted && !regionContinues(region)) {
+      pushRaw(region.keyLine);
+      for (let line = region.keyLine + 1; line < region.end; line += 1) {
+        const text = lines[line]?.text ?? "";
+        if (isTopLevelCommentLine(text)) {
+          orphans.push(text.trim());
+          continue;
+        }
+        pushRaw(line);
+      }
+      continue;
+    }
+    if (appends) {
+      const insertion = appendInsertionPoint(region.keyLine + 1, region.end);
+      for (let line = region.keyLine; line < insertion; line += 1) pushRaw(line);
+      emitAppended();
+      for (let line = insertion; line < region.end; line += 1) pushRaw(line);
+      continue;
+    }
+    for (let line = region.keyLine; line < region.end; line += 1) pushRaw(line);
   }
   if (regions.length === 0) emitAppended();
-  for (const text of orphans) out.push(`${text}${eol}`);
+  for (const text of orphans) out.push(`${rootIndent}${text}${eol}`);
 
   const newBlock = out.join("");
   const newDoc = `${bom}${input.slice(0, matterStart)}${newBlock}${input.slice(closeStart)}`;
@@ -1207,16 +1249,21 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  * M4-NEW-01), and YAML anchors and aliases lost the link between them (A1-01). This rebuild keeps such
  * a key's own lines verbatim — comments, anchors, aliases, quoting and numeric spelling included — and
  * re-serializes ONLY the keys whose value differs from the block's own mapping; a key this edit deletes
- * is removed, and a key it adds is appended before the block's footer comments.
+ * is removed, and a key it adds is appended after the lines that belong to the last value (its
+ * trailing blank lines and a nested comment included) and before the top-level comments that stay in
+ * the block footer.
  *
- * A comment that belongs to a key this edit does not change is preserved with that key. A comment
- * inside a key this edit changes cannot be preserved, so the edit is refused before any write; a
- * comment on the changed key's own line stays on that line, and a comment whose key this edit deletes
- * moves to the block footer in source order.
+ * A comment that belongs to a key this edit does not change is preserved with that key, and a key the
+ * edit keeps verbatim is never classified, so no ceiling bounds what an untouched key may contain. A
+ * comment inside a key this edit changes cannot be preserved — one that closes the value included —
+ * so the edit is refused before any write; a comment on the changed key's own line stays on that line,
+ * and a comment whose key this edit deletes moves to the block footer in source order.
  *
  * A top-level entry written in a spelling this rebuild cannot resolve to one of the block's keys (a
  * quoted key that contains a colon, an explicit `? key`) bounds the region above it and is never
- * replaced, so a key such an entry declares can be neither changed nor deleted by this edit.
+ * replaced, so a key such an entry declares can be neither changed nor deleted by this edit. The
+ * block's own root indentation is honoured: an entry line is one at that indentation, and a deeper
+ * line continues the entry above it.
  *
  * The result is verified before it is returned: the rebuilt document must re-parse to exactly `data`
  * with `coerced === false`, its body must equal `body`, every alias shared by untouched keys must still
@@ -1230,8 +1277,9 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  *   opens no frontmatter block (there is nothing to preserve).
  * @throws {Error} When the block is never closed or is not a YAML mapping, when a key this edit changes
  *   or deletes has no key line the rebuild can resolve, when a comment sits inside a key this edit
- *   changes, when a neighbouring comment would come back attached to another entry, when the block
- *   needs more than {@link MAX_CLASSIFIED_COMMENTS} classifications or is longer than
+ *   changes (including one that closes its value), when a neighbouring comment would come back
+ *   attached to another entry, when a key this edit changes needs more than
+ *   {@link MAX_CLASSIFIED_COMMENTS} classifications or its block is longer than
  *   {@link MAX_COMMENT_BLOCK_CHARS} characters, or when the rebuilt document fails verification.
  * @example
  * ```ts

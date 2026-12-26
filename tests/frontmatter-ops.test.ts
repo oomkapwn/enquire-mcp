@@ -136,7 +136,8 @@ describe("frontmatter_set", () => {
     // never turn that body block into frontmatter: before the guard the canonical serializer wrote
     // the document without delimiters, so the next ordinary edit replaced text that had silently
     // become frontmatter. Either the edit refuses and the note stays byte-identical, or two real
-    // writes keep the body's own text.
+    // writes keep the body's own text — the empty block keeps its delimiters, so the body block stays
+    // body and the next edit ADDS the key the frontmatter block does not carry.
     const bodyBlock = "---\nstatus: draft\n---\n---\ntitle: Example\n---\nrest\n";
     await fs.writeFile(path.join(root, "body-block.md"), bodyBlock);
     let bodyLanded: Awaited<ReturnType<typeof frontmatterSet>> | null = null;
@@ -151,7 +152,7 @@ describe("frontmatter_set", () => {
       expect(await fs.readFile(path.join(root, "body-block.md"), "utf8")).toBe(bodyBlock);
     } else {
       const secondWrite = await frontmatterSet(v, { path: "body-block.md", set: { title: "Other" } });
-      expect(secondWrite.changed_keys).toEqual(["~title"]);
+      expect(secondWrite.changed_keys).toEqual(["+title"]);
       const bodyAfter = await fs.readFile(path.join(root, "body-block.md"), "utf8");
       expect(bodyAfter).toContain("title: Example");
       expect(bodyAfter).toContain("rest");
@@ -390,7 +391,8 @@ describe("frontmatter_set", () => {
 
     // A1 — a key line whose RAW spelling differs from the parsed key (YAML separation before
     // the colon, node properties on the key) found no region in the canonical dump, so its
-    // comment silently moved to the block footer. It must stay in the key's own region.
+    // comment silently moved to the block footer. The key this edit does not change keeps its own
+    // line, so the comment stays in the key's own region with the spelling the author wrote.
     // Every case below reports independently, so one failure cannot hide the behaviour of the rest.
     const failures: string[] = [];
     const keepsTitleRegion = async (name: string, note: string, leading: boolean): Promise<void> => {
@@ -399,7 +401,11 @@ describe("frontmatter_set", () => {
         const result = await frontmatterSet(v, { path: name, set: { status: "done" } });
         expect(result.after.title).toBe("draft");
         const lines = frontmatterBlockLines(await fs.readFile(path.join(root, name), "utf8"));
-        const titleIndex = blockLineIndex(lines, "title:");
+        // A1-01 — the key this edit does not change keeps the line the author wrote, so the title line is
+        // found by its own spelling (`title :`, `!!str title`, `&anchor title`, `"title"`) and not by the
+        // canonical `title:` the dump used to emit.
+        const titleIndex = lines.findIndex((line) => /^(?:!!str\s+|&anchor\s+)?"?title"?\s*:/.test(line));
+        expect(titleIndex).toBeGreaterThanOrEqual(0);
         const ownLine = lines.findIndex((line) => line.trim() === "# keep");
         if (leading) {
           expect(ownLine).toBeGreaterThanOrEqual(0);
@@ -424,15 +430,19 @@ describe("frontmatter_set", () => {
     // POSITIVE control — an ordinary quoted key still resolves, so the edit lands.
     const keyQuoted = '---\n"title": draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n';
     await keepsTitleRegion("key-quoted.md", keyQuoted, false);
-    // A key spelling the canonical form does not resolve at all (an escape inside the quoted
-    // key) is REFUSED instead of letting its comment fall to the block footer.
+    // A key spelling the canonical form does not decode (`"\x74itle"`, which the loader reads as `title`)
+    // is a key this edit does not change, so its own line — the comment on it included — survives byte
+    // for byte instead of being refused for a re-attachment that no longer happens.
     const keyEscape = '---\n"\\x74itle": draft # keep\ntags: [a]\nstatus: draft\n---\nBody.\n';
     await runCase(failures, "key-escape.md", async () => {
       await fs.writeFile(path.join(root, "key-escape.md"), keyEscape);
-      await expect(frontmatterSet(v, { path: "key-escape.md", set: { status: "done" } })).rejects.toThrow(
-        /Refusing to rewrite frontmatter[\s\S]*its key is not one of the block's keys/u
+      const landed = await frontmatterSet(v, { path: "key-escape.md", set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      expect(await fs.readFile(path.join(root, "key-escape.md"), "utf8")).toBe(
+        keyEscape.replace("status: draft", "status: done")
       );
-      expect(await fs.readFile(path.join(root, "key-escape.md"), "utf8")).toBe(keyEscape);
+      const reread = await frontmatterGet(v, { path: "key-escape.md" });
+      expect(reread.frontmatter).toEqual({ title: "draft", tags: ["a"], status: "done" });
     });
 
     // FM-01 (re-audit of #700) — a key whose NAME carries a colon (`"z:code"`) is one of the block's
@@ -492,18 +502,17 @@ describe("frontmatter_set", () => {
 
     // FM-04 (D-73) — a key spelling whose escape the canonical form does not decode (`"\x74itle"`,
     // which the loader reads as `title`) next to the LITERAL spelling of the same characters
-    // (`'\x74itle'`) satisfies the membership check for BOTH lines, so the comment on the escaped
-    // line would be re-attached to the literal key and land in the block footer once that key is
-    // deleted while `title` survives. The rewrite refuses before writing anything.
+    // (`'\x74itle'`): deleting the literal key removes the anchor the escaped line's alias points at,
+    // so that untouched line cannot be kept and the rewrite refuses before writing anything.
     const fm04EscapeCollision =
       "---\n'\\x74itle': &name Анна\n\"\\x74itle\": *name # keep\nstatus: draft\n---\nBody.\n";
     const fm04EscapeSet = { "\\x74itle": null, status: "done" };
     await runCase(failures, "fm04-escape-collision.md", async () => {
       await fs.writeFile(path.join(root, "fm04-escape-collision.md"), fm04EscapeCollision);
       const edit = frontmatterSet(v, { path: "fm04-escape-collision.md", set: fm04EscapeSet });
-      await expect(edit).rejects.toThrow(
-        /Refusing to rewrite frontmatter[\s\S]*spelling resolves to a key the canonical form does not name/u
-      );
+      // The escaped line keeps an alias whose anchor sat on the line this edit deletes, so the rebuilt
+      // block is not valid YAML and the edit refuses before any write.
+      await expect(edit).rejects.toThrow(/Refusing to rewrite frontmatter/u);
       expect(await fs.readFile(path.join(root, "fm04-escape-collision.md"), "utf8")).toBe(fm04EscapeCollision);
     });
 
@@ -606,11 +615,12 @@ describe("frontmatter_set", () => {
       ).toBe(33);
     });
     // NEGATIVE control — the ceiling still refuses a block that really needs more than 64
-    // classifications (DI-11 stays open): 65 occurrences refuse and nothing is written.
+    // classifications (DI-11 stays open): the key the edit CHANGES carries the 65 occurrences, so the
+    // rebuild has to classify them; 65 occurrences refuse and nothing is written.
     await runCase(failures, "m01-indented-hashes-65.md", async () => {
       const note = indentedHashNote(65);
       await fs.writeFile(path.join(root, "m01-indented-hashes-65.md"), note);
-      await expect(frontmatterSet(v, { path: "m01-indented-hashes-65.md", set: { status: "done" } })).rejects.toThrow(
+      await expect(frontmatterSet(v, { path: "m01-indented-hashes-65.md", set: { note: "x" } })).rejects.toThrow(
         /too many comment-looking occurrences/u
       );
       expect(await fs.readFile(path.join(root, "m01-indented-hashes-65.md"), "utf8")).toBe(note);
@@ -618,8 +628,9 @@ describe("frontmatter_set", () => {
 
     // M-03 — a key line whose spelling carries an escape the canonical form does not decode resolves to
     // one of the block's own keys for the LOADER, and nothing is attached to that line, so the edit
-    // lands: the membership refusal protects comment attachment only. The negative control is
-    // `key-escape.md` above, where the same spelling WITH a comment of its own still refuses.
+    // lands: the membership refusal protects comment attachment only. The neighbouring control is
+    // `key-escape.md` above, where the same spelling WITH a comment of its own lands as well, because
+    // the key this edit does not change keeps its own line.
     await runCase(failures, "m03-escaped-key-content.md", async () => {
       const note = '---\n"\\x74itle": draft\nnote: |\n  # data\nstatus: draft\n---\nBody.\n';
       await fs.writeFile(path.join(root, "m03-escaped-key-content.md"), note);
@@ -631,29 +642,44 @@ describe("frontmatter_set", () => {
     expect(failures).toEqual([]);
   });
 
-  it("L4-07: refuses an edit whose comment is attached to a NESTED element, before any write", async () => {
+  it("L4-07: a nested comment is refused inside a key this edit changes and kept inside an untouched key", async () => {
     const v = new Vault(root, { enableWrite: true });
     await v.ensureExists();
-    const refuse = async (name: string, note: string): Promise<void> => {
+    // Re-emitting such a comment next to the top-level key keeps its text and
+    // loses which element it describes: `- Анна # не звонить` and
+    // `- Борис # не звонить` would collapse into one footer note, so a key the edit CHANGES refuses
+    // before any write.
+    const refuse = async (name: string, note: string, key: string, value: unknown): Promise<void> => {
       await fs.writeFile(path.join(root, name), note);
-      await expect(frontmatterSet(v, { path: name, set: { status: "done" } })).rejects.toThrow(
+      await expect(frontmatterSet(v, { path: name, set: { [key]: value } })).rejects.toThrow(
         /attached to a nested element/u
       );
       expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note);
     };
-    // Re-emitting such a comment next to the top-level key keeps its text and
-    // loses which element it describes: `- Анна # не звонить` and
-    // `- Борис # не звонить` would collapse into one footer note.
-    await refuse("nested-inline.md", "---\npeople:\n  - Анна # не звонить\n  - Борис\nstatus: draft\n---\nBody.\n");
+    // A key the edit does NOT change keeps its own lines, so the nested comment survives in place.
+    const keep = async (name: string, note: string): Promise<void> => {
+      await fs.writeFile(path.join(root, name), note);
+      const landed = await frontmatterSet(v, { path: name, set: { status: "done" } });
+      expect(landed.changed_keys).toEqual(["~status"]);
+      expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note.replace("status: draft", "status: done"));
+    };
+    const nestedInline = "---\npeople:\n  - Анна # не звонить\n  - Борис\nstatus: draft\n---\nBody.\n";
+    const nestedIndented = "---\npeople:\n  # не звонить\n  - Анна\nstatus: draft\n---\nBody.\n";
+    const nestedColumn0 = "---\npeople:\n# не звонить\n  - Анна\nstatus: draft\n---\nBody.\n";
+    await refuse("nested-inline.md", nestedInline, "people", ["Вера"]);
     // An indented full-line comment inside a nested block.
-    await refuse("nested-indented.md", "---\npeople:\n  # не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
+    await refuse("nested-indented.md", nestedIndented, "people", ["Вера"]);
     // A column-0 comment that still has nested content after it sits INSIDE a
     // nested block, so it belongs to a nested element too.
-    await refuse("nested-column0.md", "---\npeople:\n# не звонить\n  - Анна\nstatus: draft\n---\nBody.\n");
+    await refuse("nested-column0.md", nestedColumn0, "people", ["Вера"]);
+    await keep("nested-inline-untouched.md", nestedInline);
+    await keep("nested-indented-untouched.md", nestedIndented);
+    await keep("nested-column0-untouched.md", nestedColumn0);
     // A flow mapping that continues at column 0 is not valid YAML for js-yaml 5.4.3, so the edit
-    // refuses before the comment logic; the criterion is version-free — the operation refuses and
-    // the note stays byte-identical, whatever the reason (on a loader that accepts such a block the
-    // continuation line's key is not one of the block's keys, so the comment cannot be re-attached).
+    // refuses before the block is read line by line; the criterion is version-free — the operation
+    // refuses and the note stays byte-identical, whatever the reason (on a loader that accepts such a
+    // block the continuation line's key is not one of the block's keys, so that line cannot be read
+    // as a key line of its own).
     const flowContinuation = "---\nmeta: {a: 1,\nb: 2} # не звонить\nstatus: draft\n---\nBody.\n";
     await fs.writeFile(path.join(root, "flow-continuation.md"), flowContinuation);
     await expect(frontmatterSet(v, { path: "flow-continuation.md", set: { status: "done" } })).rejects.toThrow(
@@ -1271,41 +1297,57 @@ describe("frontmatter_set", () => {
     expect(failures).toEqual([]);
   });
 
-  it("L4-07: refuses an indentless-sequence and flow-inline comment, before any write", async () => {
+  it("L4-07: an indentless and flow-inline comment is refused in a changed key, kept in an untouched one", async () => {
     const v = new Vault(root, { enableWrite: true });
     await v.ensureExists();
     // Every case below reports independently, so one failure cannot hide the behaviour of the rest.
     const failures: string[] = [];
-    const refuse = async (name: string, note: string): Promise<void> => {
+    const refuse = async (name: string, note: string, key: string, value: unknown): Promise<void> => {
       await runCase(failures, name, async () => {
         await fs.writeFile(path.join(root, name), note);
-        await expect(frontmatterSet(v, { path: name, set: { status: "done" } })).rejects.toThrow(
+        await expect(frontmatterSet(v, { path: name, set: { [key]: value } })).rejects.toThrow(
           /attached to a nested element/u
         );
         expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note);
       });
     };
+    const keep = async (name: string, note: string): Promise<void> => {
+      await runCase(failures, name, async () => {
+        await fs.writeFile(path.join(root, name), note);
+        const landed = await frontmatterSet(v, { path: name, set: { status: "done" } });
+        expect(landed.changed_keys).toEqual(["~status"]);
+        expect(await fs.readFile(path.join(root, name), "utf8")).toBe(note.replace("status: draft", "status: done"));
+      });
+    };
     // An indentless block sequence keeps every item at column 0, so a comment
     // between two of its items has no INDENTED line after it — it still sits
     // INSIDE the nested block and must refuse instead of moving to the end.
-    await refuse("compact-between.md", "---\npeople:\n- Анна\n# не звонить\n- Борис\nstatus: draft\n---\nBody.\n");
+    const compactBetween = "---\npeople:\n- Анна\n# не звонить\n- Борис\nstatus: draft\n---\nBody.\n";
+    await refuse("compact-between.md", compactBetween, "people", ["Вера"]);
+    await keep("compact-between-untouched.md", compactBetween);
     // The same for a comment before the FIRST item of an indentless sequence.
-    await refuse("compact-leading.md", "---\npeople:\n# не звонить\n- Анна\n- Борис\nstatus: draft\n---\nBody.\n");
+    const compactLeading = "---\npeople:\n# не звонить\n- Анна\n- Борис\nstatus: draft\n---\nBody.\n";
+    await refuse("compact-leading.md", compactLeading, "people", ["Вера"]);
+    await keep("compact-leading-untouched.md", compactLeading);
     // A sequence item that starts a mapping is not a top-level key line.
-    await refuse(
-      "compact-item-mapping.md",
-      "---\npeople:\n- name: Анна # не звонить\n- name: Борис\nstatus: draft\n---\nBody.\n"
-    );
+    const compactItemMapping = "---\npeople:\n- name: Анна # не звонить\n- name: Борис\nstatus: draft\n---\nBody.\n";
+    await refuse("compact-item-mapping.md", compactItemMapping, "people", [{ name: "Вера" }]);
+    await keep("compact-item-mapping-untouched.md", compactItemMapping);
     // An inline comment inside a flow collection that continues below.
-    await refuse("flow-inline.md", "---\ntags: [a, # не звонить\n  b]\nstatus: draft\n---\nBody.\n");
+    const flowInline = "---\ntags: [a, # не звонить\n  b]\nstatus: draft\n---\nBody.\n";
+    await refuse("flow-inline.md", flowInline, "tags", ["c"]);
+    await keep("flow-inline-untouched.md", flowInline);
     // The same when the bracket that LOOKS like the closing one is quoted content: a literal
     // bracket count saw a balanced line and moved the comment to the key.
     const quotedDouble = '---\ntags: [a, "]" # не звонить\n  , b]\nstatus: draft\n---\nBody.\n';
-    await refuse("flow-quoted-double.md", quotedDouble);
+    await refuse("flow-quoted-double.md", quotedDouble, "tags", ["c"]);
+    await keep("flow-quoted-double-untouched.md", quotedDouble);
     const quotedSingle = "---\ntags: [a, ']' # не звонить\n  , b]\nstatus: draft\n---\nBody.\n";
-    await refuse("flow-quoted-single.md", quotedSingle);
+    await refuse("flow-quoted-single.md", quotedSingle, "tags", ["c"]);
+    await keep("flow-quoted-single-untouched.md", quotedSingle);
     const quotedMapping = '---\nmeta: {a: "}", # не звонить\n  b: 2}\nstatus: draft\n---\nBody.\n';
-    await refuse("flow-quoted-mapping.md", quotedMapping);
+    await refuse("flow-quoted-mapping.md", quotedMapping, "meta", { a: 1, b: 2 });
+    await keep("flow-quoted-mapping-untouched.md", quotedMapping);
 
     // POSITIVE control — a comment AFTER the last item of an indentless
     // sequence keeps its position, so the edit still lands.

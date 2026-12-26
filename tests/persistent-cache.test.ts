@@ -120,7 +120,7 @@ describe("persistent cache", () => {
     const stat = await fs.stat(cacheFile);
     expect(stat.size).toBeGreaterThan(0);
     const data = JSON.parse(await fs.readFile(cacheFile, "utf8"));
-    expect(data.version).toBe(2);
+    expect(data.version).toBe(3);
     expect(data.entries.map((e: { relPath: string }) => e.relPath).sort()).toEqual(["Hello.md", "World.md"]);
     if (plantedLegacyTempSymlink) {
       expect(await fs.readFile(sentinel, "utf8")).toBe("ATTACKER_SENTINEL");
@@ -1243,6 +1243,14 @@ describe("persistent cache", () => {
     const v2 = trackedVault(root, { persistentCache: true, cacheFile });
     const loaded = await v2.loadDiskCache();
     expect(loaded).toBe(0);
+
+    // The version the previous parser wrote is dropped as well, so its stale `parsed` never
+    // reaches a reader (PR #710: the fence classification a parse is built from changed).
+    const previous = JSON.parse(await fs.readFile(cacheFile, "utf8"));
+    previous.version = 2;
+    await fs.writeFile(cacheFile, JSON.stringify(previous));
+    const v3 = trackedVault(root, { persistentCache: true, cacheFile });
+    await expect(v3.loadDiskCache()).resolves.toBe(0);
   });
 
   it("ignores corrupt cache file gracefully", async () => {
@@ -1287,7 +1295,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 2,
+        version: 3,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: [await makeEntry()]
@@ -1309,7 +1317,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 2,
+        version: 3,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: [
@@ -1363,7 +1371,7 @@ describe("persistent cache", () => {
     });
     await fs.writeFile(
       cacheFile,
-      JSON.stringify({ version: 2, root: vault.root, writtenAt: new Date().toISOString(), entries })
+      JSON.stringify({ version: 3, root: vault.root, writtenAt: new Date().toISOString(), entries })
     );
     const realStat = fs.stat.bind(fs);
     let helloStatCalls = 0;
@@ -1397,7 +1405,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 2,
+        version: 3,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: Array.from({ length: entryCount }, () => entry)
@@ -1805,7 +1813,7 @@ describe("persistent cache", () => {
     if (!hostsStat) return; // /etc/hosts not readable on this CI
     const relToHosts = path.relative(realRoot, "/etc/hosts");
     const data = {
-      version: 2,
+      version: 3,
       root: realRoot,
       writtenAt: new Date().toISOString(),
       entries: [
@@ -1835,7 +1843,7 @@ describe("persistent cache", () => {
     await fs.writeFile(outsidePath, "outside sentinel");
     const outsideStat = await fs.stat(outsidePath);
     const data = {
-      version: 2,
+      version: 3,
       root: v1.root,
       writtenAt: new Date().toISOString(),
       entries: [
@@ -1863,7 +1871,7 @@ describe("persistent cache", () => {
     await v1.ensureExists();
     const helloStat = await fs.stat(path.join(root, "Hello.md"));
     const data = {
-      version: 2,
+      version: 3,
       root: v1.root,
       writtenAt: new Date().toISOString(),
       entries: [

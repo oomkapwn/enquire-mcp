@@ -17,7 +17,14 @@
 // enumerable field would inflate every cached row + force a DISK_CACHE_VERSION bump that
 // invalidates every user's persisted cache. Free functions keep ParsedNote's 6 fields
 // byte-identical → zero cache impact, no version bump.
-import { advanceFence, type FenceState } from "./fence.js";
+import {
+  advanceFence,
+  createFenceListContext,
+  type FenceState,
+  fenceInputLine,
+  foldFenceListContext
+} from "./fence.js";
+import { acceptedFrontmatterLineCount } from "./frontmatter.js";
 import type { ParsedNote } from "./parser.js";
 import { splitLinesWithEnds, stripTrailingHashes, stripTrailingLineEnds } from "./wildcard-match.js";
 
@@ -60,16 +67,31 @@ export interface StructLine {
  * 1-based file line number of the FIRST line (body walks pass `bodyStartLine`; content walks pass 1).
  * INTERNAL — callers use {@link iterateBodyLines} / {@link iterateContentLines} so `base` is never a
  * per-call decision (a wrong base silently shifts every line number — the rc.47 range-arithmetic class).
+ *
+ * `contentWalk` marks a walk over the FULL note text: the lines of a frontmatter block the parser
+ * accepts are then skipped by the fence machine (they are YAML, so a fence-shaped line inside a
+ * literal must not open a fence over the body — audit A1-02) while they keep their own
+ * classification, and only the note's first line is read through `fenceInputLine`. A body walk
+ * passes `false`: a body that opens with `---` is a thematic break, not frontmatter, and a BOM at
+ * its first line is an interior byte, not the document's.
  */
-function* iterateLines(text: string, base: number): Generator<StructLine> {
+function* iterateLines(text: string, base: number, contentWalk: boolean): Generator<StructLine> {
   const { lines, ends } = splitLinesWithEnds(text);
+  const frontmatterLines = contentWalk ? acceptedFrontmatterLineCount(lines, ends) : 0;
   let marker: FenceState | null = null;
+  const listContext = createFenceListContext();
   const stack: string[] = []; // index = depth-1, value = heading text (fts5-exact)
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i] ?? "";
-    const st = advanceFence(t, marker);
-    marker = st.marker;
-    const inFence = st.delimiter || marker !== null;
+    let delimiter = false;
+    if (i >= frontmatterLines) {
+      const fenceLine = contentWalk ? fenceInputLine(lines, i) : t;
+      const st = advanceFence(fenceLine, marker);
+      foldFenceListContext(fenceLine, marker, st.marker, listContext);
+      marker = st.marker;
+      delimiter = st.delimiter;
+    }
+    const inFence = delimiter || marker !== null;
     let heading: { level: number; text: string } | undefined;
     if (!inFence) {
       const m = HEADING_RE.exec(stripTrailingLineEnds(t));
@@ -88,7 +110,7 @@ function* iterateLines(text: string, base: number): Generator<StructLine> {
       index: i,
       line: base + i,
       inFence,
-      isFenceDelimiter: st.delimiter,
+      isFenceDelimiter: delimiter,
       heading,
       breadcrumb: [...stack]
     };
@@ -97,12 +119,22 @@ function* iterateLines(text: string, base: number): Generator<StructLine> {
 
 /** Fence-aware line iterator over a note BODY (line numbers file-absolute via `parsed.bodyStartLine`). */
 export function iterateBodyLines(parsed: ParsedNote): Generator<StructLine> {
-  return iterateLines(parsed.body, parsed.bodyStartLine);
+  return iterateLines(parsed.body, parsed.bodyStartLine, false);
 }
 
 /** Fence-aware line iterator over full note CONTENT (frontmatter included; line 1 = content line 1). */
 export function iterateContentLines(content: string): Generator<StructLine> {
-  return iterateLines(content, 1);
+  return iterateLines(content, 1, true);
+}
+
+/**
+ * Fence-aware line iterator over text that is NOT a whole note — a frontmatter-stripped body, a
+ * joined PDF page stream, any extracted text. No frontmatter boundary is derived and no document
+ * BOM is stripped, so a leading `---` pair or a U+FEFF is ordinary text here (audit A2-08 / A1-02
+ * changed only how a WHOLE note is classified).
+ */
+export function iterateTextLines(text: string, base: number): Generator<StructLine> {
+  return iterateLines(text, base, false);
 }
 
 /**

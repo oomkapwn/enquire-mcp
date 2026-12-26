@@ -3647,13 +3647,27 @@ export const MAX_GLOB_PATTERN_LEN = 1024;
  * wildcard count cap is not structurally safe. This filter runs via `.test()` on EVERY
  * path of EVERY vault scan, so one fat-fingered `--exclude-glob` / `--read-paths` froze
  * every scan; the linear matcher removes the backtracking engine entirely.
+ *
+ * post-4.0.0 (M4-01 / GLM-02, privacy boundary — three independent audits of `5fbbae7`):
+ * BOTH sides are normalized to NFC before the comparison — the pattern before tokenizing
+ * and the path inside `.test()`. A directory whose name is stored decomposed (NFD, e.g.
+ * `й` as `и` + U+0306 — what macOS hands back from `fs.readdir`) never matched a composed
+ * (NFC) `--exclude-glob` / `--read-paths` pattern, so `userExclusionReason` returned
+ * `null` and a note the operator excluded stayed readable, listable, indexable and
+ * searchable. NFC canonicalizes Unicode form only: case sensitivity and the `*` / `**` /
+ * `?` semantics are unchanged, and DQL `LIKE` — the other consumer of the shared matcher —
+ * is untouched because the fold lives here and not in `matchWildcardTokens`.
  */
 export function compileGlob(glob: string): { test(path: string): boolean } {
   if (glob.length > MAX_GLOB_PATTERN_LEN) {
     throw new Error(`glob pattern too long (${glob.length} > ${MAX_GLOB_PATTERN_LEN} chars).`);
   }
-  const tokens = compileGlobTokens(glob);
-  return { test: (p: string): boolean => matchWildcardTokens(tokens, p) };
+  const pattern = glob.normalize("NFC");
+  if (pattern.length > MAX_GLOB_PATTERN_LEN) {
+    throw new Error(`glob pattern too long (${pattern.length} > ${MAX_GLOB_PATTERN_LEN} chars).`);
+  }
+  const tokens = compileGlobTokens(pattern);
+  return { test: (p: string): boolean => matchWildcardTokens(tokens, p.normalize("NFC")) };
 }
 
 function stripMdExt(name: string): string {

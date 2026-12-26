@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import * as path from "node:path";
-import { advanceFence, type FenceState } from "../fence.js";
 import {
+  advanceFence,
+  createFenceListContext,
+  type FenceState,
+  fenceInputLine,
+  foldFenceListContext
+} from "../fence.js";
+import {
+  acceptedFrontmatterLineCount,
   hasUnterminatedFrontmatterBlock,
   parseFrontmatter,
   stringifyFrontmatter,
@@ -2220,6 +2227,12 @@ function assertRewrittenLinksReadBack(
  * frontmatter. Retained as the exported literal rewriter its fence and
  * line-terminator controls pin.
  *
+ * v4.0.0 (audit A2-08 / A1-02) — the fence walk is the shared container-aware one
+ * (`src/fence.ts`): a fence inside a block quote or callout shields its lines, a leading UTF-8
+ * BOM does not hide an opener, and the lines of a frontmatter block the parser accepts take no
+ * part in the state machine, so a `~~~` inside a YAML literal cannot open a phantom fence over
+ * the body. Frontmatter lines themselves stay ordinary text.
+ *
  * @internal
  * @param content - Full file content.
  * @param oldRawsToNew - Map from old raw inner-bracket text to new raw +
@@ -2238,17 +2251,23 @@ export function rewriteOutsideCodeFences(
   oldRawsToNew: Map<string, { kind: "wikilink" | "embed"; newRaw: string }>
 ): { content: string; count: number } {
   const { lines, ends } = splitLinesWithEnds(content);
+  const frontmatterLines = acceptedFrontmatterLineCount(lines, ends);
   let fenceMarker: FenceState | null = null;
+  const listContext = createFenceListContext();
   let count = 0;
   const out: string[] = [];
-  for (const line of lines) {
-    const st = advanceFence(line, fenceMarker);
-    fenceMarker = st.marker;
-    if (st.delimiter || fenceMarker !== null) {
-      // A block-fence delimiter, or any line inside the fence (incl. a mismatched-char
-      // inner fence, which is literal code) — copy verbatim, never rewrite.
-      out.push(line);
-      continue;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (i >= frontmatterLines) {
+      const st = advanceFence(fenceInputLine(lines, i), fenceMarker);
+      foldFenceListContext(fenceInputLine(lines, i), fenceMarker, st.marker, listContext);
+      fenceMarker = st.marker;
+      if (st.delimiter || fenceMarker !== null) {
+        // A block-fence delimiter, or any line inside the fence (incl. a mismatched-char
+        // inner fence, which is literal code) — copy verbatim, never rewrite.
+        out.push(line);
+        continue;
+      }
     }
     let mutated = line;
     for (const [oldRaw, { kind, newRaw }] of oldRawsToNew) {
@@ -2276,6 +2295,12 @@ export function rewriteOutsideCodeFences(
  * code-fence skip is the critical correctness property — bulk
  * find/replace on documentation that wipes out example snippets is a
  * historical foot-gun.
+ *
+ * v4.0.0 (audit A2-08 / A1-02) — the fence walk is the shared container-aware one
+ * (`src/fence.ts`): a fence written inside a block quote or an Obsidian callout shields its
+ * lines, a leading UTF-8 BOM does not hide an opener, and the lines of a frontmatter block the
+ * parser accepts take no part in the state machine. Frontmatter lines themselves stay ordinary
+ * text.
  *
  * @internal
  * @param content - Full file content.
@@ -2335,6 +2360,13 @@ export function replaceStringOutsideCodeFences(
  * returned, so a future divergence between the projector and the rewriter
  * fails CLOSED (refusal) instead of letting an over-limit note through.
  *
+ * v4.0.0 (audit A2-08 / A1-02) — the fence walk is the shared container-aware one
+ * (`src/fence.ts`): a fence written inside a block quote or an Obsidian callout shields its
+ * lines, a leading UTF-8 BOM does not hide an opener, and the lines of a frontmatter block the
+ * parser accepts take no part in the state machine, so a `~~~` inside a YAML literal cannot
+ * pair with a delimiter in the body. Frontmatter lines themselves stay ordinary text and keep
+ * their own projection.
+ *
  * @internal
  * @param content - Full file content.
  * @param search - Literal substring to find. Empty string returns content
@@ -2362,6 +2394,7 @@ export function replaceStringOutsideCodeFencesBounded(
     return { content, count: 0, projectedBytes: bytes, overLimit: bytes > maxBytes };
   }
   const { lines, ends } = splitLinesWithEnds(content);
+  const frontmatterLines = acceptedFrontmatterLineCount(lines, ends);
   // v3.11.1-rc.1 — fold the needle PER CODE POINT (foldForMatch), NOT whole-string
   // `search.toLowerCase()`: whole-string fold applies Greek word-final-sigma (Σ→ς) while
   // replaceLineOnce folds the line per code point (Σ→σ), so a case-insensitive search
@@ -2369,6 +2402,7 @@ export function replaceStringOutsideCodeFencesBounded(
   const needle = caseSensitive ? search : foldForMatch(search);
   const replaceBytes = Buffer.byteLength(replace, "utf8");
   let fenceMarker: FenceState | null = null;
+  const listContext = createFenceListContext();
   let count = 0;
   let projected = 0;
   const out: string[] = [];
@@ -2376,14 +2410,17 @@ export function replaceStringOutsideCodeFencesBounded(
     const line = lines[i] ?? "";
     const end = ends[i] ?? "";
     const lineEndBytes = Buffer.byteLength(end, "utf8");
-    const st = advanceFence(line, fenceMarker);
-    fenceMarker = st.marker;
-    if (st.delimiter || fenceMarker !== null) {
-      // delimiter or in-fence (incl. mismatched-char inner fence = literal code) → verbatim
-      projected += Buffer.byteLength(line, "utf8") + lineEndBytes;
-      if (projected > maxBytes) return { content: "", count, projectedBytes: projected, overLimit: true };
-      out.push(line);
-      continue;
+    if (i >= frontmatterLines) {
+      const st = advanceFence(fenceInputLine(lines, i), fenceMarker);
+      foldFenceListContext(fenceInputLine(lines, i), fenceMarker, st.marker, listContext);
+      fenceMarker = st.marker;
+      if (st.delimiter || fenceMarker !== null) {
+        // delimiter or in-fence (incl. mismatched-char inner fence = literal code) → verbatim
+        projected += Buffer.byteLength(line, "utf8") + lineEndBytes;
+        if (projected > maxBytes) return { content: "", count, projectedBytes: projected, overLimit: true };
+        out.push(line);
+        continue;
+      }
     }
     const proj = projectLineRewrite(
       line,

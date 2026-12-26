@@ -269,6 +269,48 @@ export function hasUnterminatedFrontmatterBlock(input: string): boolean {
   return bounds !== null && bounds.closeStart === -1;
 }
 
+/**
+ * How many leading lines of `lines` form a frontmatter block the parser ACCEPTS — the `---`
+ * line the note opens with, every YAML line below it, and the `---` line that closes it. Zero
+ * when the note opens no block, when the block is never closed, and when its YAML does not
+ * parse.
+ *
+ * v4.0.0 (audit A1-02) — a walker over the whole note skips exactly these lines: they are
+ * YAML, not Markdown, so a fence-shaped line inside a literal must not open a fence over the
+ * body, and the lines themselves stay ordinary text. A malformed block is reported as zero
+ * because `parseNote` falls back to reading the whole document as Markdown there, so a fence
+ * that crosses such a block must keep shielding its code. The boundary is the one
+ * {@link parseFrontmatter} reads, and the acceptance is that same parse, so the two can never
+ * disagree about where the body starts.
+ *
+ * @param lines - The note's lines, terminators stripped (as `splitLinesWithEnds` returns).
+ * @param ends - The terminator that followed each line, so the block is validated with its
+ *   own bytes: U+2028 / U+2029 end a line for the walker but are content for YAML, and a
+ *   rebuilt block would be validated as different text.
+ * @returns The number of leading lines a whole-note fence walk must skip.
+ * @example
+ * acceptedFrontmatterLineCount(["---", "a: 1", "---", "body"], ["\n", "\n", "\n", ""]);  // 3
+ * acceptedFrontmatterLineCount(["---", "a: 1", "body"], ["\n", "\n", ""]);               // 0 (never closed)
+ */
+export function acceptedFrontmatterLineCount(lines: readonly string[], ends: readonly string[]): number {
+  const first = lines[0];
+  if (first === undefined) return 0;
+  const head = first.charCodeAt(0) === 0xfeff ? first.slice(1) : first;
+  if (head !== OPEN) return 0;
+  const closing = lines.indexOf(OPEN, 1);
+  if (closing === -1) return 0;
+  const count = closing + 1;
+  let block = "";
+  for (let i = 0; i < count; i += 1) block += `${lines[i] ?? ""}${ends[i] ?? ""}`;
+  try {
+    parseFrontmatter(block);
+  } catch {
+    // Malformed YAML — parseNote reads the whole document as Markdown, and so does the walker.
+    return 0;
+  }
+  return count;
+}
+
 /** `s` with a guaranteed trailing newline (gray-matter's `newline()`). */
 function withNewline(s: string): string {
   return s.slice(-1) !== "\n" ? `${s}\n` : s;

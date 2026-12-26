@@ -190,8 +190,17 @@ const MAX_PERSISTENT_CACHE_TARGETS = 64;
 /** Semantic lease family for the v2 parse-cache format and its temp artifacts. */
 const PARSE_CACHE_PERSISTENCE_FAMILY = "parse-cache-v2";
 
-/** Bumped on ParsedNote or source-receipt changes — invalidates incompatible persisted caches. */
-const DISK_CACHE_VERSION = 2;
+/**
+ * Bumped on ParsedNote or source-receipt changes — invalidates incompatible persisted caches.
+ *
+ * v4.0.0 (audit A2-08 / A1-02, PR #710) — 2 → 3: the fence classification a parse is built
+ * from now reads block quotes, callouts, list items and a note's frontmatter boundary, so a
+ * cache entry the previous parser wrote holds a `parsed` this parser would not produce. An
+ * unchanged note would keep that stale parse until its receipt moves, which made `rename_note`
+ * refuse on its read-back check and let read tools answer with links and tags the parser no
+ * longer admits; the version check now drops such a file at load.
+ */
+const DISK_CACHE_VERSION = 3;
 /** Maximum size of the on-disk parse cache file (`~/.cache/enquire/<hash>.json`).
  *  Refuse to read or write a larger file — defensive limit so a corrupted
  *  cache can't balloon. */

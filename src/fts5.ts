@@ -33,7 +33,7 @@ import {
   sameCanonicalDirectoryEntry,
   sensitiveArtifactFinalBasename
 } from "./sensitive-artifact.js";
-import { iterateContentLines } from "./structure.js";
+import { iterateContentLines, iterateTextLines } from "./structure.js";
 import { MAX_INDEX_SYNC_FILES, MAX_INDEX_SYNC_VISITED_ENTRIES, type Vault } from "./vault.js";
 import { stripTrailingSlashes } from "./wildcard-match.js";
 
@@ -2726,7 +2726,7 @@ export class FtsIndex {
     // page provenance through. Empty pages (image-only / scanned) still get
     // a marker so chunks downstream of them can still cite the right page.
     const joined = pages.map((p) => `[page: ${p.pageNumber}]\n${p.text}`).join("\n\n");
-    const chunks = chunkContent(joined);
+    const chunks = chunkContent(joined, undefined, false);
     // v3.11.6-rc.6 (C-3) — a PDF has no frontmatter aliases, but its filename IS
     // its title; index it in the weighted `title` column so a PDF is findable by
     // name even when the query terms aren't in the extracted page text.
@@ -3464,10 +3464,10 @@ interface ChunkParagraphSpan {
   endLineIndex: number;
 }
 
-function chunkLogicalLines(content: string): ChunkLogicalLine[] {
+function chunkLogicalLines(content: string, wholeNote = true): ChunkLogicalLine[] {
   const lines: ChunkLogicalLine[] = [];
   let offset = 0;
-  for (const logical of iterateContentLines(content)) {
+  for (const logical of wholeNote ? iterateContentLines(content) : iterateTextLines(content, 1)) {
     const startOffset = offset;
     const textEndOffset = startOffset + logical.text.length;
     const endOffset = textEndOffset + logical.end.length;
@@ -3634,10 +3634,14 @@ function packLogicalLines(lines: readonly ChunkLogicalLine[], maxChars: number):
  *
  * @param content - Markdown content to split.
  * @param maxChars - Positive safe-integer UTF-16-unit target per chunk.
+ * @param wholeNote - `true` (default) when `content` is a whole note: the structure walk then
+ *   reads a frontmatter block the parser accepts as YAML and strips a document BOM before its
+ *   first fence (audit A1-02). Pass `false` for a frontmatter-stripped body, a joined PDF page
+ *   stream or any other extracted text, whose leading `---` pair and U+FEFF are ordinary text.
  * @returns Non-empty chunks with source-line and breadcrumb metadata.
  * @throws {RangeError} If `maxChars` is not a positive safe integer.
  */
-export function chunkContent(content: string, maxChars = MAX_CHUNK_CHARS): ContentChunk[] {
+export function chunkContent(content: string, maxChars = MAX_CHUNK_CHARS, wholeNote = true): ContentChunk[] {
   if (!Number.isSafeInteger(maxChars) || maxChars <= 0) {
     throw new RangeError("maxChars must be a positive safe integer");
   }
@@ -3647,7 +3651,7 @@ export function chunkContent(content: string, maxChars = MAX_CHUNK_CHARS): Conte
   // line numbers, fence-aware headings, and breadcrumbs. Paragraph and line
   // fallback stages consume this same authority rather than rescanning with
   // LF-only regular expressions.
-  const lines = chunkLogicalLines(content);
+  const lines = wholeNote ? chunkLogicalLines(content) : chunkLogicalLines(content, false);
   const paragraphs = chunkParagraphSpans(content, lines);
   const chunks: ContentChunk[] = [];
   for (const p of paragraphs) {

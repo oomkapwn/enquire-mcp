@@ -235,7 +235,7 @@ export async function embedSingleNote(
       `pre-read note generation mismatch for ${entry.relPath}: snapshot mtime ${note.mtimeMs}, expected ${entry.mtimeMs}`
     );
   }
-  const chunks = chunkContent(note.parsed.body);
+  const chunks = chunkContent(note.parsed.body, undefined, false);
   if (chunks.length === 0) return null;
   // v3.10.0-rc.17 (audit M1) — we chunk the BODY (frontmatter stripped) to keep
   // YAML out of the vectors, but `chunkContent` line numbers are then body-
@@ -342,7 +342,7 @@ export async function embedSinglePdf(
   }
   // Join pages with [page: N] markers so embeddings carry page-citation context.
   const joined = pagesForEmbed.map((p) => `[page: ${p.pageNumber}]\n${p.text}`).join("\n\n");
-  const chunks = chunkContent(joined);
+  const chunks = chunkContent(joined, undefined, false);
   if (chunks.length === 0) return null;
   const docTitle = path.basename(entry.relPath, ".pdf");
   const embedTexts = chunks.map((_c, i) =>

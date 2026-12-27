@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "8a3b7e9e2b8361fa87a4f2fe20427e76d20c3072f600c8af23c3b65391565ae9";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "5aa8a83d89a758c9ff21727a548906ace04bacb9168f70eda5c3f59664d351e7";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "8860b5e0b04d6b3c0fbc50ce81087ccfa5ab0893c15699cc9e41878f5ff26d1b"],
-  ["release expectation-id normalization", "35a431c7e293dcda1775d290d59ac6a49bb5778602e56557496275e96187fab7"],
-  ["release root-id normalization", "130d1b0a7df9d5eefdb36dd38a09c6eb37121e13432f13b3633ed4dc88687707"]
+  ["release case-id normalization", "a83cee3513bd0a4cd4e65480add995774000506d91a89247f27ac2e2cb13cff7"],
+  ["release expectation-id normalization", "5a7a82e008b2fe05fcd716f83e0137aeff45573b5ae03f836b4282b14ecc37bc"],
+  ["release root-id normalization", "d2f6083ccd8570cfd403131fef394275c823acf4e4903314feac994930446828"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES

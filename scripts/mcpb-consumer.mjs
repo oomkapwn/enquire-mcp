@@ -349,8 +349,8 @@ export async function verifyBasicMcpb(artifact) {
   );
   assert.deepEqual(
     [...(archivedPackageVersions.get("hono") ?? [])],
-    ["4.13.23"],
-    "MCPB must bundle only patched hono 4.13.23"
+    ["4.13.28"],
+    "MCPB must bundle only patched hono 4.13.28"
   );
   for (const entry of licenses.packages) {
     assert.equal(typeof entry.declared_license, "string");
@@ -429,7 +429,7 @@ export async function verifyBasicMcpb(artifact) {
   ]);
   assert.deepEqual(runtimePackage.overrides, {
     "@hono/node-server": "^2.1.8",
-    hono: "^4.13.18"
+    hono: "^4.13.28"
   });
 
   const scratch = createOwnedScratch();

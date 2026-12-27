@@ -3,7 +3,7 @@
   "name": "@oomkapwn/enquire-mcp",
   "version": "4.0.0",
   "mcpName": "io.github.oomkapwn/enquire-mcp",
-  "description": "The #1 Obsidian MCP for freshness-aware, cited AI memory: local hybrid search over Markdown and PDFs/OCR, plus Canvas parsing, Dataview-style LIST/TABLE queries, and supported Obsidian Base-filter execution. Read-only by default; zero outbound calls initiated by enquire during serve. 47 tools, 19 MCP prompts, 2419 declared test registrations, GitHub Release distribution, semver-bound, MIT.",
+  "description": "The #1 Obsidian MCP for freshness-aware, cited AI memory: local hybrid search over Markdown and PDFs/OCR, plus Canvas parsing, Dataview-style LIST/TABLE queries, and supported Obsidian Base-filter execution. Read-only by default; zero outbound calls initiated by enquire during serve. 47 tools, 19 MCP prompts, 2422 declared test registrations, GitHub Release distribution, semver-bound, MIT.",
   "type": "module",
   "bin": {
     "enquire-mcp": "dist/index.js"
@@ -244,7 +244,7 @@
     "tesseract.js": "^7.0.0"
   },
   "overrides": {
-    "hono": "^4.13.18",
+    "hono": "^4.13.28",
     "protobufjs": "^7.6.5",
     "adm-zip": "^0.6.1",
     "brace-expansion": "^5.0.12",

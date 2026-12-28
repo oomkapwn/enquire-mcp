@@ -17,7 +17,7 @@ import {
 import { foldName, foldTag, lookupFoldedAny } from "../name-fold.js";
 import { parseNote, type Wikilink } from "../parser.js";
 import { resolvePeriodicNoteName } from "../periodic.js";
-import type { FileEntry, Vault } from "../vault.js";
+import type { FileEntry, IndeterminateAppend, Vault } from "../vault.js";
 import { toVaultSlashPath } from "../vault-path-policy.js";
 import { foldForMatch, splitLinesWithEnds, stripTrailingSlashes } from "../wildcard-match.js";
 import { throwIfWriteAborted, WriteRequestAbortedError } from "../write-lifecycle.js";
@@ -311,8 +311,9 @@ export async function createNote(
  * @param vault - The vault. Must allow writes.
  * @param args - One of `path` or `title` is required. `content` is the
  *   text to append. `separator` defaults to `"\n\n"`.
- * @returns `{ path, mtime, appended_bytes }` — the appended byte count
- *   includes the separator.
+ * @returns `{ path, mtime, appended_bytes }` including the separator when
+ *   confirmed. Otherwise `{ path, outcome: "indeterminate", reason }` with
+ *   `recovery_path` or `recovery_error`. Inspect the note before retrying.
  * @throws {Error} If the vault is read-only, the target can't be resolved,
  *   or the requested `path` names a file that is not a Markdown note.
  * @throws {VaultPathError} If `path` resolves outside the vault.
@@ -328,7 +329,7 @@ export async function createNote(
 export async function appendToNote(
   vault: Vault,
   args: { path?: string; title?: string; content: string; separator?: string }
-): Promise<{ path: string; mtime: string; appended_bytes: number }> {
+): Promise<{ path: string; mtime: string; appended_bytes: number } | ({ path: string } & IndeterminateAppend)> {
   await vault.ensureExists();
   // v3.7.16 P2-13 — write-side resolution refuses to silently mutate
   // when the title matches multiple notes.
@@ -347,6 +348,13 @@ export async function appendToNote(
   // Markdown note.
   const sep = args.separator ?? "\n\n";
   const result = await vault.appendNote(target.absPath, sep + args.content);
+  if ("outcome" in result) {
+    const { outcome, reason } = result;
+    const base = { path: result.relPath, outcome, reason };
+    return "recovery_path" in result
+      ? { ...base, recovery_path: result.recovery_path }
+      : { ...base, recovery_error: result.recovery_error };
+  }
   return {
     path: result.relPath,
     mtime: new Date(result.mtimeMs).toISOString(),

@@ -320,6 +320,48 @@ afterEach(async () => {
   await fs.rm(outside, { recursive: true, force: true });
 });
 
+// This file also runs in the focused Windows job. A moved, still-open
+// descriptor and a path stat need not expose comparable identities there.
+it("checks an append by descriptor and notices a name change during readback (A2-01)", async () => {
+  const vault = new Vault(root, { enableWrite: true });
+  await vault.ensureExists();
+  const file = await vault.writeNote("Log.md", "start");
+  const bytes = "\nзапись";
+  const normal = await vault.appendNote("Log.md", bytes);
+  expect(normal).toMatchObject({ appended_bytes: Buffer.byteLength(bytes) });
+  const internals = vault as unknown as {
+    openSafe(p: string, flags: string | number, mode?: number): Promise<import("node:fs/promises").FileHandle>;
+  };
+  const openSafe = internals.openSafe.bind(vault);
+  const moved = path.join(root, "Moved.md");
+  let swapped = false;
+  const spy = vi.spyOn(internals, "openSafe").mockImplementation(async (p, flags, mode) => {
+    const handle = await openSafe(p, flags, mode);
+    if (p === file.absPath && typeof flags === "number" && !(flags & fs.constants.O_APPEND) && !swapped) {
+      const close = handle.close.bind(handle);
+      handle.close = async () => {
+        await close();
+        await fs.rename(file.absPath, moved);
+        await fs.writeFile(file.absPath, "replacement");
+        swapped = true;
+      };
+    }
+    return handle;
+  });
+  try {
+    const result = await vault.appendNote("Log.md", "\nnext");
+    expect(swapped).toBe(true);
+    expect(result).not.toHaveProperty("appended_bytes");
+    expect(result).toMatchObject({ outcome: "indeterminate", recovery_path: expect.any(String) });
+    if (!("recovery_path" in result)) throw new Error("missing recovery path");
+    expect(await fs.readFile(path.join(root, result.recovery_path), "utf8")).toBe("\nnext");
+    expect(await fs.readFile(file.absPath, "utf8")).toBe("replacement");
+    expect(await fs.readFile(moved, "utf8")).toBe(`start${bytes}\nnext`);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 describe("VaultWatcher physical-alias convergence (S-8e)", () => {
   it("fans out a hardlink event, unlinks one name, and separates a replacement inode", async (ctx) => {
     const probeSource = path.join(root, ".hardlink-probe-source");

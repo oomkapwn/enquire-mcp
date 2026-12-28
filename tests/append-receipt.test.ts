@@ -5,6 +5,7 @@ import type { FileHandle } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FtsIndex, syncFtsIndex } from "../src/fts5.js";
 import { appendToNote } from "../src/tools/index.js";
 import { Vault } from "../src/vault.js";
 
@@ -144,6 +145,17 @@ describe("append receipt (A2-01)", () => {
       expect((await reader.listMarkdown()).map((entry) => entry.relPath)).toEqual([note]);
       await expect(reader.readNote(rel)).rejects.toThrow();
       await expect(reader.readNote(path.join(root, rel))).rejects.toThrow();
+    }
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-mcp-append-fts-"));
+    const index = new FtsIndex({ file: path.join(dir, "index.db"), vaultRoot: root });
+    try {
+      await index.open();
+      await syncFtsIndex(unrestricted, index, { mode: "strict" });
+      expect(index.search("replacement").map((hit) => hit.rel_path)).toEqual([note]);
+      expect(index.search("appended")).toEqual([]);
+    } finally {
+      index.close();
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 

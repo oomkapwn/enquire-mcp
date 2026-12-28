@@ -787,7 +787,11 @@ Append a markdown block to an existing note.
 | `content`   | `string`   | Markdown to append.                                         |
 | `separator` | `string?`  | Inserted between existing body and new content (default `"\n\n"`). |
 
-**Returns:** `{ path, mtime, appended_bytes }`. Refuses to grow the file past `--max-file-bytes`.
+**Returns:** `{ path, mtime, appended_bytes }` when the current file and the appended bytes are confirmed. The UTF-8 byte count includes the separator. The pre-write check still refuses growth past `--max-file-bytes`.
+
+If the write completes but the name, identity, size or bytes cannot be confirmed, the result is `{ path, outcome: "indeterminate", reason, recovery_path }` instead, without `mtime` or `appended_bytes`. **Do not retry automatically:** the addition may already be present. Compare the note with the saved bytes before restoring anything.
+
+`recovery_path` is relative to the vault: `.enquire-rollback/<32 random hex digits>/<note basename>` (the same encoded or shortened basename rules as rollback). The copy contains only the separator and content, not the original note. Inspect it on disk; it is hidden from public reads and search and persists until manually removed. If saving fails, `recovery_error` replaces `recovery_path`; keep the original request.
 
 ### `obsidian_rename_note`
 

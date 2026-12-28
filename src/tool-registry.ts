@@ -1401,7 +1401,7 @@ export function registerWriteTools(server: McpServer, vault: Vault, writeTracker
     {
       title: "Append to note",
       description:
-        "Append a block of markdown to the end of an existing note. Provide either path or title. WRITE TOOL — only available when the server is started with --enable-write.",
+        "Append a block of markdown to the end of an existing note. Provide either path or title. If outcome is indeterminate, inspect the note and any recovery_path before retrying; the addition may already be present. WRITE TOOL — only available when the server is started with --enable-write.",
       annotations: { ...WRITE, title: "Append to note" },
       inputSchema: z.strictObject({
         path: z.string().optional().describe("Vault-relative path of the target note"),

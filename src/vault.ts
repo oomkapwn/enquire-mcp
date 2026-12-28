@@ -1942,7 +1942,7 @@ export class Vault {
   // Both callers have admitted the original public note and bounded the bytes.
   // For an append, the new occupant must not get to authorize (or prevent)
   // recovery of the caller's bytes. Never read it to construct this copy.
-  private async saveAdmittedRecovery(posix: string, content: Buffer): Promise<string> {
+  private async saveAdmittedRecovery(posix: string, content: Buffer, forAppend = false): Promise<string> {
     const recoveryRoot = await this.ensureRollbackRecoveryRoot();
     let namespaceAbs: string | null = null;
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -1978,8 +1978,27 @@ export class Vault {
     if (!isEnquireRollbackRel(recoveryRel)) throw new Error(`Refusing rollback recovery path: ${recoveryRel}`);
     const result = await this.writeNoteContent(recoveryRel, content, {
       overwrite: false,
-      rollbackRecovery: true
+      rollbackRecovery: true,
+      confirmAppendCopy: forAppend
     });
+    if (forAppend) {
+      // The ordinary create receipt tolerates a failed destination stat. A
+      // recovery path is evidence about the bytes, not just a name we created.
+      await this.assertRollbackRecoveryDirectory(recoveryRoot, "root");
+      await this.assertRollbackRecoveryDirectory(namespaceAbs, "namespace");
+      const expected = path.join(namespaceAbs, recoveryBasename);
+      if ((await this.realpathSafe(expected)) !== expected) throw new Error("Recovery path changed");
+      const safe = process.platform === "win32" ? 0 : fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
+      const copy = await this.openSafe(expected, fsConstants.O_RDONLY | safe);
+      try {
+        const stat = await copy.stat();
+        if (!stat.isFile() || stat.size !== content.length || !(await this.matchesRange(copy, 0, content))) {
+          throw new Error("Recovery bytes not confirmed");
+        }
+      } finally {
+        await copy.close();
+      }
+    }
     return result.relPath;
   }
 
@@ -2014,7 +2033,7 @@ export class Vault {
   private async writeNoteContent(
     relPath: string,
     content: string | Buffer,
-    opts: { overwrite?: boolean; rollbackRecovery?: boolean }
+    opts: { overwrite?: boolean; rollbackRecovery?: boolean; confirmAppendCopy?: boolean }
   ): Promise<{ absPath: string; relPath: string; mtimeMs: number; bytes: number }> {
     if (!this.writeEnabled) {
       throw new Error("Vault is read-only — start the server with --enable-write to allow note creation");
@@ -2163,13 +2182,15 @@ export class Vault {
         } catch {
           publishedStat = undefined;
         }
+        if (opts.confirmAppendCopy) await fh.sync();
       } catch (err) {
         if (err instanceof Error && "code" in err && (err as NodeJS.ErrnoException).code === "EEXIST") {
           throw new Error(`Note already exists: ${targetRel} (pass overwrite=true to replace)`);
         }
         throw err;
       } finally {
-        await fh?.close().catch(() => {});
+        if (opts.confirmAppendCopy) await fh?.close();
+        else await fh?.close().catch(() => {});
       }
     }
     this.deleteCacheEntry(abs);
@@ -2695,6 +2716,18 @@ export class Vault {
     };
   }
 
+  // Compare only the promised range in bounded chunks, including short reads.
+  private async matchesRange(reader: import("node:fs/promises").FileHandle, offset: number, bytes: Buffer) {
+    const chunk = Buffer.allocUnsafe(Math.min(bytes.length, 64 * 1024));
+    for (let i = 0; i < bytes.length; ) {
+      const length = Math.min(chunk.length, bytes.length - i);
+      const { bytesRead } = await reader.read(chunk, 0, length, offset + i);
+      if (!bytesRead || !chunk.subarray(0, bytesRead).equals(bytes.subarray(i, i + bytesRead))) return false;
+      i += bytesRead;
+    }
+    return true;
+  }
+
   // Keep the writer open throughout: even an unlinked inode cannot be recycled
   // into our evidence. Only compare descriptor stats (including on Windows),
   // and use bigint so distinct file IDs cannot round to the same JS number.
@@ -2715,13 +2748,7 @@ export class Vault {
       if (!observed.isFile() || appendIdentityKey(observed) !== appendIdentityKey(writer)) return null;
       if (observed.size !== BigInt(offset + bytes.length)) return null;
       // Never read the whole note, or look for an identical older occurrence.
-      const chunk = Buffer.allocUnsafe(Math.min(bytes.length, 64 * 1024));
-      for (let i = 0; i < bytes.length; ) {
-        const length = Math.min(chunk.length, bytes.length - i);
-        const { bytesRead } = await reader.read(chunk, 0, length, offset + i);
-        if (!bytesRead || !chunk.subarray(0, bytesRead).equals(bytes.subarray(i, i + bytesRead))) return null;
-        i += bytesRead;
-      }
+      if (!(await this.matchesRange(reader, offset, bytes))) return null;
     } finally {
       await reader.close();
     }
@@ -2865,7 +2892,7 @@ export class Vault {
         }
         const writer = await handle.stat({ bigint: true });
         bytes = Buffer.from(addition, "utf8");
-        await handle.writeFile(bytes);
+        await handle.writeFile(addition, "utf8");
         this.deleteCacheEntry(abs);
         // Once writeFile completes, a failed check is not a safe-to-retry
         // failure. In particular, never fall back to a stat of another file.
@@ -2886,7 +2913,7 @@ export class Vault {
         reason: "Could not confirm the addition in the current note. Inspect the note before retrying."
       };
       try {
-        const recovery_path = await this.saveAdmittedRecovery(relPath, bytes);
+        const recovery_path = await this.saveAdmittedRecovery(relPath, bytes, true);
         return { ...uncertain, recovery_path };
       } catch {
         // Never send filesystem errors (which can contain absolute paths) to the client.

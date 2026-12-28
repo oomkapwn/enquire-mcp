@@ -40,7 +40,8 @@ async function replaceNote(text = "REPLACEMENT"): Promise<void> {
 async function appendWithWriter(
   action: () => Promise<void>,
   timing: "after validation" | "after write" = "after validation",
-  args: { content: string; separator?: string } = { content: "appended line" }
+  args: { content: string; separator?: string } = { content: "appended line" },
+  onCopyClose?: (file: string) => Promise<void>
 ): Promise<Record<string, unknown>> {
   const internals = vault as unknown as {
     openSafe(p: string, flags: string | number, mode?: number): Promise<FileHandle>;
@@ -50,6 +51,13 @@ async function appendWithWriter(
   const writer = vi.fn(action);
   const spy = vi.spyOn(internals, "openSafe").mockImplementation(async (p, flags, mode) => {
     const handle = await openSafe(p, flags, mode);
+    if (flags === "wx" && onCopyClose && p.startsWith(path.join(root, ".enquire-rollback") + path.sep)) {
+      const close = handle.close.bind(handle);
+      handle.close = async () => {
+        await close();
+        await onCopyClose(p);
+      };
+    }
     if (p !== target || typeof flags !== "number" || !(flags & fsConstants.O_WRONLY)) return handle;
     writeOpens++;
     if (writeOpens === 3 && timing === "after validation") {
@@ -147,7 +155,7 @@ describe("append receipt (A2-01)", () => {
       await expect(reader.readNote(path.join(root, rel))).rejects.toThrow();
     }
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-mcp-append-fts-"));
-    const index = new FtsIndex({ file: path.join(dir, "index.db"), vaultRoot: root });
+    const index = new FtsIndex({ file: path.join(dir, "index.fts5.db"), vaultRoot: root });
     try {
       await index.open();
       await syncFtsIndex(unrestricted, index, { mode: "strict" });
@@ -159,7 +167,23 @@ describe("append receipt (A2-01)", () => {
     }
   });
 
-  it("HOSTILE control — a planted recovery root cannot redirect the copy or leak an absolute path", async () => {
+  it("HOSTILE control — never claim recovery on a failed close, corrupted bytes or a planted root", async () => {
+    const failures = [
+      async (file: string) => {
+        throw new Error(`delayed I/O failure: ${file}`);
+      },
+      async (file: string) => fs.writeFile(file, addition.replace("line", "edit"))
+    ];
+    for (const failure of failures) {
+      const onClose = vi.fn(failure);
+      const result = await appendWithWriter(replaceNote, "after validation", undefined, onClose);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ outcome: "indeterminate", recovery_error: expect.any(String) });
+      expect(result).not.toHaveProperty("recovery_path");
+      expect(result).not.toHaveProperty("appended_bytes");
+      expect(JSON.stringify(result)).not.toContain(root);
+    }
+    await fs.rename(path.join(root, ".enquire-rollback"), path.join(root, ".previous"));
     const outside = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-mcp-append-receipt-outside-"));
     try {
       const kind = process.platform === "win32" ? "junction" : "dir";

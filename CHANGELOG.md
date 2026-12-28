@@ -6,7 +6,7 @@ All notable changes to this project will be documented here. The format follows 
 
 ### An append receipt checks the note that still bears the name (A2-01, PR #714)
 
-> **TL;DR:** `obsidian_append_to_note` no longer reports `appended_bytes` for a write to a file an editor replaced. It checks the current file identity and the exact added bytes, including the separator. If it cannot confirm them, it returns `outcome: "indeterminate"` with the path of a private `.enquire-rollback/` copy of the addition, or `recovery_error` if saving fails. Inspect the note before retrying: the bytes may already be there.
+> **TL;DR:** `obsidian_append_to_note` no longer reports `appended_bytes` when an editor replaces the open file and the write goes to the old one. It checks the current file identity and the exact added bytes, including the separator. If it cannot confirm them, it returns `outcome: "indeterminate"` with the path of a private `.enquire-rollback/` copy of the addition, or `recovery_error` if saving fails. Inspect the note before retrying: the bytes may already be there.
 
 > **Method note:** `tests/append-receipt.test.ts` renames a staged file onto the note when the validation descriptor closes. On the unchanged product (hosted run `52284364693`), both Linux jobs and macOS reported 15 appended bytes missing from the replacement. Separate controls keep the same inode with different bytes and change the inode with identical bytes. The check observes publication; it cannot lock out an external writer (see the residual windows in `SECURITY.md`).
 

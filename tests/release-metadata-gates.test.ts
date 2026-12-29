@@ -195,6 +195,46 @@ async function writePerFileCoverageFixture(): Promise<{
   return { firstSourcePath, root, scriptPath, summary, summaryPath };
 }
 
+/**
+ * Copy the changelog-coverage gate into a scratch repository with the two modules it
+ * imports, plus a coverage summary, a CHANGELOG and a package.json. The gate resolves
+ * every input from its own location, so the copy exercises the real entrypoint.
+ */
+async function writeChangelogCoverageFixture(options: {
+  changelog: string;
+  packageVersion: string;
+  percentage: number;
+}): Promise<string> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "enquire-changelog-coverage-")));
+  scratchRoots.push(root);
+  await Promise.all([mkdir(join(root, "coverage")), mkdir(join(root, "scripts", "lib"), { recursive: true })]);
+  const scriptPath = join(root, "scripts/check-changelog-coverage.mjs");
+  const [gate, entrypoint, versionGate] = await Promise.all([
+    readFile(new URL("../scripts/check-changelog-coverage.mjs", import.meta.url)),
+    readFile(new URL("../scripts/lib/entrypoint.mjs", import.meta.url)),
+    readFile(new URL("../scripts/check-version-consistency.mjs", import.meta.url))
+  ]);
+  const summary = `${JSON.stringify(validCoverageSummary(options.percentage))}\n`;
+  const packageJson = `${JSON.stringify({ name: "release-metadata-fixture", version: options.packageVersion })}\n`;
+  await Promise.all([
+    writeFile(scriptPath, gate),
+    writeFile(join(root, "scripts/check-version-consistency.mjs"), versionGate),
+    writeFile(join(root, "scripts/lib/entrypoint.mjs"), entrypoint),
+    writeFile(join(root, "coverage/coverage-summary.json"), summary),
+    writeFile(join(root, "CHANGELOG.md"), options.changelog),
+    writeFile(join(root, "package.json"), packageJson)
+  ]);
+  return scriptPath;
+}
+
+function changelogCoverageOutcome(run: {
+  stderr: string;
+  status: number | null;
+  stdout: string;
+}): Record<string, unknown> {
+  return { status: run.status, stderr: run.stderr, stdout: run.stdout };
+}
+
 afterEach(async () => {
   await Promise.all(scratchRoots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
@@ -822,6 +862,74 @@ describe("release metadata schema gates", () => {
     expect(() => parseCoverageClaims("## [1.2.3]\nlines 90%\nlines 90%\n")).toThrow(/duplicated/);
     expect(() => parseCoverageClaims("## [1.2.3]\nbranches 101%\n")).toThrow(/within 0\.\.100/);
     expect(() => parseCoverageClaims("## [1.2.3]\nfunctions NaN%\n")).toThrow(/non-canonical percentage/);
+  });
+
+  it("reads the coverage claims of the section that names the current version, build metadata included", () => {
+    const changelog = "## [Unreleased]\n\n- lines 10%\n\n## [1.2.3+build.5]\n\n- lines 90%\n\n## [1.2.2]\n\n- branches 10%\n";
+    const result = evaluateChangelogCoverage(validCoverageSummary(95), changelog, 0.5, "1.2.3+build.5");
+    // A `+build` heading is canonical SemVer for check-version-consistency, so it opens its own section.
+    expect(result.foundSection, "a +build heading must select its own section").toBe(true);
+    expect(result.claims, "only the current version's section is read").toEqual(new Map([["lines", 90]]));
+    expect(result.errors).toEqual([expect.stringContaining("lines: CHANGELOG says 90%, actual 95%")]);
+  });
+
+  it("reports a CHANGELOG without the current version section and refuses a non-canonical version", () => {
+    const summary = validCoverageSummary(95);
+    const absent = evaluateChangelogCoverage(summary, "## [1.2.2]\n\n- lines 95%\n", 0.5, "1.2.3");
+    expect(absent.foundSection, "an older release's section must not stand in for the current version").toBe(false);
+    expect(absent.claims.size).toBe(0);
+    expect(absent.errors).toEqual([expect.stringContaining("no `## [1.2.3]` section")]);
+    expect(() => parseCoverageClaims("## [01.2.3]\n\n- lines 95%\n", "01.2.3")).toThrow(/canonical SemVer/);
+    expect(() => evaluateChangelogCoverage(summary, "## [1.2.3]\n", 0.5, undefined)).toThrow(/canonical SemVer/);
+  });
+
+  it("the changelog-coverage gate compares a `+build` heading instead of skipping the check", async () => {
+    const scriptPath = await writeChangelogCoverageFixture({
+      changelog: "## [1.2.3+build.5]\n\n- lines 90%\n",
+      packageVersion: "1.2.3+build.5",
+      percentage: 95
+    });
+    const run = spawnSync(process.execPath, [scriptPath], { encoding: "utf8" });
+    expect(changelogCoverageOutcome(run)).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining("lines: CHANGELOG says 90%, actual 95%")
+    });
+  });
+
+  it("the changelog-coverage gate fails closed when CHANGELOG has no section for the current version", async () => {
+    const scriptPath = await writeChangelogCoverageFixture({
+      changelog: "## [1.2.2]\n\n- lines 95%\n",
+      packageVersion: "1.2.3",
+      percentage: 95
+    });
+    const run = spawnSync(process.execPath, [scriptPath], { encoding: "utf8" });
+    expect(changelogCoverageOutcome(run)).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining("no `## [1.2.3]` section")
+    });
+  });
+
+  it("the changelog-coverage gate passes a matching current section and accepts only a canonical version", async () => {
+    const runGate = async (options: { changelog: string; packageVersion: string; percentage: number }) => {
+      const scriptPath = await writeChangelogCoverageFixture(options);
+      return spawnSync(process.execPath, [scriptPath], { encoding: "utf8" });
+    };
+    // POSITIVE control: the current version's section exists and its claim matches the measurement.
+    const matching = await runGate({
+      changelog: "## [1.2.3]\n\n- lines 95%\n",
+      packageVersion: "1.2.3",
+      percentage: 95
+    });
+    expect(changelogCoverageOutcome(matching)).toMatchObject({ status: 0 });
+    const loose = await runGate({
+      changelog: "## [01.2.3]\n\n- lines 95%\n",
+      packageVersion: "01.2.3",
+      percentage: 95
+    });
+    expect(changelogCoverageOutcome(loose)).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining("canonical SemVer")
+    });
   });
 });
 

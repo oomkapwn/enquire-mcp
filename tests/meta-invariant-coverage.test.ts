@@ -34,7 +34,7 @@ import { releaseMutationVersionedTransitionAuditProblems } from "./release-mutat
 
 const repoRoot = path.resolve(__dirname, "..");
 const RELEASE_MUTATION_IDENTITY_FIXTURE_SHA256 = "8205d24e6d42dd4cb8986368611514131abe701434beb30150e33ea08f4b1288";
-const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "227e72ddd870b6663ac9f62c39fbf4e9519ec121a51bc776eb46c9e40ac9ca3c";
+const RELEASE_MUTATION_TRANSITION_FIXTURE_SHA256 = "44c7abc2b72c36be7ce38931f8a69bb5bd9eb5f76c8789d06165c8646c1f963d";
 const releaseMutationIdentityFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-identity.v2.json");
 const releaseMutationTransitionFixturePath = path.join(repoRoot, "tests/fixtures/release-mutation-transition.v3.json");
 const releaseIntegritySourcePath = path.join(repoRoot, "tests/release-integrity.test.ts");
@@ -1010,8 +1010,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["pdf OCR whitespace normalization", "87d0056d5603cf2f3606819787e9140ce7b1d2dc3dca81da8369f82c502982f4"],
   ["lifecycle whitespace normalization", "3deb1590e17e8089e11a622a431bab218310624ca1fa560047142fbd11795c8a"],
   ["release gate parenthesis unescape", "225164a8168d63ac3f00262ef2ee8288f784f41cb37399a45d7b04428d2a12ad"],
-  ["entrypoint block-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
-  ["entrypoint line-comment stripping", "319def01444e238d986cd6674091a75f17ce843b71ac7e74e2c1aeba07741b0a"],
+  ["entrypoint block-comment stripping", "ace88e8c75a5b19c8026eca05af6355bed873ae0d142dd70caaffd378f2d791f"],
+  ["entrypoint line-comment stripping", "ace88e8c75a5b19c8026eca05af6355bed873ae0d142dd70caaffd378f2d791f"],
   ["release-check open-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
   ["release-check close-parenthesis unescape", "252078a30f2699d6fc85254028ebe92e0f991f302dc4fab7629e2b134f51fd91"],
   ["Docker COPY prefix stripping", "5ef82a8c0f708073ff4dcc0e533e674137882e2e8c0adf7a87108321d90cb02f"],

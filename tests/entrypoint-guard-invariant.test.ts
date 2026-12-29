@@ -230,13 +230,14 @@ describe("script CLI entrypoint-guard invariant (audit L-1 rc.20 + F2 rc.21)", (
     const source = (...lines: string[]): string => lines.join("\n");
     const selfPath = "const SCRIPT_PATH = fileURLToPath(import.meta.url);";
     const repoRoot = 'const ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");';
-    const splitCompare = "if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) process.exitCode = await main()";
+    const splitCompare =
+      "if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) process.exitCode = await main()";
     const invokedPath = 'const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";';
-    const invokedCompare = "if (invokedPath === fileURLToPath(import.meta.url)) {";
+    const invokedCompare = "if (invokedPath === fileURLToPath(import.meta.url))";
     // the shapes that stayed in the tree: the self path or the invocation path through a constant
     const throughSelfConstant = handRolledEntrypointGuards(source(selfPath, repoRoot, `${splitCompare};`));
     expect(throughSelfConstant).toEqual([splitCompare]);
-    const throughInvokedConstant = handRolledEntrypointGuards(source(invokedPath, invokedCompare, "}"));
+    const throughInvokedConstant = handRolledEntrypointGuards(source(invokedPath, `${invokedCompare} {`, "}"));
     expect(throughInvokedConstant).toEqual([invokedCompare]);
     // inverted operands and a loose, negated comparison are still a guard
     const inverted = handRolledEntrypointGuards(
@@ -268,7 +269,7 @@ describe("script CLI entrypoint-guard invariant (audit L-1 rc.20 + F2 rc.21)", (
     const unrelated = handRolledEntrypointGuards(
       source(
         "const here = path.dirname(fileURLToPath(import.meta.url));",
-        'const target = process.argv[1] ? path.resolve(process.argv[1]) : here;',
+        "const target = process.argv[1] ? path.resolve(process.argv[1]) : here;",
         'const scope = resolve(repoRoot, process.argv[2] ?? ".");'
       )
     );

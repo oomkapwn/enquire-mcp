@@ -854,18 +854,21 @@ describe("release metadata schema gates", () => {
   it("accepts one genuine claim per metric but rejects duplicate and malformed claims", () => {
     const control = evaluateChangelogCoverage(
       validCoverageSummary(90),
-      "## [1.2.3]\n\nlines 90% · statements 90% · functions 90% · branches 90%\n"
+      "## [1.2.3]\n\nlines 90% · statements 90% · functions 90% · branches 90%\n",
+      0.5,
+      "1.2.3"
     );
     expect(control.errors).toEqual([]);
     expect(control.claims.size).toBe(4);
 
-    expect(() => parseCoverageClaims("## [1.2.3]\nlines 90%\nlines 90%\n")).toThrow(/duplicated/);
-    expect(() => parseCoverageClaims("## [1.2.3]\nbranches 101%\n")).toThrow(/within 0\.\.100/);
-    expect(() => parseCoverageClaims("## [1.2.3]\nfunctions NaN%\n")).toThrow(/non-canonical percentage/);
+    expect(() => parseCoverageClaims("## [1.2.3]\nlines 90%\nlines 90%\n", "1.2.3")).toThrow(/duplicated/);
+    expect(() => parseCoverageClaims("## [1.2.3]\nbranches 101%\n", "1.2.3")).toThrow(/within 0\.\.100/);
+    expect(() => parseCoverageClaims("## [1.2.3]\nfunctions NaN%\n", "1.2.3")).toThrow(/non-canonical percentage/);
   });
 
   it("reads the coverage claims of the section that names the current version, build metadata included", () => {
-    const changelog = "## [Unreleased]\n\n- lines 10%\n\n## [1.2.3+build.5]\n\n- lines 90%\n\n## [1.2.2]\n\n- branches 10%\n";
+    const changelog =
+      "## [Unreleased]\n\n- lines 10%\n\n## [1.2.3+build.5]\n\n- lines 90%\n\n## [1.2.2]\n\n- branches 10%\n";
     const result = evaluateChangelogCoverage(validCoverageSummary(95), changelog, 0.5, "1.2.3+build.5");
     // A `+build` heading is canonical SemVer for check-version-consistency, so it opens its own section.
     expect(result.foundSection, "a +build heading must select its own section").toBe(true);

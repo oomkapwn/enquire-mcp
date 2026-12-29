@@ -11,14 +11,22 @@
  * coverage stats must match what `npm run test:coverage` actually produces,
  * within 0.5 percentage points (tolerance for rounding + minor reordering).
  *
+ * The section it reads is the one whose heading equals the package.json version.
+ * The heading grammar is the one `scripts/check-version-consistency.mjs` accepts
+ * (`isCanonicalVersion`), so a `+build` version that passes the version gate also
+ * opens its coverage section, and a CHANGELOG without the current version's section
+ * fails instead of comparing an older release's numbers or reporting nothing (C13).
+ *
  * Usage:
  *   1. Run `npm run test:coverage` first — generates `coverage/coverage-summary.json`.
  *   2. Run `node scripts/check-changelog-coverage.mjs` — compares with the
- *      latest CHANGELOG section's stated numbers.
+ *      coverage claims of the current version's CHANGELOG section.
  *
  * Exit codes:
- *   0 — match (within tolerance) OR latest section makes no coverage claim
- *   1 — mismatch (prints the diff)
+ *   0 — match (within tolerance), OR the current version's section makes no
+ *       coverage claim (printed explicitly, so an empty comparison is not silent)
+ *   1 — mismatch, no `## [<package.json version>]` section, or a version that is
+ *       not one canonical SemVer string
  *   2 — coverage-summary.json missing (skip, with a warning)
  *
  * Integration:
@@ -33,7 +41,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseJsonStrict } from "./check-version-consistency.mjs";
+import { isCanonicalVersion, parseJsonStrict } from "./check-version-consistency.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -42,6 +50,7 @@ const repoRoot = resolve(__dirname, "..");
 
 const SUMMARY_PATH = resolve(repoRoot, "coverage/coverage-summary.json");
 const CHANGELOG_PATH = resolve(repoRoot, "CHANGELOG.md");
+const PACKAGE_PATH = resolve(repoRoot, "package.json");
 const TOLERANCE_PP = 0.5;
 const COVERAGE_METRICS = ["lines", "statements", "functions", "branches"];
 const OWN = Object.prototype.hasOwnProperty;
@@ -86,22 +95,40 @@ export function validateCoverageSummary(summary) {
 }
 
 /**
- * Extract strict, unique metric claims from the latest semantic-version section.
+ * Extract strict, unique metric claims from the CHANGELOG section that names `version`.
+ *
+ * The section runs from the `## [<version>]` heading to the next `## [` heading or
+ * the end of the file. Every `## [X]` heading bounds a section; only a heading equal
+ * to `version` is selected, so `## [Unreleased]` and older releases are never read.
  *
  * @param {string} changelog CHANGELOG source.
+ * @param {string} version The current package.json version; one canonical SemVer string.
  * @returns {{ foundSection: boolean, claims: Map<string, number> }} Parsed claims.
+ * @throws {TypeError} When `version` is not one canonical SemVer string.
  */
-export function parseCoverageClaims(changelog) {
+export function parseCoverageClaims(changelog, version) {
   if (typeof changelog !== "string") throw new TypeError("CHANGELOG source must be a string");
-  const sectionStart = changelog.search(SEMVER_BRACKET_RE);
+  if (!isCanonicalVersion(version)) {
+    throw new TypeError(
+      `coverage changelog version must be one canonical SemVer string, got ${JSON.stringify(version)}`
+    );
+  }
+
+  let sectionStart = -1;
+  let sectionEnd = changelog.length;
+  for (const heading of changelog.matchAll(CHANGELOG_HEADING_RE)) {
+    if (sectionStart >= 0) {
+      sectionEnd = heading.index;
+      break;
+    }
+    if (heading[1] === version) sectionStart = heading.index;
+  }
   if (sectionStart < 0) return { foundSection: false, claims: new Map() };
 
-  const afterFirst = changelog.slice(sectionStart);
-  const nextMatch = NEXT_SEMVER_BRACKET_RE.exec(afterFirst);
-  const latestSection = nextMatch ? afterFirst.slice(0, nextMatch.index) : afterFirst;
+  const section = changelog.slice(sectionStart, sectionEnd);
   const claims = new Map();
 
-  for (const claim of latestSection.matchAll(CLAIM_RE)) {
+  for (const claim of section.matchAll(CLAIM_RE)) {
     const metric = claim[1]?.toLowerCase();
     const token = claim[2] ?? "";
     if (!metric || !CANONICAL_PERCENT_RE.test(token)) {
@@ -113,27 +140,35 @@ export function parseCoverageClaims(changelog) {
     if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
       throw new Error(`CHANGELOG coverage claim ${metric} must be a finite number within 0..100`);
     }
-    if (claims.has(metric)) throw new Error(`CHANGELOG coverage claim ${metric} is duplicated in the latest section`);
+    if (claims.has(metric)) throw new Error(`CHANGELOG coverage claim ${metric} is duplicated in the current section`);
     claims.set(metric, percentage);
   }
   return { foundSection: true, claims };
 }
 
 /**
- * Compare validated coverage data with the latest CHANGELOG claims.
+ * Compare validated coverage data with the coverage claims of the `version` CHANGELOG section.
+ *
+ * A missing section is reported in `errors`, not as an empty comparison.
  *
  * @param {unknown} summary Parsed coverage summary.
  * @param {string} changelog CHANGELOG source.
  * @param {number} tolerancePp Allowed absolute percentage-point difference.
+ * @param {string} version The current package.json version; one canonical SemVer string.
  * @returns {{ actual: Record<string, number>, claims: Map<string, number>, foundSection: boolean, errors: string[] }} Result.
  */
-export function evaluateChangelogCoverage(summary, changelog, tolerancePp = TOLERANCE_PP) {
+export function evaluateChangelogCoverage(summary, changelog, tolerancePp = TOLERANCE_PP, version) {
   if (typeof tolerancePp !== "number" || !Number.isFinite(tolerancePp) || tolerancePp < 0) {
     throw new TypeError("coverage tolerance must be a finite non-negative number");
   }
   const actual = validateCoverageSummary(summary);
-  const { claims, foundSection } = parseCoverageClaims(changelog);
+  const { claims, foundSection } = parseCoverageClaims(changelog, version);
   const errors = [];
+  if (!foundSection) {
+    errors.push(
+      `CHANGELOG.md has no \`## [${version}]\` section for the current package.json version, so its coverage claims cannot be checked`
+    );
+  }
   for (const [metric, claimed] of claims) {
     const real = actual[metric];
     const difference = Math.abs(claimed - real);
@@ -146,10 +181,9 @@ export function evaluateChangelogCoverage(summary, changelog, tolerancePp = TOLE
   return { actual, claims, foundSection, errors };
 }
 
-// Find the LATEST changelog section (from first `## [X.Y.Z]` or
-// `## [X.Y.Z-prerelease]` to either the next one or end of file).
+// Every `## [X]` heading opens a section; the capture is the bracketed text.
 //
-// v3.6.0-rc.4 fix: original regex `\[\d+\.\d+\.\d+\]` did NOT match
+// v3.6.0-rc.4 fix: the original regex `\[\d+\.\d+\.\d+\]` did NOT match
 // pre-release versions like `[3.6.0-rc.4]` — the closing bracket
 // after the third digit fails when there's a `-rc.N` suffix. Result:
 // during the v3.6.0 RC sequence, the script silently fell through to
@@ -157,8 +191,14 @@ export function evaluateChangelogCoverage(summary, changelog, tolerancePp = TOLE
 // stable-semver section), validating CHANGELOG against STALE numbers.
 // Gate always passed because the v3.5.14 stats were fixed at write
 // time. Class: regex assumes stricter format than spec allows.
-const SEMVER_BRACKET_RE = /^## \[\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\]/m;
-const NEXT_SEMVER_BRACKET_RE = /\n## \[\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\]/;
+//
+// C13 (2026-12): the rc.4 successor still selected the FIRST heading its
+// own regex matched and could not match `+build` metadata at all, so a
+// `1.2.3+build.5` release skipped the check and a missing current section
+// compared an older release's numbers. The section is now chosen by
+// equality with the package.json version, and the only version grammar is
+// `isCanonicalVersion` from check-version-consistency.mjs.
+const CHANGELOG_HEADING_RE = /^## \[([^\]\r\n]+)\]/gm;
 
 function main() {
   if (!existsSync(SUMMARY_PATH)) {
@@ -172,19 +212,26 @@ function main() {
   try {
     const summarySource = readFileSync(SUMMARY_PATH, "utf8");
     const summary = parseJsonStrict(summarySource, "coverage-summary.json").value;
+    const pkg = parseJsonStrict(readFileSync(PACKAGE_PATH, "utf8"), "package.json").value;
+    const version = pkg?.version;
     const changelog = readFileSync(CHANGELOG_PATH, "utf8");
-    const result = evaluateChangelogCoverage(summary, changelog);
-    const { actual, claims } = result;
+    const result = evaluateChangelogCoverage(summary, changelog, TOLERANCE_PP, version);
+    const { actual, claims, foundSection } = result;
     console.log(
       `[changelog-coverage] actual: lines ${actual.lines}% · statements ${actual.statements}% · functions ${actual.functions}% · branches ${actual.branches}%`
     );
 
-    if (!result.foundSection) {
-      console.warn("[changelog-coverage] no `## [X.Y.Z]` section found in CHANGELOG. Skipping.");
-      return 0;
+    if (!foundSection) {
+      for (const error of result.errors) console.error(`[changelog-coverage] ERROR — ${error}`);
+      console.error(
+        `\n[changelog-coverage] package.json is ${String(version)}. Add that version's section to CHANGELOG.md before publishing.`
+      );
+      return 1;
     }
     if (claims.size === 0) {
-      console.log("[changelog-coverage] latest CHANGELOG section makes no coverage claims. Nothing to check.");
+      console.log(
+        `[changelog-coverage] NOTE — the [${version}] section makes no coverage claims: nothing was compared, and this run proves nothing about coverage.`
+      );
       return 0;
     }
 
@@ -194,7 +241,7 @@ function main() {
     if (result.errors.length > 0) {
       for (const error of result.errors) console.error(`[changelog-coverage] ERROR — ${error}`);
       console.error(
-        "\n[changelog-coverage] CHANGELOG coverage stats drift from reality. Fix the numbers in the latest section before publishing."
+        "\n[changelog-coverage] CHANGELOG coverage stats drift from reality. Fix the numbers in the current version's section before publishing."
       );
       return 1;
     }

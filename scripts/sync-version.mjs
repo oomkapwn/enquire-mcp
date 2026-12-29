@@ -21,6 +21,7 @@ import { chmod, open, readFile, rename, stat, unlink } from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCanonicalVersion, parseJsonStrict } from "./check-version-consistency.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_REPO_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
@@ -378,4 +379,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) process.exitCode = await main();
+// The guard goes through the shared realpath helper: `npm version` run from a
+// symlinked checkout must not skip the surface sync in silence (C10 / M4-09).
+if (isEntrypoint(import.meta.url)) process.exitCode = await main();

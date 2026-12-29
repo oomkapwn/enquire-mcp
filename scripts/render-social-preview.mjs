@@ -9,6 +9,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -114,8 +115,9 @@ function outputPathFromArgs(args) {
   throw new Error("usage: node scripts/render-social-preview.mjs [--output <png-path>]");
 }
 
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
-if (invokedPath === fileURLToPath(import.meta.url)) {
+// The guard goes through the shared realpath helper, so an invocation through a
+// symlinked checkout still renders instead of exiting 0 in silence (C10 / M4-09).
+if (isEntrypoint(import.meta.url)) {
   const { outputPath, size } = await renderSocialPreview(outputPathFromArgs(process.argv.slice(2)));
   console.log(`wrote ${path.relative(root, outputPath)} (${(size / 1024).toFixed(1)} kB)`);
 }

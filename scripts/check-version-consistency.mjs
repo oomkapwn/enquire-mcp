@@ -15,6 +15,7 @@
 import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_REPO_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
@@ -385,4 +386,7 @@ async function main() {
   return 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) process.exitCode = await main();
+// The guard goes through the shared realpath helper: a hand-rolled
+// `path.resolve(process.argv[1]) === SCRIPT_PATH` is symlink-blind and exits 0 in
+// silence when this gate is invoked through a symlinked path (C10 / M4-09).
+if (isEntrypoint(import.meta.url)) process.exitCode = await main();

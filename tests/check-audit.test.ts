@@ -269,10 +269,10 @@ describe("check-audit scoped gate (rc.50)", () => {
       })
     ).toThrow(/incomplete advisory trace/);
 
-    // A cycle with no advisory object in its closure carries no severity of
-    // its own; it is accepted as a consistent graph, and it stays that way
-    // only because the members agree.
-    expect(
+    // C01 — a cycle with no advisory object in its closure carries no severity
+    // of its own, so the report is refused instead of being read as a
+    // consistent graph, and the collector still reports the declared severity.
+    expect(() =>
       validateAuditReport({
         auditReportVersion: 2,
         vulnerabilities: {
@@ -281,11 +281,11 @@ describe("check-audit scoped gate (rc.50)", () => {
         },
         metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
       })
-    ).toHaveProperty("auditReportVersion", 2);
+    ).toThrow(/incomplete advisory trace/);
 
-    // A package that points at itself is the degenerate cycle; it resolves to
-    // its own declared severity and is accepted, and it carries no advisory
-    // object of its own.
+    // C01 — a package that points at itself is the degenerate cycle: it is
+    // refused, and the collector reports its declared severity instead of
+    // returning an empty list.
     const selfViaReport = {
       auditReportVersion: 2,
       vulnerabilities: {
@@ -293,8 +293,13 @@ describe("check-audit scoped gate (rc.50)", () => {
       },
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
     };
-    expect(validateAuditReport(selfViaReport)).toHaveProperty("auditReportVersion", 2);
-    expect(reportedAdvisories(selfViaReport)).toEqual([]);
+    expect(() => validateAuditReport(selfViaReport)).toThrow(/incomplete advisory trace/);
+    expect(
+      reportedAdvisories(selfViaReport).map((advisory: { severity: string; module: string }) => [
+        advisory.severity,
+        advisory.module
+      ])
+    ).toEqual([["critical", "vitest"]]);
 
     const cleanAuditReport = {
       auditReportVersion: 2,
@@ -548,5 +553,97 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
       const payload = auditAttemptTimeoutPayload({ code: null, errno: null, signal, status: null, stdout: "" }, 40_000);
       expect(retryableAuditError(payload), signal).toMatchObject({ code: "ETIMEDOUT" });
     }
+  });
+});
+
+// C01 (F-01) / C02 (F-03) / C03 (F-02) — three ways an advisory could reach the
+// gate and still leave it without a violation. The first assertion of each
+// registration is the red control: it fails on the gate that loses the
+// advisory, and the positive controls that follow must keep passing.
+describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => {
+  it("C01: a trace with no advisory object is refused and still counts as a violation (NEGATIVE control)", () => {
+    const selfVia = {
+      auditReportVersion: 2,
+      vulnerabilities: { vitest: { severity: "critical", via: ["vitest"] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
+    };
+    expect(() => validateAuditReport(selfVia)).toThrow(/incomplete advisory trace/);
+    expect(
+      offendingAdvisories(selfVia, { minSeverity: "moderate", allowlist: {} }).map(
+        (advisory: { severity: string; module: string }) => [advisory.severity, advisory.module]
+      )
+    ).toEqual([["critical", "vitest"]]);
+
+    // POSITIVE: the same cycle shape with a reachable advisory object stays a
+    // valid report, and that advisory is still counted exactly once.
+    const anchored = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "@vitest/coverage-v8": { severity: "critical", via: ["vitest"] },
+        vitest: {
+          severity: "critical",
+          via: ["@vitest/coverage-v8", { source: 7, severity: "critical", title: "reachable", name: "vitest" }]
+        }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 2, total: 2 } }
+    };
+    expect(validateAuditReport(anchored)).toHaveProperty("auditReportVersion", 2);
+    expect(
+      offendingAdvisories(anchored, { minSeverity: "moderate", allowlist: {} }).map(
+        (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
+      )
+    ).toEqual([["npm:7", "critical"]]);
+  });
+
+  it("C03: one advisory id at conflicting severities keeps the highest in both orders (NEGATIVE control)", () => {
+    const advisoryVia = (severity: string, name: string) => ({
+      url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
+      severity,
+      title: "RCE",
+      name
+    });
+    const conflicting = (first: string, second: string) => ({
+      vulnerabilities: {
+        "pkg-first": { severity: first, via: [advisoryVia(first, "pkg-first")] },
+        "pkg-second": { severity: second, via: [advisoryVia(second, "pkg-second")] }
+      }
+    });
+    const orders: Array<[string, string]> = [
+      ["critical", "low"],
+      ["low", "critical"]
+    ];
+    for (const [first, second] of orders) {
+      expect(
+        offendingAdvisories(conflicting(first, second), { minSeverity: "moderate", allowlist: {} }).map(
+          (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
+        ),
+        `${first} then ${second}`
+      ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+    }
+
+    // POSITIVE: identical duplicates still collapse to one entry, and an
+    // advisory below the floor is still ignored.
+    expect(
+      offendingAdvisories(conflicting("high", "high"), { minSeverity: "moderate", allowlist: {} }).map(
+        (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
+      )
+    ).toEqual([["GHSA-cccc-bbbb-aaaa", "high"]]);
+    expect(offendingAdvisories(conflicting("low", "low"), { minSeverity: "moderate", allowlist: {} })).toEqual([]);
+  });
+
+  it("C02: an attempt killed after writing partial output stays a retryable timeout (NEGATIVE control)", () => {
+    const partial = '{"auditReportVersion":2,"vulnerabilities":{"vitest":{"severity":"critical"';
+    const killed = auditAttemptTimeoutPayload(
+      { code: "ETIMEDOUT", errno: -60, signal: "SIGKILL", status: null, stdout: partial },
+      40_000
+    );
+    expect(retryableAuditError(killed)).toMatchObject({ code: "ETIMEDOUT" });
+
+    // POSITIVE: a normal non-zero exit that wrote output is still a report, and
+    // a fault signal is still not a timeout.
+    expect(auditAttemptTimeoutPayload({ status: 1, stdout: '{"auditReportVersion":2}' }, 40_000)).toBeUndefined();
+    expect(
+      auditAttemptTimeoutPayload({ code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial }, 40_000)
+    ).toBeUndefined();
   });
 });

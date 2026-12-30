@@ -255,7 +255,6 @@ export function auditAttemptTimeoutPayload(err, timeoutMs) {
   if (!timedOut) return undefined;
   const output = auditOutputText(err);
   if (output === undefined) return undefined;
-  if (output.trim()) return undefined;
   const seconds = Math.round(timeoutMs / 1000);
   return {
     error: {
@@ -288,6 +287,10 @@ export function auditAttemptTimeoutPayload(err, timeoutMs) {
  */
 export function auditAttemptCompletedOutput(err) {
   if (!isRecord(err)) return undefined;
+  if (err.signal !== null && err.signal !== undefined) return undefined;
+  if (!Number.isInteger(err.status) || err.status < 0) return undefined;
+  if (err.killed === true) return undefined;
+  if (typeof err.code === "string" && err.code.length > 0) return undefined;
   return auditOutputText(err);
 }
 
@@ -383,6 +386,63 @@ function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), r
 }
 
 /**
+ * Whether the `via` closure of `packageName` reaches at least one advisory
+ * object. A report that declares a vulnerability and never reaches an advisory
+ * carries no evidence for the severity it declares (C01).
+ *
+ * @param {string} packageName - Package whose closure is walked.
+ * @param {Record<string, unknown>} vulnerabilities - The report's `vulnerabilities` map.
+ * @param {Set<string>} [visiting] - Packages already on the current path.
+ * @returns {boolean} True when an advisory object is reachable from the package.
+ */
+function traceReachesAdvisoryObject(packageName, vulnerabilities, visiting = new Set()) {
+  if (visiting.has(packageName)) return false;
+  const vulnerability = vulnerabilities[packageName];
+  if (!isRecord(vulnerability) || !Array.isArray(vulnerability.via)) return false;
+  const nextVisiting = new Set(visiting).add(packageName);
+  for (const via of vulnerability.via) {
+    if (isRecord(via)) return true;
+    if (typeof via !== "string" || !Object.hasOwn(vulnerabilities, via)) continue;
+    if (traceReachesAdvisoryObject(via, vulnerabilities, nextVisiting)) return true;
+  }
+  return false;
+}
+
+/**
+ * Rank a severity for merging. An unrecognised severity ranks above every
+ * known one, so a future severity still fails closed instead of being hidden by
+ * a lower entry of the same advisory id.
+ *
+ * @param {unknown} severity - Severity string as the report wrote it.
+ * @returns {number} Merge rank; `Number.POSITIVE_INFINITY` for an unknown severity.
+ */
+function advisoryMergeRank(severity) {
+  const known = severityRank(severity);
+  return known === undefined ? Number.POSITIVE_INFINITY : known;
+}
+
+/**
+ * Record one advisory, keeping the HIGHEST severity seen for its id.
+ *
+ * C03 — the collector used to overwrite an id with the last entry it saw, so a
+ * `critical` advisory followed by a `low` copy of the same id disappeared below
+ * the threshold. A strictly LOWER severity is now refused, and a strictly
+ * HIGHER one replaces the recorded entry; equal severities still collapse to a
+ * single entry with the last title and module, exactly as before.
+ *
+ * @param {Map<string, {id: string, severity: string, title: string, module: string}>} found - Accumulator by id.
+ * @param {{id: string, severity: string, title: string, module: string}} advisory - Candidate entry.
+ * @returns {void}
+ */
+function recordAdvisory(found, advisory) {
+  const previous = found.get(advisory.id);
+  if (previous !== undefined && advisoryMergeRank(previous.severity) > advisoryMergeRank(advisory.severity)) {
+    return;
+  }
+  found.set(advisory.id, advisory);
+}
+
+/**
  * Pure core — given an `npm audit --json` payload, return EVERY distinct
  * advisory it reports, with no severity floor and no allowlist applied.
  *
@@ -416,9 +476,19 @@ export function reportedAdvisories(auditJson) {
         // advisory must still fail closed instead of disappearing from the gate.
         const id = ghsa ?? source ?? (url ? `url:${url}` : `unidentified:${pkg}:${via.title ?? "advisory"}`);
         const sev = typeof (via.severity ?? v.severity) === "string" ? (via.severity ?? v.severity) : "unknown";
-        found.set(id, { id, severity: sev, title: via.title ?? "", module: via.name ?? pkg });
+        recordAdvisory(found, { id, severity: sev, title: via.title ?? "", module: via.name ?? pkg });
       }
     }
+  }
+  for (const [pkg, v] of Object.entries(vulnerabilities)) {
+    if (traceReachesAdvisoryObject(pkg, vulnerabilities)) continue;
+    const severity = typeof v?.severity === "string" ? v.severity : "unknown";
+    recordAdvisory(found, {
+      id: `unanchored:${pkg}`,
+      severity,
+      title: "no advisory object in the via closure",
+      module: pkg
+    });
   }
   return [...found.values()];
 }
@@ -477,7 +547,8 @@ export function validateAuditReport(value) {
     const declaredRank = isRecord(vulnerability) ? severityRank(vulnerability.severity) : undefined;
     if (
       declaredRank === undefined ||
-      advisoryTraceRank(name, value.vulnerabilities) !== declaredRank
+      advisoryTraceRank(name, value.vulnerabilities) !== declaredRank ||
+      !traceReachesAdvisoryObject(name, value.vulnerabilities)
     ) {
       traceIsValid = false;
       break;
@@ -685,7 +756,7 @@ export function evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumer
   });
   // One id reported by two scopes keeps its highest severity here too (C03).
   const merged = new Map();
-  for (const advisory of [...prod, ...dev, ...consumer]) merged.set(advisory.id, advisory);
+  for (const advisory of [...prod, ...dev, ...consumer]) recordAdvisory(merged, advisory);
   // Staleness asks "did this advisory disappear?", so it must see every reported
   // advisory, not only the ones at or above each graph's threshold: a dev-only
   // waiver on a moderate advisory is still live and must not be reported stale.

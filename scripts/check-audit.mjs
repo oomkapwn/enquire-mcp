@@ -426,10 +426,9 @@ function advisoryMergeRank(severity) {
  *
  * C03 — the collector used to overwrite an id with the last entry it saw, so a
  * `critical` advisory followed by a `low` copy of the same id disappeared below
- * the threshold. An entry is now replaced only by a strictly higher severity,
- * which keeps that order safe in both directions and leaves equal duplicates
- * collapsing to a single entry with the last title and module, exactly as
- * before.
+ * the threshold. A strictly LOWER severity is now refused, and a strictly
+ * HIGHER one replaces the recorded entry; equal severities still collapse to a
+ * single entry with the last title and module, exactly as before.
  *
  * @param {Map<string, {id: string, severity: string, title: string, module: string}>} found - Accumulator by id.
  * @param {{id: string, severity: string, title: string, module: string}} advisory - Candidate entry.

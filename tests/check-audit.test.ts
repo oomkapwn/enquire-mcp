@@ -595,13 +595,24 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
         (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
       )
     ).toEqual([["npm:7", "critical"]]);
+
+    // A severity that is not a known string can never stand in for one, even
+    // when it coerces to a known key.
+    const arraySeverity = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "array-severity": { severity: ["low"], via: [{ source: 9, severity: "low", title: "array", name: "x" }] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 0, critical: 0, total: 1 } }
+    };
+    expect(() => validateAuditReport(arraySeverity)).toThrow(/incomplete advisory trace/);
   });
 
   it("C03: one advisory id at conflicting severities keeps the highest in both orders (NEGATIVE control)", () => {
-    const advisoryVia = (severity: string, name: string) => ({
+    const advisoryVia = (severity: string, name: string, title = "RCE") => ({
       url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
       severity,
-      title: "RCE",
+      title,
       name
     });
     const conflicting = (first: string, second: string) => ({
@@ -646,6 +657,32 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
         `${first} then ${second}`
       ).toEqual([["GHSA-cccc-bbbb-aaaa", "severe"]]);
     }
+
+    // The same holds against the highest KNOWN severity: an unrecognised one
+    // still ranks above `critical`.
+    const unknownVersusCritical: Array<[string, string]> = [
+      ["severe", "critical"],
+      ["critical", "severe"]
+    ];
+    for (const [first, second] of unknownVersusCritical) {
+      expect(
+        offendingAdvisories(conflicting(first, second), { minSeverity: "moderate", allowlist: {} }).map(
+          (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
+        ),
+        `${first} then ${second}`
+      ).toEqual([["GHSA-cccc-bbbb-aaaa", "severe"]]);
+    }
+
+    // Equal severities keep the LAST title and module, exactly as before.
+    const duplicateTitles = {
+      vulnerabilities: {
+        "pkg-first": { severity: "high", via: [advisoryVia("high", "pkg-first", "first title")] },
+        "pkg-second": { severity: "high", via: [advisoryVia("high", "pkg-second", "second title")] }
+      }
+    };
+    expect(offendingAdvisories(duplicateTitles, { minSeverity: "moderate", allowlist: {} })).toEqual([
+      { id: "GHSA-cccc-bbbb-aaaa", severity: "high", title: "second title", module: "pkg-second" }
+    ]);
   });
 
   it("C02: an attempt killed after writing partial output stays a retryable timeout (NEGATIVE control)", () => {
@@ -678,20 +715,28 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     // An integer status alone does not make a report: a killed, faulted or
     // independently failed attempt is refused, and so is an output shape that
     // cannot be read without coercion.
-    const complete = '{"auditReportVersion":2,"vulnerabilities":{},"metadata":{"vulnerabilities":{"total":0}}}';
+    const complete = JSON.stringify({
+      auditReportVersion: 2,
+      vulnerabilities: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } }
+    });
+    expect(validateAuditReport(JSON.parse(complete))).toHaveProperty("auditReportVersion", 2);
+    const captureError = { status: 1, signal: null, code: "ENOBUFS", stdout: complete };
+    expect(auditAttemptCompletedOutput(captureError)).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: "SIGSEGV", stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: null, signal: "SIGKILL", stdout: complete })).toBeUndefined();
-    expect(
-      auditAttemptCompletedOutput({ status: 1, signal: null, code: "ENOBUFS", stdout: complete })
-    ).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: null, killed: true, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: -1, signal: null, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: null, signal: null, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: 9, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: "", stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: [complete] })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: { toString: 5 } })).toBeUndefined();
-    expect(
-      auditAttemptTimeoutPayload({ killed: true, signal: "SIGKILL", status: null, stdout: { toString: 5 } }, 40_000)
-    ).toBeUndefined();
+    const unreadableKill = { killed: true, signal: "SIGKILL", status: null, stdout: { toString: 5 } };
+    expect(auditAttemptTimeoutPayload(unreadableKill, 40_000)).toBeUndefined();
+    // An unnamed kill is still a kill: it keeps its retries and is never a report.
+    const unnamedKill = auditAttemptTimeoutPayload({ signal: "", status: null, stdout: "" }, 40_000);
+    expect(retryableAuditError(unnamedKill)).toMatchObject({ code: "ETIMEDOUT" });
   });
 
   it("the full gate refuses a report whose lost advisory would otherwise pass (C03 end to end)", () => {
@@ -774,5 +819,40 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     expect(passing.staleConsumerAllowlist).toEqual([]);
     expect(passing.invalidSourceAllowlist).toEqual([]);
     expect(passing.invalidConsumerAllowlist).toEqual([]);
+
+    // A lower severity in an EARLIER scope must not win over a higher one
+    // later: the merge is by rank, not by position.
+    const prodAudit = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: { "pkg-prod": { severity: "moderate", via: [lostAdvisory("moderate", "pkg-prod")] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0, total: 1 } }
+    });
+    const acrossOrder = evaluateAuditGate({
+      prodAudit,
+      devAudit,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(
+      acrossOrder.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
+    ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+
+    // An offender that only the consumer scope reports must reach the verdict.
+    const consumerOnly = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "pkg-consumer-only": { severity: "moderate", via: [lostAdvisory("moderate", "pkg-consumer-only")] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0, total: 1 } }
+    });
+    const consumerVerdict = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit: cleanDev,
+      consumerAudit: consumerOnly,
+      consumerVersion: "4.0.0"
+    });
+    expect(
+      consumerVerdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
+    ).toEqual([["GHSA-cccc-bbbb-aaaa", "moderate"]]);
   });
 });

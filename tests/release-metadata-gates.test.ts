@@ -875,6 +875,17 @@ describe("release metadata schema gates", () => {
     // neither become a `lines` claim nor collide with the real one.
     const suffixSource = "## [1.2.3]\n- headlines 30%\n- lines 90%\n";
     expect(parseCoverageClaims(suffixSource, "1.2.3").claims).toEqual(new Map([["lines", 90]]));
+    // A name that only Unicode case folding makes ASCII (`ſ` folds to `s`) is not one of the four metrics;
+    // the sentinel claim proves the section was read.
+    const foldedSource = "## [1.2.3]\n- line\u017F 100%\n- statements 90%\n";
+    expect(parseCoverageClaims(foldedSource, "1.2.3").claims).toEqual(new Map([["statements", 90]]));
+    // A name that a hyphen or a format character joins to another word is not standalone either.
+    const hyphenSource = "## [1.2.3]\n- pre-lines 10%\n- pre\u2010lines 20%\n- pre\u2011lines 30%\n- statements 90%\n";
+    expect(parseCoverageClaims(hyphenSource, "1.2.3").claims).toEqual(new Map([["statements", 90]]));
+    const softHyphenSource = "## [1.2.3]\n- pipe\u00ADlines 40%\n- statements 90%\n";
+    expect(parseCoverageClaims(softHyphenSource, "1.2.3").claims).toEqual(new Map([["statements", 90]]));
+    const joinedSource = "## [1.2.3]\n- pipe\u200Clines 50%\n- total_lines 60%\n- statements 90%\n";
+    expect(parseCoverageClaims(joinedSource, "1.2.3").claims).toEqual(new Map([["statements", 90]]));
   });
 
   it("reads the coverage claims of the section that names the current version, build metadata included", () => {
@@ -887,14 +898,25 @@ describe("release metadata schema gates", () => {
     expect(result.errors).toEqual([expect.stringContaining("lines: CHANGELOG says 90%, actual 95%")]);
 
     // A `## [Example]` line inside a fenced block is example text: it must not end the section (B-17 / C24).
-    const fenced = "## [1.2.3]\n\n```markdown\n## [Example]\n```\n\n- lines 100%\n";
+    // The older heading after a valid delimiter carries a conflicting claim, so a reader that never closes
+    // the fence fails here too.
+    const older = "\n\n## [1.2.2]\n\n- lines 10%\n";
+    const fenced = `## [1.2.3]\n\n\`\`\`markdown\n## [Example]\n\`\`\`\n\n- lines 100%\n${older}`;
     expect(parseCoverageClaims(fenced, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
-    const tildeFenced = "## [1.2.3]\n\n~~~markdown\n## [Example]\n~~~\n\n- lines 100%\n";
+    const tildeFenced = `## [1.2.3]\n\n~~~markdown\n## [Example]\n~~~\n\n- lines 100%\n${older}`;
     expect(parseCoverageClaims(tildeFenced, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
     // POSITIVE control: a real next heading still bounds the section, and a line-leading inline code span
     // is not a fence opener.
     const bounded = "## [1.2.3]\n\n```span```\n\n- lines 90%\n\n## [1.2.2]\n\n- lines 10%\n";
     expect(parseCoverageClaims(bounded, "1.2.3").claims).toEqual(new Map([["lines", 90]]));
+    // U+2028 is content, not a line break: a delimiter after it stays code, and so does a heading after
+    // an info string that holds one and a delimiter.
+    const lineSeparator = `## [1.2.3]\n\n~~~md\ntext\u2028~~~\n## [Example]\n~~~\n\n- lines 100%\n${older}`;
+    expect(parseCoverageClaims(lineSeparator, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
+    const separatorInInfo = `## [1.2.3]\n\n~~~md\u2028~~~\n## [Example]\n~~~\n\n- lines 100%\n${older}`;
+    expect(parseCoverageClaims(separatorInInfo, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
+    const paragraphSeparatorInInfo = `## [1.2.3]\n\n~~~md\u2029~~~\n## [Example]\n~~~\n\n- lines 100%\n${older}`;
+    expect(parseCoverageClaims(paragraphSeparatorInInfo, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
   });
 
   it("reports a CHANGELOG without the current version section and refuses a non-canonical version", () => {
@@ -944,7 +966,10 @@ describe("release metadata schema gates", () => {
       packageVersion: "1.2.3",
       percentage: 95
     });
-    expect(changelogCoverageOutcome(matching)).toMatchObject({ status: 0 });
+    expect(changelogCoverageOutcome(matching)).toMatchObject({
+      status: 0,
+      stdout: expect.stringContaining("all claims within 0.5pp of actual")
+    });
     // NEGATIVE control (B-17 / C24): a `## [Example]` line inside a fenced block is example text, so the
     // claim that follows the block belongs to the current section and must be compared.
     const fenced = await runGate({
@@ -974,7 +999,10 @@ describe("release metadata schema gates", () => {
       packageVersion: "1.2.3",
       percentage: 95
     });
-    expect(changelogCoverageOutcome(bounded)).toMatchObject({ status: 0 });
+    expect(changelogCoverageOutcome(bounded)).toMatchObject({
+      status: 0,
+      stdout: expect.stringContaining("all claims within 0.5pp of actual")
+    });
     const loose = await runGate({
       changelog: "## [01.2.3]\n\n- lines 95%\n",
       packageVersion: "01.2.3",

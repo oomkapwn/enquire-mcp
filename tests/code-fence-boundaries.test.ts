@@ -40,6 +40,17 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     for (const line of [">     ```", "> ```inline``` text", "> text", "> ```js ```", "- item", "-     ```"]) {
       expect(opensBlockFence(line), JSON.stringify(line)).toBe(false);
     }
+    // GLM-25 ≡ M4-21(3) — a tab after the marker belongs to the marker (CommonMark reads a tab as
+    // the columns it expands to, up to the next stop of four), so the delimiter behind it opens a
+    // fence at its own container.
+    for (const line of [">\t```js", "-\t```js", "> \t```js"]) {
+      expect(opensBlockFence(line), JSON.stringify(line)).toBe(true);
+    }
+    // Two tabs after the marker leave six columns of indentation, and a tab in front of the quote
+    // marker leaves four: indented code, not a delimiter.
+    for (const line of [">\t\t```js", "-\t\t```js", "\t> ```js"]) {
+      expect(opensBlockFence(line), JSON.stringify(line)).toBe(false);
+    }
   });
 
   it("advanceFence closes a container fence only at its own quote depth", () => {
@@ -75,6 +86,30 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     expect(advanceFence(" \tTOKEN", item.marker)).toEqual({ marker: item.marker, delimiter: false });
     // A quote marker that starts above the item's content column leaves the item too.
     expect(advanceFence("> quote TOKEN", item.marker)).toEqual({ marker: null, delimiter: false });
+    // A2-14 ≡ M4-21 — a delimiter indented to the item's content column closes the fence; the
+    // item's column is no longer compared as an absolute column of the raw line.
+    const numbered = advanceFence("10. ```js", null);
+    expect(numbered.delimiter).toBe(true);
+    expect(advanceFence("    ```", numbered.marker)).toEqual({ marker: null, delimiter: true });
+    // GLM-25 — a tab after the list marker opens the item at the column the tab expands to, and a
+    // delimiter indented to that column closes it.
+    const tabbed = advanceFence("-\t```js", null);
+    expect(tabbed.delimiter).toBe(true);
+    expect(advanceFence("\t```", tabbed.marker)).toEqual({ marker: null, delimiter: true });
+    // A2-15 — an item inside a quote is measured from the quote's own content, so a differing
+    // outer indent before `>` no longer ends it.
+    const quoted = advanceFence(" > - ~~~text", null);
+    expect(quoted.delimiter).toBe(true);
+    expect(advanceFence(">   TOKEN", quoted.marker)).toEqual({ marker: quoted.marker, delimiter: false });
+    expect(advanceFence(">   ~~~", quoted.marker)).toEqual({ marker: null, delimiter: true });
+    // M4-22 ≡ GLM-26 — a delimiter that leaves the outer item before its quote marker opens a new
+    // fence instead of closing the one inside the item.
+    const nested = advanceFence("- > ```js", null);
+    expect(nested.delimiter).toBe(true);
+    const reopened = advanceFence("> ```", nested.marker);
+    expect(reopened.delimiter).toBe(true);
+    expect(reopened.marker).not.toBeNull();
+    expect(advanceFence("> TOKEN", reopened.marker)).toEqual({ marker: reopened.marker, delimiter: false });
   });
 
   it("replace_in_notes leaves the code inside a callout fence verbatim and still replaces ordinary text", async () => {
@@ -112,6 +147,22 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const tabbedWritten = await fs.readFile(path.join(root, "tabbed.md"), "utf8");
     expect(tabbedWritten).toContain('\tconst value = "TOKEN";');
     expect(tabbedWritten).toContain("Plain RENAMED here.");
+    // A2-14 ≡ M4-21 — a fence opened on a CONTINUATION line of a list item, indented to that
+    // item's content column, shields the code inside it: the opener carries no marker of its own,
+    // so the walk has to read it inside the item the blank line kept open.
+    const continued = ["- intro", "", "    ```js", '    const value = "TOKEN";', "    ```"].join("\n");
+    await fs.writeFile(path.join(root, "continued.md"), continued);
+    const continuedOut = await replaceInNotes(vault, { search: "TOKEN", replace: "" });
+    expect(continuedOut.total_replacements).toBe(0);
+    expect(await fs.readFile(path.join(root, "continued.md"), "utf8")).toBe(continued);
+    // GLM-25 ≡ M4-21(3) — a tab after the quote or list marker belongs to the marker, so the
+    // delimiter behind it opens a fence and the code inside it is never rewritten.
+    const tabQuote = [">\t```js", '>\tconst value = "TOKEN";', ">\t```"].join("\n");
+    await fs.writeFile(path.join(root, "tab-quote.md"), tabQuote);
+    expect((await replaceInNotes(vault, { search: "TOKEN", replace: "" })).total_replacements).toBe(0);
+    const tabItem = ["-\t```js", '\tconst value = "TOKEN";', "\t```"].join("\n");
+    await fs.writeFile(path.join(root, "tab-item.md"), tabItem);
+    expect((await replaceInNotes(vault, { search: "TOKEN", replace: "" })).total_replacements).toBe(0);
   });
 
   it("replace_in_notes leaves the code inside a block-quote fence verbatim", async () => {
@@ -156,6 +207,39 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const nestedOut = replaceStringOutsideCodeFences(nested, "TOKEN", "NEW", true);
     expect(nestedOut.count).toBe(1);
     expect(nestedOut.content).toContain("Plain NEW");
+    // A2-15 — an item inside a quote is measured from the quote's own content, so a differing
+    // outer indent before `>` no longer ends the item: only the plain line below is ordinary text.
+    const mismatched = [" > - ~~~text", ">   TOKEN inside", ">   ~~~", "TOKEN outside"].join("\n");
+    const mismatchedOut = replaceStringOutsideCodeFences(mismatched, "TOKEN", "NEW", true);
+    expect(mismatchedOut.count).toBe(1);
+    expect(mismatchedOut.content).toContain(">   TOKEN inside");
+    expect(mismatchedOut.content).toContain("NEW outside");
+    // A blank line ends a block quote, so an item opened after it is not inside the quote the
+    // walk was in: its continuation fence belongs to the item, and the code inside it stays code.
+    const afterQuote = ["> quote", "", "- intro", "", "    ```js", "    TOKEN inside", "    ```"].join("\n");
+    const afterQuoteOut = replaceStringOutsideCodeFences(afterQuote, "TOKEN", "NEW", true);
+    expect(afterQuoteOut.count).toBe(0);
+    expect(afterQuoteOut.content).toContain("    TOKEN inside");
+    // A paragraph continuation line may omit the item's indentation, so the item stays open and
+    // the fence that follows it closes where the item ends.
+    const lazy = ["- item", "lazy text", "  ```js", "  TOKEN inside", "  ```", "prose TOKEN"].join("\n");
+    const lazyOut = replaceStringOutsideCodeFences(lazy, "TOKEN", "NEW", true);
+    expect(lazyOut.count).toBe(1);
+    expect(lazyOut.content).toContain("  TOKEN inside");
+    expect(lazyOut.content).toContain("prose NEW");
+    // A thematic break takes precedence over a list marker, so `* * *` opens no item and the
+    // fence behind it is a top-level fence whose content is never rewritten.
+    const separated = ["* * *", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const separatedOut = replaceStringOutsideCodeFences(separated, "TOKEN", "NEW", true);
+    expect(separatedOut.count).toBe(1);
+    expect(separatedOut.content).toContain("TOKEN inside");
+    expect(separatedOut.content).toContain("after NEW");
+    // A marker at the end of a line opens an empty item, whose content column is the marker's
+    // width plus one, so a fence indented past it is inside the item.
+    const empty = ["-", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const emptyOut = replaceStringOutsideCodeFences(empty, "TOKEN", "NEW", true);
+    expect(emptyOut.count).toBe(0);
+    expect(emptyOut.content).toContain("    TOKEN inside");
   });
 
   it("rename_note does not rewrite a wikilink inside a callout fence", async () => {
@@ -209,6 +293,12 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const nestedSource = ["- outer", "  - inner", "    text", "  ~~~md", "  [[Apollo]]", "Plain [[Apollo]]."];
     const nested = parseNote(nestedSource.join("\n"));
     expect(nested.wikilinks.map((link) => link.target)).toEqual(["Apollo"]);
+    // M4-22 ≡ GLM-26 — a delimiter that leaves the outer item before its quote marker opens a new
+    // fence instead of closing the one inside the item, so the link behind it stays inside code.
+    const reopened = parseNote(
+      ["- item", "  > ```js", "  > [[Apollo]]", "> ```", "> [[Apollo]]", "Real [[Apollo]]."].join("\n")
+    );
+    expect(reopened.wikilinks.map((link) => link.target)).toEqual(["Apollo"]);
   });
 
   it("a fence-shaped line inside YAML frontmatter does not freeze the breadcrumb walk", () => {
@@ -276,6 +366,12 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // A block that is never closed is walked as Markdown, so its fence-shaped line still shields.
     const unterminated = ["---", "example: |", "  ~~~", "[[A]]"].join("\n");
     expect(replaceStringOutsideCodeFences(unterminated, "[[A]]", "[[B]]", true).content).toBe(unterminated);
+    // A2-14 — a delimiter indented up to three columns past the item's content column still closes
+    // the fence, so the prose behind it is rewritten (the write rewriters read the same boundary).
+    const deeper = ["- intro", "  ```js", "  code", "    ```", "  prose [[A]]"].join("\n");
+    const deeperOut = replaceStringOutsideCodeFences(deeper, "[[A]]", "[[B]]", true);
+    expect(deeperOut.count).toBe(1);
+    expect(deeperOut.content).toContain("  prose [[B]]");
   });
 
   it("NEGATIVE control — ordinary text outside a fence is still replaced and a top-level fence still shields", () => {
@@ -315,6 +411,13 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // A BOM at the start of a body is an interior byte, not the document's, so the heading stays visible.
     const bodyBom = parseNote(["---", "a: 1", "---", "\uFEFF~~~", "## Visible", "~~~"].join("\n"));
     expect(noteHeadings(bodyBom).map((heading) => heading.text)).toEqual(["Visible"]);
+    // A2-14 — the delimiter that closes an item's fence may sit at the item's content column, and
+    // the prose that follows inside the item is ordinary text again.
+    const numbered = ["10. ```js", "    code TOKEN", "    ```", "    prose TOKEN"].join("\n");
+    const numberedOut = replaceStringOutsideCodeFences(numbered, "TOKEN", "NEW", true);
+    expect(numberedOut.count).toBe(1);
+    expect(numberedOut.content).toContain("    code TOKEN");
+    expect(numberedOut.content).toContain("    prose NEW");
   });
 
   it("NEGATIVE control — the char-aware, inline-span and indentation rules are unchanged", () => {

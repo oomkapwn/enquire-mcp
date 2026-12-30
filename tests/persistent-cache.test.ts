@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FtsIndex } from "../src/fts5.js";
 import { Vault } from "../src/vault.js";
 
 let root: string;
@@ -1251,6 +1252,48 @@ describe("persistent cache", () => {
     await fs.writeFile(cacheFile, JSON.stringify(previous));
     const v3 = trackedVault(root, { persistentCache: true, cacheFile });
     await expect(v3.loadDiskCache()).resolves.toBe(0);
+    // M4-36 ≡ E1-15 — an FTS index whose rows were written by the previous parser is rebuilt
+    // instead of served: it is stamped with the schema version that parser wrote.
+    const indexDir = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-mcp-fts-semantics-"));
+    const indexFile = path.join(await fs.realpath(indexDir), "index.fts5.db");
+    try {
+      const first = new FtsIndex({ file: indexFile, vaultRoot: root });
+      await first.open();
+      first.reindexFile("Hello.md", 1, "Hello body with semanticsmarker\n");
+      expect(first.search("semanticsmarker").length).toBeGreaterThan(0);
+      await first.closeAndRelease();
+
+      // Stamp the index with the schema version v4.0.0 wrote: its rows were built by the parser
+      // that classified a fence inside a list item or a block quote differently.
+      const Database = (await import("better-sqlite3")).default;
+      const legacy = new Database(indexFile);
+      legacy.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run("8");
+      legacy.close();
+
+      const second = new FtsIndex({ file: indexFile, vaultRoot: root });
+      await second.open();
+      expect(second.search("semanticsmarker")).toHaveLength(0);
+      second.reindexFile("Hello.md", 1, "Hello body with semanticsmarker\n");
+      expect(second.search("semanticsmarker").length).toBeGreaterThan(0);
+      await second.closeAndRelease();
+
+      // A rebuilt index is stamped with the current schema version, so the next open keeps the
+      // rows it just wrote.
+      const third = new FtsIndex({ file: indexFile, vaultRoot: root });
+      await third.open();
+      expect(third.search("semanticsmarker").length).toBeGreaterThan(0);
+      await third.closeAndRelease();
+    } finally {
+      await fs.rm(indexDir, { recursive: true, force: true });
+    }
+    // The parse-cache version this parser retires is dropped the same way, because the fence
+    // classification a parse is built from changed again and a `parsed` the previous parser wrote
+    // is stale.
+    const retired = JSON.parse(await fs.readFile(cacheFile, "utf8"));
+    retired.version = 3;
+    await fs.writeFile(cacheFile, JSON.stringify(retired));
+    const v4 = trackedVault(root, { persistentCache: true, cacheFile });
+    await expect(v4.loadDiskCache()).resolves.toBe(0);
   });
 
   it("ignores corrupt cache file gracefully", async () => {

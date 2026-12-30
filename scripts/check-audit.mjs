@@ -263,8 +263,7 @@ export function auditAttemptTimeoutPayload(err, timeoutMs) {
       summary: output.trim()
         ? `npm audit was killed after writing partial output within ${seconds} s — ` +
           "the registry advisory endpoint did not finish answering"
-        : `npm audit produced no output within ${seconds} s — ` +
-          "the registry advisory endpoint did not answer"
+        : `npm audit produced no output within ${seconds} s — ` + "the registry advisory endpoint did not answer"
     }
   };
 }

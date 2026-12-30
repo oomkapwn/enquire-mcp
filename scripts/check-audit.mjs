@@ -207,7 +207,8 @@ function auditErrorDiagnostic(value) {
  * coerced through a `toString` that may not be a function.
  *
  * @param {unknown} err - The thrown execFileSync error.
- * @returns {string|undefined} The stdout text, `""` when the child wrote none, `undefined` when the shape is unreadable.
+ * @returns {string|undefined} The stdout text, `""` when the child wrote none, `undefined` when the
+ *   shape cannot be read.
  */
 function auditOutputText(err) {
   const value = err.stdout;
@@ -733,10 +734,14 @@ export function invalidAllowlistEntries(allowlist) {
  * definition. Exported so a test can prove that a lost advisory fails the gate
  * for its own reason and not for a stale or invalid exception.
  *
- * @param {{prodAudit: object, devAudit: object, consumerAudit: object, consumerVersion: string}} scopes - Validated reports.
- * @returns {{offenders: Array<{id:string, severity:string, title:string, module:string}>, allowed: string[], staleSourceAllowlist: string[], staleConsumerAllowlist: string[], invalidSourceAllowlist: string[], invalidConsumerAllowlist: string[]}} The verdict.
+ * @param {{prodAudit: object, devAudit: object, consumerAudit: object, consumerVersion: string}} scopes - Validated
+ *   reports.
+ * @returns {{offenders: Array<{id: string, severity: string, title: string, module: string}>, allowed: string[],
+ *   staleSourceAllowlist: string[], staleConsumerAllowlist: string[], invalidSourceAllowlist: string[],
+ *   invalidConsumerAllowlist: string[]}} The verdict.
  * @example
- * evaluateAuditGate({ prodAudit: cleanReport, devAudit: cleanReport, consumerAudit: cleanReport, consumerVersion: "4.0.0" });
+ * const clean = { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { total: 0 } } };
+ * evaluateAuditGate({ prodAudit: clean, devAudit: clean, consumerAudit: clean, consumerVersion: "4.0.0" });
  */
 export function evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumerVersion }) {
   // A source exception is DEV-ONLY by construction. Passing ALLOWLIST to the prod

@@ -274,16 +274,15 @@ describe("check-audit scoped gate (rc.50)", () => {
     // C01 — a cycle with no advisory object in its closure carries no severity
     // of its own, so the report is refused instead of being read as a
     // consistent graph, and the collector still reports the declared severity.
-    expect(() =>
-      validateAuditReport({
-        auditReportVersion: 2,
-        vulnerabilities: {
-          "@vitest/coverage-v8": { severity: "moderate", via: ["vitest"] },
-          vitest: { severity: "moderate", via: ["@vitest/coverage-v8"] }
-        },
-        metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
-      })
-    ).toThrow(/incomplete advisory trace/);
+    const unanchoredCycle = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "@vitest/coverage-v8": { severity: "moderate", via: ["vitest"] },
+        vitest: { severity: "moderate", via: ["@vitest/coverage-v8"] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
+    };
+    expect(() => validateAuditReport(unanchoredCycle)).toThrow(/incomplete advisory trace/);
 
     // C01 — a package that points at itself is the degenerate cycle: it is
     // refused, and the collector reports its declared severity instead of
@@ -558,17 +557,16 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
 // advisory, and the positive controls that follow must keep passing.
 describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => {
   it("C01: a trace with no advisory object is refused and still counts as a violation (NEGATIVE control)", () => {
+    const moderate = { minSeverity: "moderate", allowlist: {} };
     const selfVia = {
       auditReportVersion: 2,
       vulnerabilities: { vitest: { severity: "critical", via: ["vitest"] } },
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
     };
     expect(() => validateAuditReport(selfVia)).toThrow(/incomplete advisory trace/);
-    expect(
-      offendingAdvisories(selfVia, { minSeverity: "moderate", allowlist: {} }).map(
-        (advisory: { severity: string; module: string }) => [advisory.severity, advisory.module]
-      )
-    ).toEqual([["critical", "vitest"]]);
+    const selfViaOffenders = offendingAdvisories(selfVia, moderate);
+    expect(selfViaOffenders).toHaveLength(1);
+    expect(selfViaOffenders[0]).toMatchObject({ severity: "critical", module: "vitest" });
     // The synthetic key is pinned: it must never collide with a real advisory id.
     const lostIds = reportedAdvisories(selfVia).map((advisory: { id: string }) => advisory.id);
     expect(lostIds).toEqual(["unanchored:vitest"]);
@@ -587,18 +585,16 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 2, total: 2 } }
     };
     expect(validateAuditReport(anchored)).toHaveProperty("auditReportVersion", 2);
-    expect(
-      offendingAdvisories(anchored, { minSeverity: "moderate", allowlist: {} }).map(
-        (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
-      )
-    ).toEqual([["npm:7", "critical"]]);
+    const anchoredOffenders = offendingAdvisories(anchored, moderate);
+    expect(anchoredOffenders).toHaveLength(1);
+    expect(anchoredOffenders[0]).toMatchObject({ id: "npm:7", severity: "critical" });
 
     // A severity that is not a known string can never stand in for one, even
     // when it coerces to a known key.
     const arraySeverity = {
       auditReportVersion: 2,
       vulnerabilities: {
-        "array-severity": { severity: ["low"], via: [{ source: 9, severity: "low", title: "array", name: "x" }] }
+        "array-severity": { severity: ["low"], via: [{ source: 9, severity: "low", title: "array" }] }
       },
       metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 0, critical: 0, total: 1 } }
     };
@@ -606,6 +602,7 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
   });
 
   it("C03: one advisory id at conflicting severities keeps the highest in both orders (NEGATIVE control)", () => {
+    const moderate = { minSeverity: "moderate", allowlist: {} };
     const advisoryVia = (severity: string, name: string, title = "RCE") => ({
       url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
       severity,
@@ -618,56 +615,31 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
         "pkg-second": { severity: second, via: [advisoryVia(second, "pkg-second")] }
       }
     });
-    const orders: Array<[string, string]> = [
-      ["critical", "low"],
-      ["low", "critical"]
-    ];
-    for (const [first, second] of orders) {
-      expect(
-        offendingAdvisories(conflicting(first, second), { minSeverity: "moderate", allowlist: {} }).map(
-          (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
-        ),
-        `${first} then ${second}`
-      ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
-    }
+    const criticalThenLow = offendingAdvisories(conflicting("critical", "low"), moderate);
+    const lowThenCritical = offendingAdvisories(conflicting("low", "critical"), moderate);
+    expect(criticalThenLow).toHaveLength(1);
+    expect(criticalThenLow[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+    expect(lowThenCritical).toHaveLength(1);
+    expect(lowThenCritical[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
 
     // POSITIVE: identical duplicates still collapse to one entry, and an
     // advisory below the floor is still ignored.
-    expect(
-      offendingAdvisories(conflicting("high", "high"), { minSeverity: "moderate", allowlist: {} }).map(
-        (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
-      )
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "high"]]);
-    expect(offendingAdvisories(conflicting("low", "low"), { minSeverity: "moderate", allowlist: {} })).toEqual([]);
+    const duplicates = offendingAdvisories(conflicting("high", "high"), moderate);
+    expect(duplicates).toHaveLength(1);
+    expect(duplicates[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "high" });
+    expect(offendingAdvisories(conflicting("low", "low"), moderate)).toEqual([]);
 
-    // An unrecognised severity outranks every known one, so it can never be
-    // hidden by a lower entry of the same id.
-    const unknownOrders: Array<[string, string]> = [
-      ["severe", "low"],
-      ["low", "severe"]
+    // An unrecognised severity outranks every known one, `critical` included,
+    // so it can never be hidden by another entry of the same id.
+    const unknownOrders = [
+      offendingAdvisories(conflicting("severe", "low"), moderate),
+      offendingAdvisories(conflicting("low", "severe"), moderate),
+      offendingAdvisories(conflicting("severe", "critical"), moderate),
+      offendingAdvisories(conflicting("critical", "severe"), moderate)
     ];
-    for (const [first, second] of unknownOrders) {
-      expect(
-        offendingAdvisories(conflicting(first, second), { minSeverity: "moderate", allowlist: {} }).map(
-          (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
-        ),
-        `${first} then ${second}`
-      ).toEqual([["GHSA-cccc-bbbb-aaaa", "severe"]]);
-    }
-
-    // The same holds against the highest KNOWN severity: an unrecognised one
-    // still ranks above `critical`.
-    const unknownVersusCritical: Array<[string, string]> = [
-      ["severe", "critical"],
-      ["critical", "severe"]
-    ];
-    for (const [first, second] of unknownVersusCritical) {
-      expect(
-        offendingAdvisories(conflicting(first, second), { minSeverity: "moderate", allowlist: {} }).map(
-          (advisory: { id: string; severity: string }) => [advisory.id, advisory.severity]
-        ),
-        `${first} then ${second}`
-      ).toEqual([["GHSA-cccc-bbbb-aaaa", "severe"]]);
+    for (const offenders of unknownOrders) {
+      expect(offenders).toHaveLength(1);
+      expect(offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "severe" });
     }
 
     // Equal severities keep the LAST title and module, exactly as before.
@@ -677,34 +649,29 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
         "pkg-second": { severity: "high", via: [advisoryVia("high", "pkg-second", "second title")] }
       }
     };
-    expect(offendingAdvisories(duplicateTitles, { minSeverity: "moderate", allowlist: {} })).toEqual([
-      { id: "GHSA-cccc-bbbb-aaaa", severity: "high", title: "second title", module: "pkg-second" }
-    ]);
+    const titled = offendingAdvisories(duplicateTitles, moderate);
+    expect(titled).toHaveLength(1);
+    expect(titled[0]).toMatchObject({ severity: "high", title: "second title", module: "pkg-second" });
   });
 
   it("C02: an attempt killed after writing partial output stays a retryable timeout (NEGATIVE control)", () => {
     const partial = '{"auditReportVersion":2,"vulnerabilities":{"vitest":{"severity":"critical"';
-    const killed = auditAttemptTimeoutPayload(
-      { code: "ETIMEDOUT", errno: -60, signal: "SIGKILL", status: null, stdout: partial },
-      40_000
-    );
+    const deadlineKill = { code: "ETIMEDOUT", errno: -60, signal: "SIGKILL", status: null, stdout: partial };
+    const killed = auditAttemptTimeoutPayload(deadlineKill, 40_000);
     expect(retryableAuditError(killed)).toMatchObject({ code: "ETIMEDOUT" });
 
     // POSITIVE: a normal non-zero exit that wrote output is still a report, and
     // a fault signal is still not a timeout.
+    const faultWithOutput = { code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial };
     expect(auditAttemptTimeoutPayload({ status: 1, stdout: '{"auditReportVersion":2}' }, 40_000)).toBeUndefined();
-    expect(
-      auditAttemptTimeoutPayload({ code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial }, 40_000)
-    ).toBeUndefined();
+    expect(auditAttemptTimeoutPayload(faultWithOutput, 40_000)).toBeUndefined();
 
     // The caller must never read the output of an attempt that did not exit
     // normally: a complete report needs a child that ran to its own exit.
-    expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: '{"auditReportVersion":2}' })).toBe(
-      '{"auditReportVersion":2}'
-    );
-    expect(auditAttemptCompletedOutput({ status: 1, stdout: Buffer.from('{"auditReportVersion":2}') })).toBe(
-      '{"auditReportVersion":2}'
-    );
+    const completedText = { status: 1, signal: null, stdout: '{"auditReportVersion":2}' };
+    const completedBuffer = { status: 1, stdout: Buffer.from('{"auditReportVersion":2}') };
+    expect(auditAttemptCompletedOutput(completedText)).toBe('{"auditReportVersion":2}');
+    expect(auditAttemptCompletedOutput(completedBuffer)).toBe('{"auditReportVersion":2}');
     expect(auditAttemptCompletedOutput({ status: null, signal: "SIGKILL", stdout: partial })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: null, signal: "SIGSEGV", stdout: partial })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ code: "ENOENT", stdout: "" })).toBeUndefined();
@@ -771,9 +738,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     });
     // The gate must fail for the lost advisory alone: the allowlisted entry is
     // observed, so nothing is stale and nothing is invalid.
-    expect(
-      verdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+    expect(verdict.offenders).toHaveLength(1);
+    expect(verdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
     expect(verdict.staleSourceAllowlist).toEqual([]);
     expect(verdict.staleConsumerAllowlist).toEqual([]);
     expect(verdict.invalidSourceAllowlist).toEqual([]);
@@ -795,9 +761,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       consumerAudit,
       consumerVersion: "4.0.0"
     });
-    expect(
-      acrossScopes.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+    expect(acrossScopes.offenders).toHaveLength(1);
+    expect(acrossScopes.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
 
     // POSITIVE: the same scopes carrying only the allowlisted advisory pass.
     const cleanDev = validateAuditReport({
@@ -830,9 +795,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       consumerAudit: clean,
       consumerVersion: "4.0.0"
     });
-    expect(
-      acrossOrder.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+    expect(acrossOrder.offenders).toHaveLength(1);
+    expect(acrossOrder.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
 
     // An offender that only the consumer scope reports must reach the verdict.
     const consumerOnly = validateAuditReport({
@@ -848,9 +812,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       consumerAudit: consumerOnly,
       consumerVersion: "4.0.0"
     });
-    expect(
-      consumerVerdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "moderate"]]);
+    expect(consumerVerdict.offenders).toHaveLength(1);
+    expect(consumerVerdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "moderate" });
 
     // An offender that only the production scope reports must reach the verdict.
     const prodVerdict = evaluateAuditGate({
@@ -859,8 +822,7 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       consumerAudit: clean,
       consumerVersion: "4.0.0"
     });
-    expect(
-      prodVerdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
-    ).toEqual([["GHSA-cccc-bbbb-aaaa", "moderate"]]);
+    expect(prodVerdict.offenders).toHaveLength(1);
+    expect(prodVerdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "moderate" });
   });
 });

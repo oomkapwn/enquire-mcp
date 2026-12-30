@@ -296,12 +296,9 @@ describe("check-audit scoped gate (rc.50)", () => {
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
     };
     expect(() => validateAuditReport(selfViaReport)).toThrow(/incomplete advisory trace/);
-    expect(
-      reportedAdvisories(selfViaReport).map((advisory: { severity: string; module: string }) => [
-        advisory.severity,
-        advisory.module
-      ])
-    ).toEqual([["critical", "vitest"]]);
+    const selfViaAdvisories = reportedAdvisories(selfViaReport);
+    expect(selfViaAdvisories).toHaveLength(1);
+    expect(selfViaAdvisories[0]).toMatchObject({ severity: "critical", module: "vitest" });
 
     const cleanAuditReport = {
       auditReportVersion: 2,
@@ -853,6 +850,17 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     });
     expect(
       consumerVerdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
+    ).toEqual([["GHSA-cccc-bbbb-aaaa", "moderate"]]);
+
+    // An offender that only the production scope reports must reach the verdict.
+    const prodVerdict = evaluateAuditGate({
+      prodAudit,
+      devAudit: cleanDev,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(
+      prodVerdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
     ).toEqual([["GHSA-cccc-bbbb-aaaa", "moderate"]]);
   });
 });

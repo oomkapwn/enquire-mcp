@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error — .mjs script, no types; we exercise the pure exported core.
 import {
   ALLOWLIST,
+  auditAttemptCompletedOutput,
   auditAttemptTimeoutPayload,
   CONSUMER_ALLOWLIST,
   consumerAllowlistForVersion,
+  evaluateAuditGate,
   invalidAllowlistEntries,
   npmProcessSpec,
   offendingAdvisories,
@@ -645,5 +647,80 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     expect(
       auditAttemptTimeoutPayload({ code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial }, 40_000)
     ).toBeUndefined();
+
+    // The caller must never read the output of an attempt that did not exit
+    // normally: a complete report needs a child that ran to its own exit.
+    expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: '{"auditReportVersion":2}' })).toBe(
+      '{"auditReportVersion":2}'
+    );
+    expect(auditAttemptCompletedOutput({ status: 1, stdout: Buffer.from('{"auditReportVersion":2}') })).toBe(
+      '{"auditReportVersion":2}'
+    );
+    expect(auditAttemptCompletedOutput({ status: null, signal: "SIGKILL", stdout: partial })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: null, signal: "SIGSEGV", stdout: partial })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ code: "ENOENT", stdout: "" })).toBeUndefined();
+  });
+
+  it("the full gate refuses a report whose lost advisory would otherwise pass (C03 end to end)", () => {
+    const clean = {
+      auditReportVersion: 2,
+      vulnerabilities: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } }
+    };
+    const lostAdvisory = (severity: string, name: string) => ({
+      url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
+      severity,
+      title: "RCE",
+      name
+    });
+    const allowlistedAdvisory = {
+      url: "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+      severity: "high",
+      title: "zod",
+      name: "zod-dev"
+    };
+    const devAudit = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "pkg-critical": { severity: "critical", via: [lostAdvisory("critical", "pkg-critical")] },
+        "pkg-low": { severity: "low", via: [lostAdvisory("low", "pkg-low")] },
+        "zod-dev": { severity: "high", via: [allowlistedAdvisory] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 1, critical: 1, total: 3 } }
+    });
+    const verdict = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    // The gate must fail for the lost advisory alone: the allowlisted entry is
+    // observed, so nothing is stale and nothing is invalid.
+    expect(
+      verdict.offenders.map((advisory: { id: string; severity: string }) => [advisory.id, advisory.severity])
+    ).toEqual([["GHSA-cccc-bbbb-aaaa", "critical"]]);
+    expect(verdict.staleSourceAllowlist).toEqual([]);
+    expect(verdict.staleConsumerAllowlist).toEqual([]);
+    expect(verdict.invalidSourceAllowlist).toEqual([]);
+    expect(verdict.invalidConsumerAllowlist).toEqual([]);
+    expect(verdict.allowed).toEqual([]);
+
+    // POSITIVE: the same scopes without the conflicting `low` copy pass.
+    const cleanDev = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: { "zod-dev": { severity: "high", via: [allowlistedAdvisory] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 1, critical: 0, total: 1 } }
+    });
+    const passing = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit: cleanDev,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(passing.offenders).toEqual([]);
+    expect(passing.staleSourceAllowlist).toEqual([]);
+    expect(passing.staleConsumerAllowlist).toEqual([]);
+    expect(passing.invalidSourceAllowlist).toEqual([]);
+    expect(passing.invalidConsumerAllowlist).toEqual([]);
   });
 });

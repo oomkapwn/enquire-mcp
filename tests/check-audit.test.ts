@@ -651,7 +651,12 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     };
     const titled = offendingAdvisories(duplicateTitles, moderate);
     expect(titled).toHaveLength(1);
-    expect(titled[0]).toMatchObject({ severity: "high", title: "second title", module: "pkg-second" });
+    expect(titled[0]).toMatchObject({
+      id: "GHSA-cccc-bbbb-aaaa",
+      severity: "high",
+      title: "second title",
+      module: "pkg-second"
+    });
   });
 
   it("C02: an attempt killed after writing partial output stays a retryable timeout (NEGATIVE control)", () => {

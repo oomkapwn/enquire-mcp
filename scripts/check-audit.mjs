@@ -740,7 +740,7 @@ export function invalidAllowlistEntries(allowlist) {
  *   staleSourceAllowlist: string[], staleConsumerAllowlist: string[], invalidSourceAllowlist: string[],
  *   invalidConsumerAllowlist: string[]}} The verdict.
  * @example
- * const clean = { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { total: 0 } } };
+ * // `clean` is any report `validateAuditReport` already accepted.
  * evaluateAuditGate({ prodAudit: clean, devAudit: clean, consumerAudit: clean, consumerVersion: "4.0.0" });
  */
 export function evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumerVersion }) {

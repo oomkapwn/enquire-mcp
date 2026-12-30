@@ -746,6 +746,12 @@ describe("release metadata schema gates", () => {
     const drift = await checkVersionConsistency(root);
     expect(drift.ok).toBe(false);
     expect(drift.errors.join("\n")).toContain("Version drift across published surfaces");
+
+    // A `## [Example]` line inside a fenced block is example text, not the latest heading (B-17 / C24).
+    const fencedRoot = await writeFixture();
+    const fencedChangelog = "# Changelog\n\n```md\n## [Example]\n```\n\n## [1.2.3] — fixture\n\n- control\n";
+    await writeFile(join(fencedRoot, "CHANGELOG.md"), fencedChangelog);
+    expect(await checkVersionConsistency(fencedRoot)).toMatchObject({ ok: true, version: "1.2.3" });
   });
 
   it("rejects missing, wrong-type, non-canonical, and duplicate surfaces before equality", async () => {
@@ -864,6 +870,11 @@ describe("release metadata schema gates", () => {
     expect(() => parseCoverageClaims("## [1.2.3]\nlines 90%\nlines 90%\n", "1.2.3")).toThrow(/duplicated/);
     expect(() => parseCoverageClaims("## [1.2.3]\nbranches 101%\n", "1.2.3")).toThrow(/within 0\.\.100/);
     expect(() => parseCoverageClaims("## [1.2.3]\nfunctions NaN%\n", "1.2.3")).toThrow(/non-canonical percentage/);
+
+    // A word that merely ends in a metric name is not a claim (B-21 / C26 / F-17): `headlines 30%` must
+    // neither become a `lines` claim nor collide with the real one.
+    const suffixSource = "## [1.2.3]\n- headlines 30%\n- lines 90%\n";
+    expect(parseCoverageClaims(suffixSource, "1.2.3").claims).toEqual(new Map([["lines", 90]]));
   });
 
   it("reads the coverage claims of the section that names the current version, build metadata included", () => {
@@ -874,6 +885,16 @@ describe("release metadata schema gates", () => {
     expect(result.foundSection, "a +build heading must select its own section").toBe(true);
     expect(result.claims, "only the current version's section is read").toEqual(new Map([["lines", 90]]));
     expect(result.errors).toEqual([expect.stringContaining("lines: CHANGELOG says 90%, actual 95%")]);
+
+    // A `## [Example]` line inside a fenced block is example text: it must not end the section (B-17 / C24).
+    const fenced = "## [1.2.3]\n\n```markdown\n## [Example]\n```\n\n- lines 100%\n";
+    expect(parseCoverageClaims(fenced, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
+    const tildeFenced = "## [1.2.3]\n\n~~~markdown\n## [Example]\n~~~\n\n- lines 100%\n";
+    expect(parseCoverageClaims(tildeFenced, "1.2.3").claims).toEqual(new Map([["lines", 100]]));
+    // POSITIVE control: a real next heading still bounds the section, and a line-leading inline code span
+    // is not a fence opener.
+    const bounded = "## [1.2.3]\n\n```span```\n\n- lines 90%\n\n## [1.2.2]\n\n- lines 10%\n";
+    expect(parseCoverageClaims(bounded, "1.2.3").claims).toEqual(new Map([["lines", 90]]));
   });
 
   it("reports a CHANGELOG without the current version section and refuses a non-canonical version", () => {
@@ -912,7 +933,7 @@ describe("release metadata schema gates", () => {
     });
   });
 
-  it("the changelog-coverage gate passes a matching current section and accepts only a canonical version", async () => {
+  it("the changelog-coverage gate reads real headings, standalone metric names, a canonical version", async () => {
     const runGate = async (options: { changelog: string; packageVersion: string; percentage: number }) => {
       const scriptPath = await writeChangelogCoverageFixture(options);
       return spawnSync(process.execPath, [scriptPath], { encoding: "utf8" });
@@ -924,6 +945,36 @@ describe("release metadata schema gates", () => {
       percentage: 95
     });
     expect(changelogCoverageOutcome(matching)).toMatchObject({ status: 0 });
+    // NEGATIVE control (B-17 / C24): a `## [Example]` line inside a fenced block is example text, so the
+    // claim that follows the block belongs to the current section and must be compared.
+    const fenced = await runGate({
+      changelog: "## [4.0.0]\n\n```markdown\n## [Example]\n```\n\n- lines 100%\n",
+      packageVersion: "4.0.0",
+      percentage: 90
+    });
+    expect(changelogCoverageOutcome(fenced)).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining("lines: CHANGELOG says 100%, actual 90%")
+    });
+    expect(fenced.stderr).toContain("diff 10.00pp > tolerance 0.5pp");
+    // NEGATIVE control (B-21 / C26 / F-17): a word that merely ends in a metric name is not a claim, so a
+    // section whose only percentage belongs to `pipelines` makes no coverage claim (C13 keeps NOTE, exit 0).
+    const suffix = await runGate({
+      changelog: "## [4.0.0]\n\n- CI pipelines 100% green\n",
+      packageVersion: "4.0.0",
+      percentage: 90
+    });
+    expect(changelogCoverageOutcome(suffix)).toMatchObject({
+      status: 0,
+      stdout: expect.stringContaining("makes no coverage claims")
+    });
+    // POSITIVE control: a real next heading still bounds the section.
+    const bounded = await runGate({
+      changelog: "## [1.2.3]\n\n- lines 95%\n\n## [1.2.2]\n\n- lines 10%\n",
+      packageVersion: "1.2.3",
+      percentage: 95
+    });
+    expect(changelogCoverageOutcome(bounded)).toMatchObject({ status: 0 });
     const loose = await runGate({
       changelog: "## [01.2.3]\n\n- lines 95%\n",
       packageVersion: "01.2.3",

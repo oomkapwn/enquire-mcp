@@ -19,10 +19,10 @@
 // byte-identical → zero cache impact, no version bump.
 import {
   advanceFence,
-  createFenceListContext,
+  createFenceContainerContext,
   type FenceState,
   fenceInputLine,
-  foldFenceListContext
+  foldFenceContainerContext
 } from "./fence.js";
 import { acceptedFrontmatterLineCount } from "./frontmatter.js";
 import type { ParsedNote } from "./parser.js";
@@ -79,7 +79,7 @@ function* iterateLines(text: string, base: number, contentWalk: boolean): Genera
   const { lines, ends } = splitLinesWithEnds(text);
   const frontmatterLines = contentWalk ? acceptedFrontmatterLineCount(lines, ends) : 0;
   let marker: FenceState | null = null;
-  const listContext = createFenceListContext();
+  const containerContext = createFenceContainerContext();
   const stack: string[] = []; // index = depth-1, value = heading text (fts5-exact)
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i] ?? "";
@@ -87,7 +87,7 @@ function* iterateLines(text: string, base: number, contentWalk: boolean): Genera
     if (i >= frontmatterLines) {
       const fenceLine = contentWalk ? fenceInputLine(lines, i) : t;
       const st = advanceFence(fenceLine, marker);
-      foldFenceListContext(fenceLine, marker, st.marker, listContext);
+      foldFenceContainerContext(fenceLine, marker, st, containerContext);
       marker = st.marker;
       delimiter = st.delimiter;
     }

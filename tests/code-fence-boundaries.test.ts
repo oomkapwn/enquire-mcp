@@ -220,12 +220,12 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const afterQuoteOut = replaceStringOutsideCodeFences(afterQuote, "TOKEN", "NEW", true);
     expect(afterQuoteOut.count).toBe(0);
     expect(afterQuoteOut.content).toContain("    TOKEN inside");
-    // A paragraph continuation line may omit the item's indentation, so the item stays open and
-    // the fence that follows it closes where the item ends.
-    const lazy = ["- item", "lazy text", "  ```js", "  TOKEN inside", "  ```", "prose TOKEN"].join("\n");
+    // A paragraph continuation line may omit the item's indentation, so the item stays open and a
+    // fence indented past its content column belongs to it; the fence closes where the item ends.
+    const lazy = ["- item", "lazy text", "    ~~~js", "    TOKEN inside", "    ~~~", "prose TOKEN"].join("\n");
     const lazyOut = replaceStringOutsideCodeFences(lazy, "TOKEN", "NEW", true);
     expect(lazyOut.count).toBe(1);
-    expect(lazyOut.content).toContain("  TOKEN inside");
+    expect(lazyOut.content).toContain("    TOKEN inside");
     expect(lazyOut.content).toContain("prose NEW");
     // A thematic break takes precedence over a list marker, so `* * *` opens no item and the
     // fence behind it is a top-level fence whose content is never rewritten.
@@ -418,6 +418,96 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     expect(numberedOut.count).toBe(1);
     expect(numberedOut.content).toContain("    code TOKEN");
     expect(numberedOut.content).toContain("    prose NEW");
+    // A blank line closes the paragraph, so the line behind it is no continuation: the item ends
+    // and the fence that follows is a top-level fence whose content stays code.
+    const stale = ["- item", "", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const staleOut = replaceStringOutsideCodeFences(stale, "TOKEN", "NEW", true);
+    expect(staleOut.count).toBe(1);
+    expect(staleOut.content).toContain("TOKEN inside");
+    expect(staleOut.content).toContain("after NEW");
+    // A line of nothing but whitespace is a blank line: it ends the quote and the item inside it.
+    const spaced = ["> - item", "\t", ">   ~~~js", "> TOKEN inside", ">   ~~~"].join("\n");
+    const spacedOut = replaceStringOutsideCodeFences(spaced, "TOKEN", "NEW", true);
+    expect(spacedOut.count).toBe(0);
+    expect(spacedOut.content).toContain("> TOKEN inside");
+    // A line that starts no HTML block (`<3`) continues the paragraph, so the item stays open and
+    // a fence indented past its content column belongs to it.
+    const tagged = ["- item", "<3", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const taggedOut = replaceStringOutsideCodeFences(tagged, "TOKEN", "NEW", true);
+    expect(taggedOut.count).toBe(0);
+    expect(taggedOut.content).toContain("    TOKEN inside");
+    // A marker whose only remainder is spaces opens an empty item whose content column is the
+    // marker's width plus one, whatever spaces trail the marker.
+    const trailing = ["-    ", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const trailingOut = replaceStringOutsideCodeFences(trailing, "TOKEN", "NEW", true);
+    expect(trailingOut.count).toBe(0);
+    expect(trailingOut.content).toContain("    TOKEN inside");
+    // An empty item ends at the next blank line, so the fence behind it is a top-level fence.
+    const hollow = ["-", "", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const hollowOut = replaceStringOutsideCodeFences(hollow, "TOKEN", "NEW", true);
+    expect(hollowOut.count).toBe(1);
+    expect(hollowOut.content).toContain("TOKEN inside");
+    expect(hollowOut.content).toContain("after NEW");
+    // An empty marker cannot interrupt a paragraph, so it opens no item at all.
+    const marker = ["Title", "*", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const markerOut = replaceStringOutsideCodeFences(marker, "TOKEN", "NEW", true);
+    expect(markerOut.count).toBe(1);
+    expect(markerOut.content).toContain("TOKEN inside");
+    expect(markerOut.content).toContain("after NEW");
+    // An ordered marker that does not start with 1 cannot interrupt a paragraph either, so the
+    // fence behind it is a top-level fence whose content stays code.
+    const ordered = ["intro", "2. text", "   ~~~js", "TOKEN inside", "   ~~~", "after TOKEN"].join("\n");
+    const orderedOut = replaceStringOutsideCodeFences(ordered, "TOKEN", "NEW", true);
+    expect(orderedOut.count).toBe(1);
+    expect(orderedOut.content).toContain("TOKEN inside");
+    expect(orderedOut.content).toContain("after NEW");
+    // Indented code is not a paragraph, so the line behind it does not continue the item.
+    const indented = ["-     indented", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const indentedOut = replaceStringOutsideCodeFences(indented, "TOKEN", "NEW", true);
+    expect(indentedOut.count).toBe(1);
+    expect(indentedOut.content).toContain("TOKEN inside");
+    expect(indentedOut.content).toContain("after NEW");
+    // A Setext underline closes the paragraph, so the line behind it does not continue the item.
+    const underlined = ["- Title", "  ===", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const underlinedOut = replaceStringOutsideCodeFences(underlined, "TOKEN", "NEW", true);
+    expect(underlinedOut.count).toBe(1);
+    expect(underlinedOut.content).toContain("TOKEN inside");
+    expect(underlinedOut.content).toContain("after NEW");
+    // An empty marker inside a block quote the line opens is not interrupting the paragraph above.
+    const quoted = ["intro", "> -", ">     ~~~js", ">     TOKEN inside", ">     ~~~"].join("\n");
+    const quotedOut = replaceStringOutsideCodeFences(quoted, "TOKEN", "NEW", true);
+    expect(quotedOut.count).toBe(0);
+    expect(quotedOut.content).toContain(">     TOKEN inside");
+    // A marker the paragraph keeps stays paragraph text, so a second one opens no item either.
+    const twice = ["Title", "*", "*", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const twiceOut = replaceStringOutsideCodeFences(twice, "TOKEN", "NEW", true);
+    expect(twiceOut.count).toBe(1);
+    expect(twiceOut.content).toContain("TOKEN inside");
+    expect(twiceOut.content).toContain("after NEW");
+    // A marker at the level of the item above is a SIBLING, not an interruption of its paragraph,
+    // so the empty item behind it opens and a fence indented past its column belongs to it.
+    const sibling = ["- first", "-", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const siblingOut = replaceStringOutsideCodeFences(sibling, "TOKEN", "NEW", true);
+    expect(siblingOut.count).toBe(0);
+    expect(siblingOut.content).toContain("    TOKEN inside");
+    // A marker that cannot interrupt the paragraph opens no fence either, so the delimiter behind
+    // it opens a top-level fence.
+    const marked = ["intro", "2. ~~~js", "   ~~~", "TOKEN inside", "~~~", "after TOKEN"].join("\n");
+    const markedOut = replaceStringOutsideCodeFences(marked, "TOKEN", "NEW", true);
+    expect(markedOut.count).toBe(1);
+    expect(markedOut.content).toContain("TOKEN inside");
+    expect(markedOut.content).toContain("after NEW");
+    // A Setext underline needs a contiguous run, so `= =` stays paragraph text and the item keeps
+    // the fence that follows it.
+    const spaced2 = ["- Title", "  = =", "lazy", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const spaced2Out = replaceStringOutsideCodeFences(spaced2, "TOKEN", "NEW", true);
+    expect(spaced2Out.count).toBe(0);
+    expect(spaced2Out.content).toContain("    TOKEN inside");
+    // Without a paragraph above it, a run of `=` is paragraph text, so the item keeps the fence.
+    const alone = ["- ===", "lazy", "    ~~~js", "    TOKEN inside", "    ~~~"].join("\n");
+    const aloneOut = replaceStringOutsideCodeFences(alone, "TOKEN", "NEW", true);
+    expect(aloneOut.count).toBe(0);
+    expect(aloneOut.content).toContain("    TOKEN inside");
   });
 
   it("NEGATIVE control — the char-aware, inline-span and indentation rules are unchanged", () => {

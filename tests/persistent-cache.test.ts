@@ -121,7 +121,7 @@ describe("persistent cache", () => {
     const stat = await fs.stat(cacheFile);
     expect(stat.size).toBeGreaterThan(0);
     const data = JSON.parse(await fs.readFile(cacheFile, "utf8"));
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     expect(data.entries.map((e: { relPath: string }) => e.relPath).sort()).toEqual(["Hello.md", "World.md"]);
     if (plantedLegacyTempSymlink) {
       expect(await fs.readFile(sentinel, "utf8")).toBe("ATTACKER_SENTINEL");
@@ -1338,7 +1338,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 3,
+        version: 4,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: [await makeEntry()]
@@ -1360,7 +1360,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 3,
+        version: 4,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: [
@@ -1414,7 +1414,7 @@ describe("persistent cache", () => {
     });
     await fs.writeFile(
       cacheFile,
-      JSON.stringify({ version: 3, root: vault.root, writtenAt: new Date().toISOString(), entries })
+      JSON.stringify({ version: 4, root: vault.root, writtenAt: new Date().toISOString(), entries })
     );
     const realStat = fs.stat.bind(fs);
     let helloStatCalls = 0;
@@ -1448,7 +1448,7 @@ describe("persistent cache", () => {
     await fs.writeFile(
       cacheFile,
       JSON.stringify({
-        version: 3,
+        version: 4,
         root: vault.root,
         writtenAt: new Date().toISOString(),
         entries: Array.from({ length: entryCount }, () => entry)
@@ -1856,7 +1856,7 @@ describe("persistent cache", () => {
     if (!hostsStat) return; // /etc/hosts not readable on this CI
     const relToHosts = path.relative(realRoot, "/etc/hosts");
     const data = {
-      version: 3,
+      version: 4,
       root: realRoot,
       writtenAt: new Date().toISOString(),
       entries: [
@@ -1886,7 +1886,7 @@ describe("persistent cache", () => {
     await fs.writeFile(outsidePath, "outside sentinel");
     const outsideStat = await fs.stat(outsidePath);
     const data = {
-      version: 3,
+      version: 4,
       root: v1.root,
       writtenAt: new Date().toISOString(),
       entries: [
@@ -1914,7 +1914,7 @@ describe("persistent cache", () => {
     await v1.ensureExists();
     const helloStat = await fs.stat(path.join(root, "Hello.md"));
     const data = {
-      version: 3,
+      version: 4,
       root: v1.root,
       writtenAt: new Date().toISOString(),
       entries: [

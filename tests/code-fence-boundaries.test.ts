@@ -560,6 +560,7 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const blocked = ["- item", "  <div>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const rawCloser = ["- </pre>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const bareRaw = ["- <pre/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    // `<pre` followed by `>` and text is the letter's type 1: it opens a block there too.
     const rawText = ["- <pre>x", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     // Two attributes without values in a row are still a complete tag.
     const bareAttrs = ["- <input disabled checked>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join(

@@ -683,7 +683,7 @@ function walkContainers(line: string, containers: readonly FenceContainer[], laz
       while (probe < line.length && line.charCodeAt(probe) === SPACE) probe += 1;
       if (probe >= line.length) {
         if (frame.empty === true) return { kept: index, offset };
-        offset = Math.min(offset, line.length);
+        offset = Math.min(offset + frame.column, line.length);
         continue;
       }
       if (probe - offset < frame.column) {
@@ -693,7 +693,7 @@ function walkContainers(line: string, containers: readonly FenceContainer[], laz
         }
         return { kept: index, offset };
       }
-      offset = Math.min(offset, line.length);
+      offset = Math.min(offset + frame.column, line.length);
       continue;
     }
     let probe = offset;

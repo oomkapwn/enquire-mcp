@@ -37,7 +37,13 @@
 // ends at the next blank line and cannot interrupt a paragraph, and a line may omit the prefixes
 // around it only while a paragraph is open and the line continues it — a blank line, a heading, a
 // fence, a thematic break, a list item, a block quote or an HTML block that can interrupt a
-// paragraph ends it. Top-level behaviour is unchanged: `opensBlockFence("    ```")` and
+// paragraph ends it. A line that omits a prefix keeps every container inside the one it omitted,
+// unread. Where no paragraph is open, a complete tag on its own opens an HTML block (type 7)
+// instead of a paragraph, and a raw-text tag is read by its bare NAME, as GitHub's cmark-gfm
+// renderer read it through the Markdown API on 2026-12-31: `<pre>x` and a lone `<pre/>` start a
+// block, `<pre/> text` stays an inline tag, and a closing `</pre>` starts one — the letter of
+// CommonMark §4.6 admits none of the three. Top-level behaviour is unchanged:
+// `opensBlockFence("    ```")` and
 // `opensBlockFence("\t```")` stay `false`, and a top-level state keeps the `{ char, runLength }`
 // shape every existing caller and assertion already uses. Two boundaries stay as they were in
 // v4.0.0: the lifetime of an HTML block is not tracked, so a fence-shaped line inside an HTML
@@ -126,6 +132,9 @@ const GREATER_THAN = 0x3e;
 const EQUALS = 0x3d;
 const DOT = 0x2e;
 const PAREN = 0x29;
+const COLON = 0x3a;
+const DOUBLE_QUOTE = 0x22;
+const SINGLE_QUOTE = 0x27;
 const ZERO = 0x30;
 const NINE = 0x39;
 const TAB_STOP = 4;
@@ -296,8 +305,13 @@ function isAsciiAlphanumeric(code: number): boolean {
 
 /**
  * True when `line` at `at` starts an HTML block that can interrupt a paragraph (CommonMark §4.6,
- * types 1-6). A type-7 block cannot interrupt one, so a complete tag on its own is paragraph
- * text.
+ * types 1-6). A type-7 block cannot interrupt one, so a complete tag on its own is paragraph text
+ * there; where no paragraph is open, {@link startsHtmlBlockType7} reads it as the block it starts.
+ *
+ * A raw-text tag (type 1) is read by its bare NAME, which is how GitHub's cmark-gfm renderer read
+ * it through the Markdown API on 2026-12-31: `<pre>x` and a lone `<pre/>` start a block, while
+ * `<pre/> text` stays an inline tag, and a closing `</pre>` starts one. The letter of §4.6 admits
+ * only a space, a tab, `>` or the end of the line behind the opening name, and no closing tag.
  */
 function startsHtmlBlock(line: string, at: number): boolean {
   const next = line.charCodeAt(at + 1);
@@ -312,17 +326,104 @@ function startsHtmlBlock(line: string, at: number): boolean {
   while (cursor < line.length && isAsciiAlphanumeric(line.charCodeAt(cursor))) cursor += 1;
   if (cursor === nameStart) return false;
   const after = line.charCodeAt(cursor);
-  const boundary =
-    Number.isNaN(after) ||
-    after === SPACE ||
-    after === TAB ||
-    after === GREATER_THAN ||
-    (after === SLASH && line.charCodeAt(cursor + 1) === GREATER_THAN);
-  if (!boundary) return false;
+  const endsTag = Number.isNaN(after) || after === SPACE || after === TAB || after === GREATER_THAN;
+  const selfClosing = after === SLASH && line.charCodeAt(cursor + 1) === GREATER_THAN;
   const name = line.slice(nameStart, cursor).toLowerCase();
-  // Type 1 is an OPENING raw-text tag; type 6 takes an opening or a closing block tag.
-  if (!closing && HTML_RAW_TAGS.has(name)) return true;
-  return HTML_BLOCK_TAGS.has(name);
+  if (HTML_RAW_TAGS.has(name)) {
+    if (!closing) return after !== SLASH || line.slice(cursor).trim() === "/>";
+    const end = skipSpacesAndTabs(line, cursor);
+    return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
+  }
+  // Type 6 takes an opening or a closing block tag.
+  return (endsTag || selfClosing) && HTML_BLOCK_TAGS.has(name);
+}
+
+function isSpaceOrTab(code: number): boolean {
+  return code === SPACE || code === TAB;
+}
+
+/** The first offset at `from` or after it that is not a space or a tab. */
+function skipSpacesAndTabs(line: string, from: number): number {
+  let probe = from;
+  while (probe < line.length && isSpaceOrTab(line.charCodeAt(probe))) probe += 1;
+  return probe;
+}
+
+/** True for a character an attribute NAME carries after its first one (CommonMark §7.6). */
+function isAttributeNameChar(code: number): boolean {
+  return isAsciiAlphanumeric(code) || code === UNDERSCORE || code === DOT || code === COLON || code === HYPHEN;
+}
+
+/** True for a character an UNQUOTED attribute value may not carry (CommonMark §7.6). */
+function isUnquotedValueStop(code: number): boolean {
+  return (
+    isSpaceOrTab(code) ||
+    code === DOUBLE_QUOTE ||
+    code === SINGLE_QUOTE ||
+    code === EQUALS ||
+    code === GREATER_THAN ||
+    code === LESS_THAN ||
+    code === BACKTICK
+  );
+}
+
+/**
+ * True when `line` at `at` is a COMPLETE open tag or closing tag followed by nothing but
+ * whitespace: the start of an HTML block of type 7 (CommonMark §4.6). The raw-text tags open types
+ * 1 and 6 instead. Such a block cannot interrupt a paragraph, so only a fresh block start reads
+ * it: there it opens an HTML block where {@link opensParagraph} would otherwise open a paragraph,
+ * and the line behind it that omits its prefixes is then no paragraph continuation.
+ *
+ * The scan is linear: every pass over the attributes advances the cursor past at least one
+ * character, and a quoted value ends at its quote or at the end of the line.
+ */
+function startsHtmlBlockType7(line: string, at: number): boolean {
+  if (line.charCodeAt(at) !== LESS_THAN) return false;
+  const closing = line.charCodeAt(at + 1) === SLASH;
+  const nameStart = at + (closing ? 2 : 1);
+  // A tag name starts with an ASCII letter and continues with letters, digits and hyphens.
+  if (!isAsciiLetter(line.charCodeAt(nameStart))) return false;
+  let cursor = nameStart + 1;
+  while (cursor < line.length) {
+    const code = line.charCodeAt(cursor);
+    if (!isAsciiAlphanumeric(code) && code !== HYPHEN) break;
+    cursor += 1;
+  }
+  if (HTML_RAW_TAGS.has(line.slice(nameStart, cursor).toLowerCase())) return false;
+  if (closing) {
+    const end = skipSpacesAndTabs(line, cursor);
+    return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
+  }
+  for (;;) {
+    const before = cursor;
+    cursor = skipSpacesAndTabs(line, cursor);
+    const code = line.charCodeAt(cursor);
+    if (code === GREATER_THAN) return skipSpacesAndTabs(line, cursor + 1) === line.length;
+    if (code === SLASH && line.charCodeAt(cursor + 1) === GREATER_THAN) {
+      return skipSpacesAndTabs(line, cursor + 2) === line.length;
+    }
+    if (cursor === before || (!isAsciiLetter(code) && code !== UNDERSCORE && code !== COLON)) return false;
+    cursor += 1;
+    while (cursor < line.length && isAttributeNameChar(line.charCodeAt(cursor))) cursor += 1;
+    const equals = skipSpacesAndTabs(line, cursor);
+    if (line.charCodeAt(equals) !== EQUALS) {
+      cursor = equals;
+      continue;
+    }
+    let value = skipSpacesAndTabs(line, equals + 1);
+    const quote = line.charCodeAt(value);
+    if (quote === DOUBLE_QUOTE || quote === SINGLE_QUOTE) {
+      value += 1;
+      while (value < line.length && line.charCodeAt(value) !== quote) value += 1;
+      if (value >= line.length) return false;
+      cursor = value + 1;
+      continue;
+    }
+    const valueStart = value;
+    while (value < line.length && !isUnquotedValueStop(line.charCodeAt(value))) value += 1;
+    if (value === valueStart) return false;
+    cursor = value;
+  }
 }
 
 /** The number an ordered list marker spells at `at`, or undefined for a bullet. */
@@ -449,12 +550,17 @@ function continuesParagraph(line: string, from: number): boolean {
 /**
  * True when `line` from `from` on leaves a paragraph open. Indented code and every block start
  * close it instead; without a paragraph above it, a run of `=` or `-` is paragraph text.
+ *
+ * An HTML block of type 7 cannot interrupt a paragraph, so {@link startsBlock} never reads it;
+ * here, at a fresh block start, a complete tag on its own opens that block instead of a paragraph
+ * (CommonMark §4.6).
  */
 function opensParagraph(line: string, from: number): boolean {
   let probe = from;
   while (probe < line.length && line.charCodeAt(probe) === SPACE) probe += 1;
   if (probe >= line.length) return false;
   if (probe - from >= 4) return false;
+  if (startsHtmlBlockType7(line, probe)) return false;
   return !startsBlock(line, probe, false);
 }
 
@@ -549,13 +655,17 @@ function opensQuote(content: string): boolean {
  * its `>` marker. `lazy` decides what a line that satisfies neither means: inside a fence, or on
  * a line that opens one, every frame is strict, because fenced code has no lazy continuation;
  * while a paragraph is open, a PARAGRAPH CONTINUATION line may omit the prefixes around it, so
- * such a line keeps the frames it omits.
+ * such a line keeps the frames it omits. The first frame it omits decides that for the whole
+ * chain: the frames inside it are kept unread, because the rest of the line is the paragraph's
+ * text in the deepest open container and none of it is a prefix (CommonMark §5.1).
  */
 function walkContainers(line: string, containers: readonly FenceContainer[], lazy: boolean): ContainerWalk {
   let offset = 0;
+  let continuing = false;
   for (let index = 0; index < containers.length; index += 1) {
     const frame = containers[index];
     if (frame === undefined) break;
+    if (continuing) continue;
     if (frame.kind === "list") {
       let probe = offset;
       while (probe < line.length && line.charCodeAt(probe) === SPACE) probe += 1;
@@ -565,7 +675,10 @@ function walkContainers(line: string, containers: readonly FenceContainer[], laz
         continue;
       }
       if (probe - offset < frame.column) {
-        if (lazy && continuesLazy(line, offset)) continue;
+        if (lazy && continuesLazy(line, offset)) {
+          continuing = true;
+          continue;
+        }
         return { kept: index, offset };
       }
       offset = Math.min(offset + frame.column, line.length);
@@ -578,7 +691,10 @@ function walkContainers(line: string, containers: readonly FenceContainer[], laz
       spaces += 1;
     }
     if (line.charCodeAt(probe) !== QUOTE_MARKER) {
-      if (lazy && continuesLazy(line, offset)) continue;
+      if (lazy && continuesLazy(line, offset)) {
+        continuing = true;
+        continue;
+      }
       return { kept: index, offset };
     }
     offset = probe + 1;

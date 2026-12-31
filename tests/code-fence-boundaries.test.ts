@@ -533,6 +533,15 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
       if (!holds(out)) diverged.push(`${JSON.stringify(note)} -> ${out.count} ${JSON.stringify(out.content)}`);
     };
     for (const note of keptNotes) check(note, (out) => out.count === 0 && out.content.includes("TOKEN"));
+    // Over an OPEN paragraph those two starts change nothing, as a type-7 tag changes nothing: the
+    // line continues the paragraph, the item stays, and the fence indented past its content column
+    // belongs to it.
+    const loneRawOpen = ["- item", "  <pre/>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const loneRawClose = ["- item", "  </pre>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const loneRawScript = ["- item", "  <script/>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    for (const note of [loneRawOpen, loneRawClose, loneRawScript]) {
+      check(note, (out) => out.count === 0 && out.content.includes("TOKEN"));
+    }
     // A Setext underline may sit up to three columns past the item's content column, and it closes
     // the paragraph it follows: the line behind it is no continuation, the item ends, and the fence
     // that follows is a top-level fence whose content stays code.
@@ -540,8 +549,8 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // A complete tag on its own opens an HTML block where no paragraph is open — a closing tag, a
     // self-closing one and one with attributes, valued or not — and a block tag inside the item closes
     // the paragraph the same way. So the unprefixed line behind it ends the item instead of
-    // continuing a paragraph, and the fence that follows is a top-level fence. A raw-text tag is
-    // read by its bare name, as GitHub's renderer reads it.
+    // continuing a paragraph, and the fence that follows is a top-level fence. A lone `<pre/>` and
+    // a closing `</pre>` open one too, as GitHub's renderer reads it.
     const complete = ["- <b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const selfClosedTag = ["- <b/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const attributed = ['- <b class="x" data-y>', "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join(
@@ -592,6 +601,15 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // the fence-shaped lines behind it are paragraph text that indented code cannot interrupt.
     const pictured = ['- <img src="x" alt="y">', "lazy", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
     check(pictured, (out) => out.count === 1 && out.content.includes("    NEW"));
+    // A block tag that ends in `/>`, opening or closing, closes the paragraph on GitHub's renderer
+    // as its plain form does, and so does a raw-text tag with its `>`: the unprefixed line behind
+    // it ends the item, and the fence-shaped lines behind it are paragraph text.
+    const selfClosedBlock = ["- item", "  <div/>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const closedBlock = ["- item", "  </div/>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const rawOpen = ["- item", "  <pre>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    for (const note of [selfClosedBlock, closedBlock, rawOpen]) {
+      check(note, (out) => out.count === 1 && out.content.includes("    NEW"));
+    }
     expect(diverged).toEqual([]);
   });
 

@@ -7,15 +7,17 @@
  * numbers were copy-pasted from a sub-agent's report rather than measured
  * against the final committed state. The external re-audit caught it.
  *
- * This script gates the class of bug: every CHANGELOG section that claims
- * coverage stats must match what `npm run test:coverage` actually produces,
- * within 0.5 percentage points (tolerance for rounding + minor reordering).
+ * This script gates the class of bug: the CHANGELOG section of the current
+ * version, when it claims coverage stats, must match what `npm run test:coverage`
+ * actually produces, within 0.5 percentage points (tolerance for rounding +
+ * minor reordering).
  *
- * The section it reads is the one whose heading equals the package.json version.
- * The heading grammar is the one `scripts/check-version-consistency.mjs` accepts
- * (`isCanonicalVersion`), so a `+build` version that passes the version gate also
- * opens its coverage section, and a CHANGELOG without the current version's section
- * fails instead of comparing an older release's numbers or reporting nothing (C13).
+ * The section it reads is the one whose heading equals the package.json version. A heading is a
+ * `## [X]` line that sits outside a top-level fenced code block, as `changelogHeadings` in
+ * `scripts/check-version-consistency.mjs` reads them. The version grammar is the one
+ * `scripts/check-version-consistency.mjs` accepts (`isCanonicalVersion`), so a `+build` version that
+ * passes the version gate also opens its coverage section, and a CHANGELOG without the current
+ * version's section fails instead of comparing an older release's numbers or reporting nothing (C13).
  *
  * Usage:
  *   1. Run `npm run test:coverage` first — generates `coverage/coverage-summary.json`.
@@ -41,7 +43,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isCanonicalVersion, parseJsonStrict } from "./check-version-consistency.mjs";
+import { changelogHeadings, isCanonicalVersion, parseJsonStrict } from "./check-version-consistency.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -54,7 +56,12 @@ const PACKAGE_PATH = resolve(repoRoot, "package.json");
 const TOLERANCE_PP = 0.5;
 const COVERAGE_METRICS = ["lines", "statements", "functions", "branches"];
 const OWN = Object.prototype.hasOwnProperty;
-const CLAIM_RE = /(lines|statements|functions|branches)\s+([^\s%]+)%/gi;
+// A metric name counts only when it stands alone: the character before it is not a letter, a mark, a
+// number, a format character (soft hyphen, zero-width space and joiners, word joiner, byte-order mark,
+// directional marks), an underscore or a hyphen (ASCII, U+2010 or U+2011), so `pipelines 100%` and
+// `pre-lines 100%` are not claims (B-21 / C26 / F-17). The `u` flag folds `ſ` (U+017F) onto `s`, so the
+// loop keeps a match only when its lowercased name is one of the four metrics.
+const CLAIM_RE = /(?<![\p{L}\p{M}\p{N}\p{Cf}_\u2010\u2011-])(lines|statements|functions|branches)\s+([^\s%]+)%/giu;
 const CANONICAL_PERCENT_RE = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 function isRecord(value) {
@@ -97,9 +104,12 @@ export function validateCoverageSummary(summary) {
 /**
  * Extract strict, unique metric claims from the CHANGELOG section that names `version`.
  *
- * The section runs from the `## [<version>]` heading to the next `## [` heading or
- * the end of the file. Every `## [X]` heading bounds a section; only a heading equal
- * to `version` is selected, so `## [Unreleased]` and older releases are never read.
+ * The section runs from the `## [<version>]` heading to the next `## [` heading that sits outside a
+ * top-level fenced code block, or the end of the file. Every such heading bounds a section; only a
+ * heading equal to `version` is selected, so a `## [Unreleased]` or older heading never stands in for
+ * the current version. A metric name is read only when it stands alone and is one of the four metrics,
+ * so a word that merely ends in one is not a claim; a claim inside a fenced block of the section is
+ * still read, because only headings are fence-aware.
  *
  * @param {string} changelog CHANGELOG source.
  * @param {string} version The current package.json version; one canonical SemVer string.
@@ -116,12 +126,12 @@ export function parseCoverageClaims(changelog, version) {
 
   let sectionStart = -1;
   let sectionEnd = changelog.length;
-  for (const heading of changelog.matchAll(CHANGELOG_HEADING_RE)) {
+  for (const heading of changelogHeadings(changelog)) {
     if (sectionStart >= 0) {
       sectionEnd = heading.index;
       break;
     }
-    if (heading[1] === version) sectionStart = heading.index;
+    if (heading.version === version) sectionStart = heading.index;
   }
   if (sectionStart < 0) return { foundSection: false, claims: new Map() };
 
@@ -131,7 +141,8 @@ export function parseCoverageClaims(changelog, version) {
   for (const claim of section.matchAll(CLAIM_RE)) {
     const metric = claim[1]?.toLowerCase();
     const token = claim[2] ?? "";
-    if (!metric || !CANONICAL_PERCENT_RE.test(token)) {
+    if (!metric || !COVERAGE_METRICS.includes(metric)) continue;
+    if (!CANONICAL_PERCENT_RE.test(token)) {
       throw new Error(
         `CHANGELOG coverage claim ${metric ?? "(unknown)"} has a non-canonical percentage ${JSON.stringify(token)}`
       );
@@ -181,24 +192,8 @@ export function evaluateChangelogCoverage(summary, changelog, tolerancePp = TOLE
   return { actual, claims, foundSection, errors };
 }
 
-// Every `## [X]` heading opens a section; the capture is the bracketed text.
-//
-// v3.6.0-rc.4 fix: the original regex `\[\d+\.\d+\.\d+\]` did NOT match
-// pre-release versions like `[3.6.0-rc.4]` — the closing bracket
-// after the third digit fails when there's a `-rc.N` suffix. Result:
-// during the v3.6.0 RC sequence, the script silently fell through to
-// reading `[3.5.14]`'s coverage claim (the most recent matching
-// stable-semver section), validating CHANGELOG against STALE numbers.
-// Gate always passed because the v3.5.14 stats were fixed at write
-// time. Class: regex assumes stricter format than spec allows.
-//
-// C13 (2026-12): the rc.4 successor still selected the FIRST heading its
-// own regex matched and could not match `+build` metadata at all, so a
-// `1.2.3+build.5` release skipped the check and a missing current section
-// compared an older release's numbers. The section is now chosen by
-// equality with the package.json version, and the only version grammar is
-// `isCanonicalVersion` from check-version-consistency.mjs.
-const CHANGELOG_HEADING_RE = /^## \[([^\]\r\n]+)\]/gm;
+// The heading grammar lives in `changelogHeadings` (scripts/check-version-consistency.mjs): a `## [X]`
+// line outside a fenced code block opens a section (v3.6.0-rc.4, C13, B-17 / C24).
 
 function main() {
   if (!existsSync(SUMMARY_PATH)) {

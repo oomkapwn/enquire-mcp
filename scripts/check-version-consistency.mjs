@@ -3,7 +3,7 @@
 //   - package.json
 //   - package-lock.json (root + packages[""])
 //   - src/index.ts VERSION constant
-//   - latest CHANGELOG.md heading
+//   - latest CHANGELOG.md heading (a `## [X]` line outside a fenced code block)
 //   - server.json (MCP Registry manifest — added v3.8.0-rc.18 per external
 //     audit M-REG-1: rc.13 server.json was 4 RCs behind npm before this
 //     gate caught it)
@@ -23,7 +23,24 @@ const OWN = Object.prototype.hasOwnProperty;
 const JSON_WHITESPACE_RE = /[\t\n\r ]/;
 const JSON_NUMBER_RE = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const VERSION_DECLARATION_RE = /^[ \t]*(?:export[ \t]+)?const[ \t]+VERSION[ \t]*=[ \t]*([^;\r\n]+)[ \t]*;/gm;
-const CHANGELOG_HEADING_RE = /^## \[([^\]\r\n]+)\]/gm;
+// Every `## [X]` line that sits outside a fenced code block opens a section; the capture is the
+// bracketed text.
+//
+// v3.6.0-rc.4 fix: the original regex `\[\d+\.\d+\.\d+\]` did NOT match pre-release versions like
+// `[3.6.0-rc.4]` — the closing bracket after the third digit fails when there's a `-rc.N` suffix, so
+// the coverage gate fell through to reading `[3.5.14]`'s numbers. C13 (2026-12) replaced that with
+// equality against the package.json version (see scripts/check-changelog-coverage.mjs). B-17 / C24
+// (2026-12-30): the line was matched wherever it sat, so a `## [Example]` line inside a fenced block
+// read as the next heading; `changelogHeadings` skips the lines of a fenced block.
+const CHANGELOG_HEADING_RE = /^## \[([^\]\r\n]+)\]/;
+// Line endings are the CommonMark ones (LF, CR, CRLF). U+2028 and U+2029 are content, not line breaks.
+const CHANGELOG_LINE_BREAK_RE = /\r\n|[\n\r]/g;
+// CommonMark 4.5 top-level fences: an opener is indented by at most three spaces; a closing fence
+// repeats the opening character at least as often and carries nothing but blanks after it; the info
+// string of a backtick fence holds no backtick, so a line-leading ```span``` is an inline code span,
+// not an opener. The info string is read with [\s\S] because `.` stops at U+2028 and U+2029.
+const CODE_FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([\s\S]*)$/;
+const CODE_FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 // SemVer 2.0.0 without aliases or leading zeroes in numeric identifiers.
 const CORE_NUMBER = "(?:0|[1-9]\\d*)";
@@ -197,6 +214,50 @@ export function isCanonicalVersion(value) {
   return typeof value === "string" && CANONICAL_SEMVER_RE.test(value);
 }
 
+/**
+ * Collect the column-zero `## [X]` headings of a CHANGELOG that sit outside a top-level fenced code block.
+ *
+ * A line inside a fenced code block is example text even when it starts with `## [`, so it neither
+ * opens a section nor bounds the one before it; an unclosed fence shields the rest of the file, as
+ * CommonMark reads it. Line endings are LF, CR and CRLF; U+2028 and U+2029 are content. What this does
+ * not model: a fenced block that opens on a list item's marker line or inside a block quote, an indented
+ * code block, and an HTML block. A fence on a list item's continuation line is read as a top-level pair;
+ * the closing delimiter of a marker-line fence, indented at most three spaces, opens a top-level fence
+ * instead, so the headings between it and the next top-level delimiter line are not read, and a
+ * delimiter left of an item's content column closes a fence CommonMark keeps open.
+ *
+ * @param {string} changelog CHANGELOG source.
+ * @returns {Array<{ index: number, version: string }>} Headings in source order; `index` is the heading's offset.
+ * @throws {TypeError} When `changelog` is not a string.
+ * @example
+ * changelogHeadings("## [1.2.3]\n\n```md\n## [Example]\n```\n").map((heading) => heading.version); // ["1.2.3"]
+ */
+export function changelogHeadings(changelog) {
+  if (typeof changelog !== "string") throw new TypeError("CHANGELOG source must be a string");
+  const headings = [];
+  let openFence = null;
+  let lineStart = 0;
+  while (lineStart <= changelog.length) {
+    CHANGELOG_LINE_BREAK_RE.lastIndex = lineStart;
+    const lineBreak = CHANGELOG_LINE_BREAK_RE.exec(changelog);
+    const line = changelog.slice(lineStart, lineBreak ? lineBreak.index : changelog.length);
+    if (openFence === null) {
+      const opener = CODE_FENCE_OPEN_RE.exec(line);
+      if (opener && !(opener[1].startsWith("`") && opener[2].includes("`"))) {
+        openFence = { character: opener[1][0], length: opener[1].length };
+      }
+    } else {
+      const closer = CODE_FENCE_CLOSE_RE.exec(line);
+      if (closer && closer[1][0] === openFence.character && closer[1].length >= openFence.length) openFence = null;
+    }
+    const heading = CHANGELOG_HEADING_RE.exec(line);
+    if (heading && openFence === null) headings.push({ index: lineStart, version: heading[1] });
+    if (!lineBreak) break;
+    lineStart = lineBreak.index + lineBreak[0].length;
+  }
+  return headings;
+}
+
 function ownValue(container, key, label, errors) {
   if (!isRecord(container)) {
     errors.push(`${label}: parent must be an object`);
@@ -299,7 +360,7 @@ export async function checkVersionConsistency(repoRoot = DEFAULT_REPO_ROOT) {
 
   const changelog = sources.get("CHANGELOG.md");
   if (changelog !== undefined) {
-    const headings = [...changelog.matchAll(CHANGELOG_HEADING_RE)].map((match) => match[1] ?? "");
+    const headings = changelogHeadings(changelog).map((heading) => heading.version);
     if (headings.length === 0) {
       errors.push("CHANGELOG.md:latest heading: missing");
     } else {

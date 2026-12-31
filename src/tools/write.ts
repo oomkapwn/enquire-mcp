@@ -775,7 +775,9 @@ export async function renameNote(
     //     destination file IS at the NEW path (step 2 succeeded), so the
     //     already-updated backlinks point at a real file. User re-runs;
     //     the plan only includes files that still contain old refs, so
-    //     resumes cleanly.
+    //     resumes cleanly. The per-file byte cap is no longer one of those
+    //     causes: a plan whose result would cross it is refused before the
+    //     first write (A2-17).
     //
     // Net: precommit validation is rollback-safe; postcommit failures retain
     // the established resumable ordering without claiming a full transaction.
@@ -1313,11 +1315,12 @@ export async function frontmatterSet(
   // M4-23 / A1-04 — only a newline the rebuilt document's OWN BODY carries may be dropped. A
   // rebuild over a block the note already opens keeps everything from the closing delimiter
   // onwards verbatim, so with an empty body the document's last byte is the delimiter line's own
-  // terminator: dropping it left `---` with no line break at all (LF) or a bare CR (CRLF), and the
-  // next append with an empty separator glued its text onto the delimiter line, so the block
-  // stopped closing the frontmatter. What the rebuilt document parses to as its body tells the two
-  // apart — the canonical serializer's added newline is inside that body, the delimiter's own
-  // terminator is not.
+  // terminator: dropping it left `---` with no line break at all for LF — the next append with an
+  // empty separator then glued its text onto the delimiter line, so the block stopped closing the
+  // frontmatter — and left a bare CR for CRLF, which this parser still reads as a line break, so
+  // the file kept its keys and lost the terminator it was written with. What the rebuilt document
+  // parses to as its body tells the two apart — the canonical serializer's added newline is
+  // inside that body, the delimiter's own terminator is not.
   let rebuiltBody: string | null = null;
   try {
     rebuiltBody = parseFrontmatter(newDoc).content;

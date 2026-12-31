@@ -1047,7 +1047,7 @@ describe("rollback-safe batch write cancellation", () => {
   });
 
   // ─── FA-01 (2026-10-11 audit, P1): a read-paths allowlist that admits the notes
-  // but not the transport tmp `Dest.md.<nonce>.tmp` used to destroy the overwritten
+  // but not the transport tmp (then `Dest.md.<nonce>.tmp`) used to destroy the overwritten
   // destination's bytes on a cancelled overwrite-rename. The forward rename replaced
   // Dest.md; the cancellation reverse-moved the source home and left Dest.md ENOENT;
   // the destination restore then went through the tmp, the user's own filter refused
@@ -1064,7 +1064,7 @@ describe("rollback-safe batch write cancellation", () => {
     ]);
     await fs.writeFile(path.join(root, "Source.md"), sourceBytes);
     await fs.writeFile(path.join(root, "Dest.md"), destBytes);
-    // Admits Source.md and Dest.md but never `Dest.md.<nonce>.tmp`.
+    // Admits Source.md and Dest.md but never the transport tmp, which ends in `.tmp`.
     const vault = new Vault(root, { enableWrite: true, readPaths: ["**/*.md"] });
     await vault.ensureExists();
 

@@ -265,9 +265,11 @@ describe("frontmatter_set", () => {
     // M4-23 / A1-04 — a note that is nothing but frontmatter keeps the terminator of its closing
     // delimiter. The rebuild keeps everything from the closing delimiter onwards verbatim, so
     // that terminator is the document's last byte and belongs to the delimiter line, not to the
-    // body. Cutting it left `---` with no line break at all (LF) or a bare CR (CRLF), and the
-    // next append with an empty separator glued its text onto the delimiter line, so the block
-    // stopped closing the frontmatter and every key vanished from reads.
+    // body. Cutting it left `---` with no line break at all for LF, and the next append with an
+    // empty separator glued its text onto the delimiter line, so the block stopped closing the
+    // frontmatter and every key vanished from reads; for CRLF it left a bare CR, which this
+    // parser still reads as a line break — the keys survived there, but the file lost the
+    // terminator it was written with.
     await fs.writeFile(path.join(root, "fm-only.md"), "---\nstatus: draft\n---\n");
     await frontmatterSet(v, { path: "fm-only.md", set: { status: "done" } });
     expect(await fs.readFile(path.join(root, "fm-only.md"), "utf8")).toBe("---\nstatus: done\n---\n");
@@ -275,7 +277,7 @@ describe("frontmatter_set", () => {
     expect((await frontmatterGet(v, { path: "fm-only.md" })).frontmatter.status).toBe("done");
 
     // The same note written with CRLF terminators keeps them: the delimiter's own `\r\n` is not
-    // a body newline either, and a CR left alone at the end of the file is not a line terminator.
+    // a body newline either, and a lone CR is not the terminator the file was written with.
     await fs.writeFile(path.join(root, "fm-only-crlf.md"), "---\r\nstatus: draft\r\n---\r\n");
     await frontmatterSet(v, { path: "fm-only-crlf.md", set: { status: "done" } });
     expect(await fs.readFile(path.join(root, "fm-only-crlf.md"), "utf8")).toBe("---\r\nstatus: done\r\n---\r\n");

@@ -1098,6 +1098,17 @@ describe("renameNote (v1.1)", () => {
     expect(await fs.readFile(path.join(capRoot, "Src.md"), "utf8")).toBe(capSource);
     expect(await fs.readFile(path.join(capRoot, "Peer.md"), "utf8")).toBe(capPeer);
     expect(await statOrNullIfMissing(path.join(capRoot, capTo))).toBeNull();
+
+    // The same refusal covers the SOURCE's own rewrite: a note that links to itself grows with
+    // its new name, and its result is measured before the first write like a peer's.
+    const capSelf = `See [[Self]].\n${"x".repeat(90)}`;
+    const capSelfTo = "Self Renamed To A Longer Name.md";
+    const capSelfDry = { from: "Self.md", to: capSelfTo, dry_run: true };
+    await fs.writeFile(path.join(capRoot, "Self.md"), capSelf);
+    await expect(renameNote(capped, capSelfDry)).rejects.toThrow(/exceeds limit 120/);
+    await expect(renameNote(capped, { from: "Self.md", to: capSelfTo })).rejects.toThrow(/exceeds limit 120/);
+    expect(await fs.readFile(path.join(capRoot, "Self.md"), "utf8")).toBe(capSelf);
+    expect(await statOrNullIfMissing(path.join(capRoot, capSelfTo))).toBeNull();
   });
 
   it("supports moving across folders (rename to a different directory)", async () => {

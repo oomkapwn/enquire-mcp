@@ -92,7 +92,12 @@ describe("rc.12-audit AUD-01 (Goose, MEDIUM) — atomic writeNote overwrite must
       renameSpy.mockRestore();
     }
     expect(await fs.readFile(path.join(root, "owned.md"), "utf8")).toBe("OLD");
-    const ownedLeftover = (await fs.readdir(root)).filter((f) => f.startsWith("owned.md.") && f.endsWith(".tmp"));
+    // A2-18 — the transport's name no longer begins with the target's basename, so this filter
+    // must not assume it does: it now looks at every `.tmp` in the directory and allows only the
+    // foreign occupant the collision control above planted. With the old prefix filter this
+    // control passed whatever the write path left behind.
+    const foreignTmp = collisionPath === undefined ? null : path.basename(collisionPath);
+    const ownedLeftover = (await fs.readdir(root)).filter((f) => f.endsWith(".tmp") && f !== foreignTmp);
     expect(ownedLeftover).toEqual([]);
   });
 });

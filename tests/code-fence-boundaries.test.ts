@@ -508,6 +508,97 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const aloneOut = replaceStringOutsideCodeFences(alone, "TOKEN", "NEW", true);
     expect(aloneOut.count).toBe(0);
     expect(aloneOut.content).toContain("    TOKEN inside");
+    // A SIBLING measured from its own marker replaces the item above it, however wide that item's
+    // marker was padded; an empty sibling opens too. The fence indented to the sibling's content
+    // column belongs to it.
+    const resibling = ["1.    first", "2. second", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const emptied = ["*    first", "*", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    // A continuation line that omits the quote marker keeps the item it was written in, and it
+    // keeps EVERY container down to the innermost one: a heading-shaped line behind it opens
+    // nothing, and the fence indented to the innermost item's content column is read there.
+    const omitted = ["> - item", "    # text", "> lazy", ">     ~~~js", ">     TOKEN", ">     ~~~"].join("\n");
+    const nestedOmitted = ["> - 1. item", "    # text", ">       ~~~js", ">       TOKEN", ">       ~~~"].join("\n");
+    // An unprefixed run of `=` is a continuation line, not an underline, and a tag name with no
+    // boundary behind it starts no HTML block: the item keeps the fence that follows either line.
+    const equals = ["- Title", "===", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const unbounded = ["- item", "<prefix", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    // `/>` ends no raw-text tag name, so the tag stays inline and the line continues the paragraph.
+    const inlineRaw = ["- item", "<pre/> text", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const selfClosed = ["- item", "  <pre/>x</pre>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
+    const keptNotes = [
+      resibling,
+      emptied,
+      omitted,
+      nestedOmitted,
+      equals,
+      unbounded,
+      inlineRaw,
+      selfClosed
+    ];
+    // One list carries every diverging input, so a red run names them all.
+    const diverged: string[] = [];
+    const check = (note: string, holds: (out: { content: string; count: number }) => boolean): void => {
+      const out = replaceStringOutsideCodeFences(note, "TOKEN", "NEW", true);
+      if (!holds(out)) diverged.push(`${JSON.stringify(note)} -> ${JSON.stringify(out.content)}`);
+    };
+    for (const note of keptNotes) check(note, (out) => out.count === 0 && out.content.includes("TOKEN"));
+    // A Setext underline may sit up to three columns past the item's content column, and it closes
+    // the paragraph it follows: the line behind it is no continuation, the item ends, and the fence
+    // that follows is a top-level fence whose content stays code.
+    const dashed = ["- Title", "   -", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    // A complete tag on its own opens an HTML block where no paragraph is open — a closing tag, a
+    // self-closing one and one with attributes included — and a block tag inside the item closes
+    // the paragraph the same way. So the unprefixed line behind it ends the item instead of
+    // continuing a paragraph, and the fence that follows is a top-level fence. A raw-text tag is
+    // read by its bare name, as GitHub's renderer reads it.
+    const complete = ["- <b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const selfClosedTag = ["- <b/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const attributed = [
+      '- <b class="x" data-y>',
+      "plain",
+      "  ~~~js",
+      "TOKEN inside",
+      "  ~~~",
+      "after TOKEN"
+    ].join("\n");
+    const closer = ["- </b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const blocked = ["- item", "  <div>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const rawCloser = ["- </pre>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const bareRaw = ["- <pre/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const rawText = ["- <pre>x", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const blockNotes = [
+      dashed,
+      complete,
+      selfClosedTag,
+      attributed,
+      closer,
+      blocked,
+      rawCloser,
+      bareRaw,
+      rawText
+    ];
+    for (const note of blockNotes) {
+      check(note, (out) => out.count === 1 && out.content.includes("TOKEN inside") && out.content.includes("after NEW"));
+    }
+    // A tag with text behind it, and a tag whose attribute starts with `=`, stay paragraph text:
+    // the unprefixed line continues the item, the fence indented to its content column belongs to
+    // it, and the line that leaves the item ends it.
+    const inlineTag = ["- <b>x</b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const invalidTag = ["- <b =c>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    for (const note of [inlineTag, invalidTag]) {
+      check(note, (out) => out.count === 1 && out.content.includes("NEW inside") && out.content.includes("after TOKEN"));
+    }
+    // An image tag on its own opens an HTML block too, so the unprefixed line ends the item, and
+    // the fence-shaped lines behind it are paragraph text that indented code cannot interrupt.
+    const pictured = [
+      '- <img src="x" alt="y">',
+      "lazy",
+      "    ~~~js",
+      "    TOKEN",
+      "    ~~~"
+    ].join("\n");
+    check(pictured, (out) => out.count === 1 && out.content.includes("    NEW"));
+    expect(diverged).toEqual([]);
   });
 
   it("NEGATIVE control — the char-aware, inline-span and indentation rules are unchanged", () => {

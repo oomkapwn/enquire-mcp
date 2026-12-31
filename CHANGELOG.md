@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [4.0.0] — 2026-12-13
 
+> **Scope note (2026-12-30):** the entries from PR #708 onward (#708…#717) are on `main` only — the published `v4.0.0` archive (annotated tag `v4.0.0` on `5fbbae7`) contains none of them, and they ship with the next tag.
+
 ### Three scripts share the symlink-safe entrypoint guard, and changelog-coverage reads the current version (C10 / M4-09 / C13, PR #716)
 
 > **TL;DR:** **Three scripts decided whether they were the entrypoint with a compare that cannot see symlinks, and the changelog-coverage gate chose its section with a grammar of its own.** `scripts/check-version-consistency.mjs`, `scripts/sync-version.mjs` and `scripts/render-social-preview.mjs` compared `path.resolve(process.argv[1])` with their own module path. Through a symlinked path that compare is false: the script does nothing and exits 0. They now call `isEntrypoint(import.meta.url)` from `scripts/lib/entrypoint.mjs`, which is unchanged. `scripts/check-changelog-coverage.mjs` now reads the CHANGELOG section whose heading equals the `package.json` version, accepts that version only as canonical SemVer, exits 1 when that section is missing, and prints a note when the section makes no coverage claim.

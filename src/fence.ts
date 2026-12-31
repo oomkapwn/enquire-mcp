@@ -39,16 +39,14 @@
 // fence, a thematic break, a list item, a block quote or an HTML block that can interrupt a
 // paragraph ends it. A line that omits a prefix keeps every container inside the one it omitted,
 // unread. Where no paragraph is open, a complete tag on its own opens an HTML block (type 7)
-// instead of a paragraph, and a raw-text tag is read by its bare NAME, as GitHub's cmark-gfm
-// renderer read it through the Markdown API on 2026-12-31: `<pre>x` and a lone `<pre/>` start a
-// block, `<pre/> text` stays an inline tag, and a closing `</pre>` starts one — the letter of
-// CommonMark §4.6 admits none of the three. Top-level behaviour is unchanged:
-// `opensBlockFence("    ```")` and
-// `opensBlockFence("\t```")` stay `false`, and a top-level state keeps the `{ char, runLength }`
-// shape every existing caller and assertion already uses. Two boundaries stay as they were in
-// v4.0.0: the lifetime of an HTML block is not tracked, so a fence-shaped line inside an HTML
-// comment is still read as a fence, and a line that carries no container prefix is never read as
-// a fence opener.
+// instead of a paragraph. A raw-text tag starts a block as CommonMark §4.6 says, and also — as
+// GitHub's cmark-gfm renderer read it through the Markdown API on 2026-12-31 — at a lone `<pre/>`
+// and at a closing `</pre>`, two starts the letter does not have. Top-level behaviour is unchanged:
+// `opensBlockFence("    ```")` and `opensBlockFence("\t```")` stay `false`, and a top-level state
+// keeps the `{ char, runLength }` shape every existing caller and assertion already uses. Two boundaries
+// stay as they were in v4.0.0: the lifetime of an HTML block is not tracked, so a fence-shaped line
+// inside an HTML comment is still read as a fence, and a line that carries no container prefix is
+// never read as a fence opener.
 
 /**
  * Is `line` a valid BLOCK code-fence opener when the parser is currently
@@ -308,10 +306,10 @@ function isAsciiAlphanumeric(code: number): boolean {
  * types 1-6). A type-7 block cannot interrupt one, so a complete tag on its own is paragraph text
  * there; where no paragraph is open, {@link startsHtmlBlockType7} reads it as the block it starts.
  *
- * A raw-text tag (type 1) is read by its bare NAME, which is how GitHub's cmark-gfm renderer read
- * it through the Markdown API on 2026-12-31: `<pre>x` and a lone `<pre/>` start a block, while
- * `<pre/> text` stays an inline tag, and a closing `</pre>` starts one. The letter of §4.6 admits
- * only a space, a tab, `>` or the end of the line behind the opening name, and no closing tag.
+ * A raw-text tag (type 1) starts a block behind a space, a tab, `>` or the end of the line, as the
+ * letter of §4.6 says: `<pre>x` and `<pre/> text` are read accordingly. GitHub's cmark-gfm renderer,
+ * read through the Markdown API on 2026-12-31, adds two starts the letter does not have — a lone
+ * `<pre/>` and a closing `</pre>` — and this function follows it there.
  */
 function startsHtmlBlock(line: string, at: number): boolean {
   const next = line.charCodeAt(at + 1);
@@ -330,7 +328,11 @@ function startsHtmlBlock(line: string, at: number): boolean {
   const selfClosing = after === SLASH && line.charCodeAt(cursor + 1) === GREATER_THAN;
   const name = line.slice(nameStart, cursor).toLowerCase();
   if (HTML_RAW_TAGS.has(name)) {
-    if (!closing) return after !== SLASH || line.slice(cursor).trim() === "/>";
+    if (!closing) {
+      // Type 1 starts at a space, a tab, `>` or the end of the line behind the name; GitHub's renderer
+      // adds a lone `<pre/>`, and a closing `</pre>` below.
+      return endsTag || (selfClosing && skipSpacesAndTabs(line, cursor + 2) === line.length);
+    }
     const end = skipSpacesAndTabs(line, cursor);
     return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
   }
@@ -405,11 +407,10 @@ function startsHtmlBlockType7(line: string, at: number): boolean {
     if (cursor === before || (!isAsciiLetter(code) && code !== UNDERSCORE && code !== COLON)) return false;
     cursor += 1;
     while (cursor < line.length && isAttributeNameChar(line.charCodeAt(cursor))) cursor += 1;
+    // An attribute without a value: the cursor stays at the name's end, so the next pass skips the
+    // spaces and reads the next attribute or the `>` that closes the tag.
+    if (line.charCodeAt(skipSpacesAndTabs(line, cursor)) !== EQUALS) continue;
     const equals = skipSpacesAndTabs(line, cursor);
-    if (line.charCodeAt(equals) !== EQUALS) {
-      cursor = equals;
-      continue;
-    }
     let value = skipSpacesAndTabs(line, equals + 1);
     const quote = line.charCodeAt(value);
     if (quote === DOUBLE_QUOTE || quote === SINGLE_QUOTE) {

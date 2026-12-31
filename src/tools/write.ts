@@ -484,11 +484,8 @@ export interface RenameNoteResult {
  *   hardlink, destination identity is unproven or changed, destination is
  *   privacy-excluded, a link to the renamed note cannot be located exactly
  *   in a file that references it (L4-08), a link would resolve to a
- *   different note after the rename (L4-10), the note this rename would
- *   leave behind would not read back as the plan intends (B-01), or a note
- *   this rename would write would exceed the vault's per-file byte cap
- *   (A2-17 — the whole rename is refused before the first write, in `dry_run`
- *   as in apply).
+ *   different note after the rename (L4-10), or the note this rename would
+ *   leave behind would not read back as the plan intends (B-01).
  * @throws {VaultPathError} If either path resolves outside the vault.
  * @example
  * ```ts
@@ -730,21 +727,6 @@ export async function renameNote(
     totalRewrites += count;
   }
 
-  // A2-17 — every result this plan would write must fit the per-file byte cap BEFORE the first
-  // write, in dry_run exactly as in apply. The cap used to be met only inside `writeNoteContent`,
-  // i.e. after the move had already committed: the source was gone from its old path, the peer
-  // that crossed the cap kept the old link, and the same call could not be repeated to finish the
-  // job. The whole rename is refused here instead, while nothing has been written.
-  for (const proposal of sourcePlan === null ? plan : [...plan, sourcePlan]) {
-    const projectedBytes = Buffer.byteLength(proposal.after, "utf8");
-    if (projectedBytes > vault.maxFileBytes) {
-      throw new Error(
-        `Refusing to rename — the rewritten ${proposal.path} would be ${projectedBytes} bytes, which exceeds ` +
-          `limit ${vault.maxFileBytes}; nothing was written.`
-      );
-    }
-  }
-
   if (!dryRun) {
     // v3.7.13 M1 — reordered to make the failure mode actually recoverable.
     //
@@ -775,9 +757,7 @@ export async function renameNote(
     //     destination file IS at the NEW path (step 2 succeeded), so the
     //     already-updated backlinks point at a real file. User re-runs;
     //     the plan only includes files that still contain old refs, so
-    //     resumes cleanly. The per-file byte cap is no longer one of those
-    //     causes: a plan whose result would cross it is refused before the
-    //     first write (A2-17).
+    //     resumes cleanly.
     //
     // Net: precommit validation is rollback-safe; postcommit failures retain
     // the established resumable ordering without claiming a full transaction.
@@ -1311,23 +1291,7 @@ export async function frontmatterSet(
   // faithfully preserves the original body's trailing-newline state, so if the body had NO
   // trailing newline, dropping the one stringify added keeps a frontmatter-only
   // edit byte-faithful to the rest of the file (it must only touch the YAML).
-  //
-  // M4-23 / A1-04 — only a newline the rebuilt document's OWN BODY carries may be dropped. A
-  // rebuild over a block the note already opens keeps everything from the closing delimiter
-  // onwards verbatim, so with an empty body the document's last byte is the delimiter line's own
-  // terminator: dropping it left `---` with no line break at all for LF — the next append with an
-  // empty separator then glued its text onto the delimiter line, so the block stopped closing the
-  // frontmatter — and left a bare CR for CRLF, which this parser still reads as a line break, so
-  // the file kept its keys and lost the terminator it was written with. What the rebuilt document
-  // parses to as its body tells the two apart — the canonical serializer's added newline is
-  // inside that body, the delimiter's own terminator is not.
-  let rebuiltBody: string | null = null;
-  try {
-    rebuiltBody = parseFrontmatter(newDoc).content;
-  } catch {
-    // An unparseable rewrite is refused by the read-back below, with its own message.
-  }
-  if (rebuiltBody !== null && !note.parsed.body.endsWith("\n") && rebuiltBody.endsWith("\n")) {
+  if (!note.parsed.body.endsWith("\n") && newDoc.endsWith("\n")) {
     newDoc = newDoc.slice(0, -1);
   }
   // DI-01 / DI-05 — the rewritten document must read back as the body this operation read and the

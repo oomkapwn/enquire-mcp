@@ -574,17 +574,18 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // the fence-shaped lines behind it are paragraph text that indented code cannot interrupt.
     const pictured = ['- <img src="x" alt="y">', "lazy", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
     check(pictured, (out) => out.count === 1 && out.content.includes("    NEW"));
-    expect(diverged).toEqual([]);
     // DIAGNOSTIC (temporary, removed by the fix commit): how the unfixed automaton reads
     // `<pre` followed by text, by an unprefixed `===`, and by a longer tag name.
-    const diagnostic = [
-      replaceStringOutsideCodeFences(rawText, "TOKEN", "NEW", true).content,
-      replaceStringOutsideCodeFences(["- <pre>x", "===", "    ~~~js", "    TOKEN", "    ~~~"].join("\n"), "TOKEN", "NEW", true)
-        .content,
-      replaceStringOutsideCodeFences(["- <prex>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n"), "TOKEN", "NEW", true)
-        .content
-    ];
-    expect(diagnostic, "DIAGNOSTIC raw-text shapes").toEqual([]);
+    diverged.push(
+      `DIAGNOSTIC ${JSON.stringify([
+        replaceStringOutsideCodeFences(rawText, "TOKEN", "NEW", true).content,
+        replaceStringOutsideCodeFences(["- <pre>x", "===", "    ~~~js", "    TOKEN", "    ~~~"].join("\n"), "TOKEN", "NEW", true)
+          .content,
+        replaceStringOutsideCodeFences(["- <prex>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n"), "TOKEN", "NEW", true)
+          .content
+      ])}`
+    );
+    expect(diverged).toEqual([]);
   });
 
   it("NEGATIVE control — the char-aware, inline-span and indentation rules are unchanged", () => {

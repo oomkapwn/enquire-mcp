@@ -1093,9 +1093,7 @@ describe("renameNote (v1.1)", () => {
     const capTo = "Src Renamed To A Longer Name.md";
     await fs.writeFile(path.join(capRoot, "Src.md"), capSource);
     await fs.writeFile(path.join(capRoot, "Peer.md"), capPeer);
-    await expect(renameNote(capped, { from: "Src.md", to: capTo, dry_run: true })).rejects.toThrow(
-      /exceeds limit 120/
-    );
+    await expect(renameNote(capped, { from: "Src.md", to: capTo, dry_run: true })).rejects.toThrow(/exceeds limit 120/);
     await expect(renameNote(capped, { from: "Src.md", to: capTo })).rejects.toThrow(/exceeds limit 120/);
     expect(await fs.readFile(path.join(capRoot, "Src.md"), "utf8")).toBe(capSource);
     expect(await fs.readFile(path.join(capRoot, "Peer.md"), "utf8")).toBe(capPeer);

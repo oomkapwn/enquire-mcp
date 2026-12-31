@@ -530,7 +530,7 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const diverged: string[] = [];
     const check = (note: string, holds: (out: { content: string; count: number }) => boolean): void => {
       const out = replaceStringOutsideCodeFences(note, "TOKEN", "NEW", true);
-      if (!holds(out)) diverged.push(`${JSON.stringify(note)} -> ${JSON.stringify(out.content)}`);
+      if (!holds(out)) diverged.push(`${JSON.stringify(note)} -> ${out.count} ${JSON.stringify(out.content)}`);
     };
     for (const note of keptNotes) check(note, (out) => out.count === 0 && out.content.includes("TOKEN"));
     // A Setext underline may sit up to three columns past the item's content column, and it closes
@@ -538,7 +538,7 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // that follows is a top-level fence whose content stays code.
     const dashed = ["- Title", "   -", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     // A complete tag on its own opens an HTML block where no paragraph is open — a closing tag, a
-    // self-closing one and one with attributes included — and a block tag inside the item closes
+    // self-closing one and one with attributes, valued or not — and a block tag inside the item closes
     // the paragraph the same way. So the unprefixed line behind it ends the item instead of
     // continuing a paragraph, and the fence that follows is a top-level fence. A raw-text tag is
     // read by its bare name, as GitHub's renderer reads it.
@@ -552,8 +552,21 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const rawCloser = ["- </pre>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const bareRaw = ["- <pre/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const rawText = ["- <pre>x", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    // Two attributes without values in a row are still a complete tag.
+    const bareAttrs = ["- <input disabled checked>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join(
+      "\n"
+    );
+    const mixedAttrs = [
+      '- <input checked disabled data-x="1">',
+      "plain",
+      "  ~~~js",
+      "TOKEN inside",
+      "  ~~~",
+      "after TOKEN"
+    ].join("\n");
+    const bareNotes = [bareAttrs, mixedAttrs];
     const blockNotes = [dashed, complete, selfClosedTag, attributed, closer, blocked, rawCloser, bareRaw, rawText];
-    for (const note of blockNotes) {
+    for (const note of [...blockNotes, ...bareNotes]) {
       check(
         note,
         (out) => out.count === 1 && out.content.includes("TOKEN inside") && out.content.includes("after NEW")
@@ -564,7 +577,12 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // it, and the line that leaves the item ends it.
     const inlineTag = ["- <b>x</b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const invalidTag = ["- <b =c>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
-    for (const note of [inlineTag, invalidTag]) {
+    // Behind a raw-text tag name only a space, a tab, `>` or the end of the line starts a block: a
+    // dot, text after `/>` and a no-break space leave the tag inline and the line a paragraph.
+    const dotted = ["- <pre.>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const noGap = ["- <pre/>text", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    const noBreak = ["- <pre\u00a0>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
+    for (const note of [inlineTag, invalidTag, dotted, noGap, noBreak]) {
       check(
         note,
         (out) => out.count === 1 && out.content.includes("NEW inside") && out.content.includes("after TOKEN")

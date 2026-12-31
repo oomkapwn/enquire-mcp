@@ -99,6 +99,13 @@ describe("rc.12-audit AUD-01 (Goose, MEDIUM) — atomic writeNote overwrite must
     const foreignTmp = collisionPath === undefined ? null : path.basename(collisionPath);
     const ownedLeftover = (await fs.readdir(root)).filter((f) => f.endsWith(".tmp") && f !== foreignTmp);
     expect(ownedLeftover).toEqual([]);
+    // NEGATIVE control — the filter is not vacuous: a transport of the shape this code writes
+    // (`<nonce>.tmp`, no target basename) left behind by the failed rename is listed by it.
+    const plantedLeftover = "0123456789abcdef.tmp";
+    await fs.writeFile(path.join(root, plantedLeftover), "LEFTOVER");
+    const withPlanted = (await fs.readdir(root)).filter((f) => f.endsWith(".tmp") && f !== foreignTmp);
+    expect(withPlanted).toEqual([plantedLeftover]);
+    await fs.rm(path.join(root, plantedLeftover));
   });
 });
 

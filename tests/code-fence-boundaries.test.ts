@@ -525,16 +525,7 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // `/>` ends no raw-text tag name, so the tag stays inline and the line continues the paragraph.
     const inlineRaw = ["- item", "<pre/> text", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
     const selfClosed = ["- item", "  <pre/>x</pre>", "plain", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
-    const keptNotes = [
-      resibling,
-      emptied,
-      omitted,
-      nestedOmitted,
-      equals,
-      unbounded,
-      inlineRaw,
-      selfClosed
-    ];
+    const keptNotes = [resibling, emptied, omitted, nestedOmitted, equals, unbounded, inlineRaw, selfClosed];
     // One list carries every diverging input, so a red run names them all.
     const diverged: string[] = [];
     const check = (note: string, holds: (out: { content: string; count: number }) => boolean): void => {
@@ -553,32 +544,20 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     // read by its bare name, as GitHub's renderer reads it.
     const complete = ["- <b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const selfClosedTag = ["- <b/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
-    const attributed = [
-      '- <b class="x" data-y>',
-      "plain",
-      "  ~~~js",
-      "TOKEN inside",
-      "  ~~~",
-      "after TOKEN"
-    ].join("\n");
+    const attributed = ['- <b class="x" data-y>', "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join(
+      "\n"
+    );
     const closer = ["- </b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const blocked = ["- item", "  <div>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const rawCloser = ["- </pre>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const bareRaw = ["- <pre/>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const rawText = ["- <pre>x", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
-    const blockNotes = [
-      dashed,
-      complete,
-      selfClosedTag,
-      attributed,
-      closer,
-      blocked,
-      rawCloser,
-      bareRaw,
-      rawText
-    ];
+    const blockNotes = [dashed, complete, selfClosedTag, attributed, closer, blocked, rawCloser, bareRaw, rawText];
     for (const note of blockNotes) {
-      check(note, (out) => out.count === 1 && out.content.includes("TOKEN inside") && out.content.includes("after NEW"));
+      check(
+        note,
+        (out) => out.count === 1 && out.content.includes("TOKEN inside") && out.content.includes("after NEW")
+      );
     }
     // A tag with text behind it, and a tag whose attribute starts with `=`, stay paragraph text:
     // the unprefixed line continues the item, the fence indented to its content column belongs to
@@ -586,17 +565,14 @@ describe("code-fence boundaries — containers, BOM and frontmatter (A2-08 / A1-
     const inlineTag = ["- <b>x</b>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     const invalidTag = ["- <b =c>", "plain", "  ~~~js", "TOKEN inside", "  ~~~", "after TOKEN"].join("\n");
     for (const note of [inlineTag, invalidTag]) {
-      check(note, (out) => out.count === 1 && out.content.includes("NEW inside") && out.content.includes("after TOKEN"));
+      check(
+        note,
+        (out) => out.count === 1 && out.content.includes("NEW inside") && out.content.includes("after TOKEN")
+      );
     }
     // An image tag on its own opens an HTML block too, so the unprefixed line ends the item, and
     // the fence-shaped lines behind it are paragraph text that indented code cannot interrupt.
-    const pictured = [
-      '- <img src="x" alt="y">',
-      "lazy",
-      "    ~~~js",
-      "    TOKEN",
-      "    ~~~"
-    ].join("\n");
+    const pictured = ['- <img src="x" alt="y">', "lazy", "    ~~~js", "    TOKEN", "    ~~~"].join("\n");
     check(pictured, (out) => out.count === 1 && out.content.includes("    NEW"));
     expect(diverged).toEqual([]);
   });

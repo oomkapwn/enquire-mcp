@@ -990,6 +990,19 @@ describe("renameNote (v1.1)", () => {
     await expect(renameNote(v, { from: "Apollo.md", to: "Apollo Two.md" })).rejects.toThrow(/changed on disk/);
     v.renameFile = renameFile;
     expect(await fs.readFile(path.join(root, "Hub.md"), "utf8")).toBe(externalHub);
+
+    // A2-18 — a legal long basename must not make the atomic overwrite impossible. The transport
+    // beside the target used to be the target's own name plus a 21-byte nonce, so a 235-byte
+    // basename produced a 256-byte temporary name that no filesystem accepts, and the backlink
+    // rewrite of a rename that had already moved its source failed with ENAMETOOLONG.
+    const longPeer = `${"L".repeat(232)}.md`;
+    const longPeerBytes = "See [[Zephyr]] for details.\n";
+    await fs.writeFile(path.join(root, "Zephyr.md"), "Zephyr body.\n");
+    await fs.writeFile(path.join(root, longPeer), longPeerBytes);
+    const longOut = await renameNote(v, { from: "Zephyr.md", to: "Zephyr Project.md" });
+    expect(longOut.total_links_rewritten).toBe(1);
+    expect(await fs.readFile(path.join(root, longPeer), "utf8")).toBe("See [[Zephyr Project]] for details.\n");
+    expect(await statOrNullIfMissing(path.join(root, "Zephyr.md"))).toBeNull();
   });
 
   it("preserves alias / section / block in the rewritten target", async () => {
@@ -1066,6 +1079,27 @@ describe("renameNote (v1.1)", () => {
     expect(await fs.readFile(path.join(root, "IntentCaller.md"), "utf8")).toBe(intentCaller);
     expect(await fs.readFile(path.join(root, "Intent.md"), "utf8")).toBe(intentBytes);
     expect(await statOrNullIfMissing(path.join(root, " Intent.md"))).toBeNull();
+
+    // A2-17 — a plan whose result cannot be written is refused before the first write, in dry_run
+    // exactly as in apply. The per-file byte cap used to fire inside the write, i.e. after the
+    // move had already committed: the source was gone from its old path, the peer that crossed
+    // the cap kept the old link, and the same call could not be repeated to finish the job.
+    const capRoot = path.join(root, "capped");
+    await fs.mkdir(capRoot, { recursive: true });
+    const capped = new Vault(capRoot, { enableWrite: true, maxFileBytes: 120 });
+    await capped.ensureExists();
+    const capSource = "body\n";
+    const capPeer = `See [[Src]].\n${"x".repeat(90)}`;
+    const capTo = "Src Renamed To A Longer Name.md";
+    await fs.writeFile(path.join(capRoot, "Src.md"), capSource);
+    await fs.writeFile(path.join(capRoot, "Peer.md"), capPeer);
+    await expect(renameNote(capped, { from: "Src.md", to: capTo, dry_run: true })).rejects.toThrow(
+      /exceeds limit 120/
+    );
+    await expect(renameNote(capped, { from: "Src.md", to: capTo })).rejects.toThrow(/exceeds limit 120/);
+    expect(await fs.readFile(path.join(capRoot, "Src.md"), "utf8")).toBe(capSource);
+    expect(await fs.readFile(path.join(capRoot, "Peer.md"), "utf8")).toBe(capPeer);
+    expect(await statOrNullIfMissing(path.join(capRoot, capTo))).toBeNull();
   });
 
   it("supports moving across folders (rename to a different directory)", async () => {

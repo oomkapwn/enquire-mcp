@@ -210,8 +210,14 @@ const PARSE_CACHE_PERSISTENCE_FAMILY = "parse-cache-v2";
  * unchanged note would keep that stale parse until its receipt moves, which made `rename_note`
  * refuse on its read-back check and let read tools answer with links and tags the parser no
  * longer admits; the version check now drops such a file at load.
+ *
+ * v4.0.1 (audit A2-14 / A2-15 / GLM-25 / M4-22 — plan PR 1) — 3 → 4: the fence classification
+ * changed again. A fence opened on a continuation line of a list item, a delimiter indented to
+ * an item's content column, a tab after a quote or list marker and an item inside a quote now
+ * classify lines the previous parser classified as prose, so a cache entry that parser wrote
+ * holds links and tags this parser does not admit.
  */
-const DISK_CACHE_VERSION = 3;
+const DISK_CACHE_VERSION = 4;
 /** Maximum size of the on-disk parse cache file (`~/.cache/enquire/<hash>.json`).
  *  Refuse to read or write a larger file — defensive limit so a corrupted
  *  cache can't balloon. */

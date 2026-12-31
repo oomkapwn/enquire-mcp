@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { advanceFence, createFenceListContext, type FenceState, foldFenceListContext } from "./fence.js";
+import { advanceFence, createFenceContainerContext, type FenceState, foldFenceContainerContext } from "./fence.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { lookupFoldedAny, nfc } from "./name-fold.js";
 
@@ -742,7 +742,7 @@ export function stripCodeAndInline(text: string, limits?: ParserLimits): string 
 
 function stripCodeAndInlineWithBudget(text: string, budget: ParserBudget, preserveOffsets: boolean): string {
   let marker: FenceState | null = null;
-  const listContext = createFenceListContext();
+  const containerContext = createFenceContainerContext();
   const out = new ParserStringBuilder();
   let lineStart = 0;
   let visibleStart = 0;
@@ -751,7 +751,7 @@ function stripCodeAndInlineWithBudget(text: string, budget: ParserBudget, preser
     const { contentEnd, nextStart } = nextLineBounds(text, lineStart, budget);
     const line = text.slice(lineStart, contentEnd);
     const state = advanceFence(line, marker);
-    foldFenceListContext(line, marker, state.marker, listContext);
+    foldFenceContainerContext(line, marker, state, containerContext);
     marker = state.marker;
     if (state.delimiter || marker !== null) {
       if (visibleStart < lineStart) {

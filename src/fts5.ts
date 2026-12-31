@@ -727,6 +727,27 @@ const FTS_CHUNK_COLUMNS_BY_SCHEMA = new Map<number, readonly string[]>([
       "raw_content",
       "kind"
     ]
+  ],
+  // v9 — the same physical shape as v8. The version exists for the EXTRACTION
+  // semantics of the rows, not for a column: every index stamped below v9 was
+  // written by a parser that classified a fence inside a list item or a block
+  // quote differently, so it is rebuilt (or left unopened) instead of being
+  // served.
+  [
+    9,
+    [
+      "content",
+      "title",
+      "aliases",
+      "scope_tokens",
+      "rel_path",
+      "chunk_index",
+      "line_start",
+      "line_end",
+      "tags",
+      "raw_content",
+      "kind"
+    ]
   ]
 ]);
 // v7 — the sibling identifier-parts table. `content` is repeated for the chunks
@@ -828,7 +849,8 @@ const FTS_SOURCE_STATE_CREATE_SQL_BY_SCHEMA = new Map<number, string>([
   [5, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
   [6, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
   [7, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
-  [8, FTS_SOURCE_STATE_CURRENT_CREATE_SQL]
+  [8, FTS_SOURCE_STATE_CURRENT_CREATE_SQL],
+  [9, FTS_SOURCE_STATE_CURRENT_CREATE_SQL]
 ]);
 const FTS_SOURCE_QUARANTINE_COLUMNS: readonly ExpectedSqliteColumn[] = [
   { name: "rel_path", type: "TEXT", notnull: 1, dflt_value: null, pk: 1 },

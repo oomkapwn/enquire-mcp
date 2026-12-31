@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import {
   advanceFence,
-  createFenceListContext,
+  createFenceContainerContext,
   type FenceState,
   fenceInputLine,
-  foldFenceListContext
+  foldFenceContainerContext
 } from "../fence.js";
 import {
   acceptedFrontmatterLineCount,
@@ -2261,14 +2261,14 @@ export function rewriteOutsideCodeFences(
   const { lines, ends } = splitLinesWithEnds(content);
   const frontmatterLines = acceptedFrontmatterLineCount(lines, ends);
   let fenceMarker: FenceState | null = null;
-  const listContext = createFenceListContext();
+  const containerContext = createFenceContainerContext();
   let count = 0;
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
     if (i >= frontmatterLines) {
       const st = advanceFence(fenceInputLine(lines, i), fenceMarker);
-      foldFenceListContext(fenceInputLine(lines, i), fenceMarker, st.marker, listContext);
+      foldFenceContainerContext(fenceInputLine(lines, i), fenceMarker, st, containerContext);
       fenceMarker = st.marker;
       if (st.delimiter || fenceMarker !== null) {
         // A block-fence delimiter, or any line inside the fence (incl. a mismatched-char
@@ -2410,7 +2410,7 @@ export function replaceStringOutsideCodeFencesBounded(
   const needle = caseSensitive ? search : foldForMatch(search);
   const replaceBytes = Buffer.byteLength(replace, "utf8");
   let fenceMarker: FenceState | null = null;
-  const listContext = createFenceListContext();
+  const containerContext = createFenceContainerContext();
   let count = 0;
   let projected = 0;
   const out: string[] = [];
@@ -2420,7 +2420,7 @@ export function replaceStringOutsideCodeFencesBounded(
     const lineEndBytes = Buffer.byteLength(end, "utf8");
     if (i >= frontmatterLines) {
       const st = advanceFence(fenceInputLine(lines, i), fenceMarker);
-      foldFenceListContext(fenceInputLine(lines, i), fenceMarker, st.marker, listContext);
+      foldFenceContainerContext(fenceInputLine(lines, i), fenceMarker, st, containerContext);
       fenceMarker = st.marker;
       if (st.delimiter || fenceMarker !== null) {
         // delimiter or in-fence (incl. mismatched-char inner fence = literal code) → verbatim

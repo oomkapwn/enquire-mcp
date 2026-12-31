@@ -223,21 +223,29 @@ function auditOutputText(err) {
  * transient payload, whether or not that child wrote output before it died.
  *
  * A kill is never a report: the per-attempt deadline (the SIGKILL
- * `readAuditPayload` pins) and any signal we cannot attribute produce a
- * payload the caller retries, and whatever partial stdout such an attempt
- * wrote is discarded instead of being parsed. Output alone no longer decides
- * this: an attempt that wrote half a report and was then killed used to fall
- * through to the caller, which read that output as if the child had exited
- * normally.
+ * `readAuditPayload` pins) and any signal name we cannot attribute produce a
+ * payload the caller retries while attempts remain, and whatever partial
+ * stdout such an attempt wrote is discarded instead of being parsed. Output
+ * alone no longer decides this: an attempt that wrote half a report and was
+ * then killed used to fall through to the caller, which read that output as
+ * if the child had exited normally.
  *
  * A fault signal (SIGSEGV, SIGABRT, …) is explicitly NOT one of those reasons:
- * the child died on a fault, so the attempt will die the same way, and
- * reporting it as `ETIMEDOUT` both mislabels the cause and spends the retry
- * budget on it. It returns `undefined`, and so does a child that exited
- * normally with a non-zero status — npm audit exits 1 when it finds
- * vulnerabilities, and that complete stdout is a report, not a timeout. An
- * output shape that cannot be read is not a timeout either: the caller fails
- * closed instead of retrying something it cannot explain.
+ * it is never attributed to the deadline. Reporting it as `ETIMEDOUT` would
+ * mislabel the cause, and a retry would spend the budget on an attempt that
+ * may die the same way. It returns `undefined`, and so does a child that
+ * exited normally with a non-zero status — npm audit exits 1 when it finds
+ * vulnerabilities, and that stdout is output to be validated, not a timeout.
+ * An output shape that cannot be read is not a timeout either: the caller
+ * fails closed instead of retrying something it cannot explain.
+ *
+ * The summary names the registry endpoint as an assumption, not a finding. For
+ * a failure record that carries no fault-signal string, the code `ETIMEDOUT`,
+ * `killed === true` or any string signal (the empty one included) makes a
+ * retryable timeout whatever ended the child — an external signal or a
+ * capture overflow included — provided stdout is a string, a Buffer or
+ * absent; its content then only selects the summary. Anything else is not a
+ * timeout, a kill whose stdout cannot be read included.
  *
  * @param {unknown} err - The thrown execFileSync error.
  * @param {number} timeoutMs - The bound that was applied.
@@ -270,17 +278,21 @@ export function auditAttemptTimeoutPayload(err, timeoutMs) {
 
 /**
  * Return the stdout of an `execFileSync` failure only when the child EXITED
- * NORMALLY, so the output of a killed attempt is never read as a report.
+ * NORMALLY, so the output of a killed attempt is never taken as a report.
  *
- * A complete report needs a child that ran to its own exit: any signal at all
- * (the per-attempt deadline's SIGKILL, a fault signal, an unnamed or numeric
- * signal), a missing or negative status, a `killed` flag, or an independent
- * execution/capture error code (`ENOBUFS`, `ENOENT`, …) means the output may be
- * truncated, and a truncated report that happens to parse must not reach the
+ * A report is admitted only from a child that ran to its own exit: any signal
+ * at all (the per-attempt deadline's SIGKILL, a fault signal, an unnamed or
+ * numeric signal), a missing, non-integer or negative status, `killed === true`,
+ * or a non-empty string error code (`ENOBUFS`, `ENOENT`, …) means the output may
+ * be truncated, and a truncated report that happens to parse must not reach the
  * gate as evidence.
  *
  * @param {unknown} err - The thrown execFileSync error.
- * @returns {string|undefined} The complete stdout, or `undefined` when the child did not exit normally.
+ * @returns {string|undefined} The stdout of a child that exited normally (absent stdout reads as
+ *   empty), or `undefined` when the value is not a record, a signal of any kind is present, the
+ *   status is not a non-negative integer, `killed` is `true`, a non-empty string `code` is set, or
+ *   stdout is neither absent, a string nor a Buffer. Completeness is not checked here: a normal
+ *   exit is necessary, not proof.
  * @example
  * auditAttemptCompletedOutput({ status: 1, signal: null, stdout: '{"auditReportVersion":2}' });
  * auditAttemptCompletedOutput({ status: null, signal: "SIGSEGV", stdout: '{"audit' }); // undefined
@@ -388,7 +400,9 @@ function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), r
 /**
  * Whether the `via` closure of `packageName` reaches at least one advisory
  * object. A report that declares a vulnerability and never reaches an advisory
- * carries no evidence for the severity it declares (C01).
+ * carries no evidence for the severity it declares (C01). Any `via` entry that
+ * is an object counts as one; its identity and severity are read by the
+ * collector and the rank walk, not here.
  *
  * @param {string} packageName - Package whose closure is walked.
  * @param {Record<string, unknown>} vulnerabilities - The report's `vulnerabilities` map.
@@ -454,7 +468,8 @@ function recordAdvisory(found, advisory) {
  *
  * Two losses are closed here. C01: a package whose whole `via` closure carries
  * no advisory object has nothing to collect, so it is reported under its own
- * `unanchored:<package>` key with the severity the report declares for it —
+ * `unanchored:<package>` key with the severity the report declares for it, `unknown` when that is
+ * not a string —
  * that is what let a `critical` package inside a string-`via` cycle reach the
  * gate with an empty list. C03: one id at conflicting severities keeps the
  * highest entry in either order.
@@ -520,8 +535,8 @@ export function offendingAdvisories(auditJson, { minSeverity, allowlist }) {
  * A report is also refused when a vulnerability's `via` closure never reaches
  * an advisory object (C01): the severity such a package declares has no
  * evidence behind it, and accepting the graph used to leave the gate with an
- * empty advisory list. A cycle whose members DO reach an advisory stays a
- * valid fixed point.
+ * empty advisory list. A cycle whose members DO reach an advisory object stays
+ * eligible here; the rank and metadata checks below still apply to it.
  *
  * @param {unknown} value - Parsed npm JSON output.
  * @returns {object} Valid npm audit report.
@@ -754,7 +769,7 @@ export function evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumer
     minSeverity: "moderate",
     allowlist: effectiveConsumerAllowlist
   });
-  // One id reported by two scopes keeps its highest severity here too (C03).
+  // One id that survives two scopes' filters keeps its highest severity here too (C03).
   const merged = new Map();
   for (const advisory of [...prod, ...dev, ...consumer]) recordAdvisory(merged, advisory);
   // Staleness asks "did this advisory disappear?", so it must see every reported
@@ -794,14 +809,15 @@ function readAuditPayload(scopeFlag, cwd) {
     });
   } catch (err) {
     // A silent hang killed by the per-attempt bound is a transient, not a report
-    // — and so is a kill that already wrote partial output (C02).
+    // — and so is a non-fault kill that already wrote partial output (C02).
     const timedOut = auditAttemptTimeoutPayload(err, AUDIT_ATTEMPT_TIMEOUT_MS);
     if (timedOut) return timedOut;
     // npm audit exits non-zero when vulns exist; the JSON is still on stdout —
-    // but only a child that exited normally can have produced a complete one.
+    // but only the output of a child that exited normally is trusted as complete.
     const completed = auditAttemptCompletedOutput(err);
     if (completed === undefined) {
-      // Only a validated code is echoed: the raw failure may carry registry text.
+      // Only validated fields are echoed — a safe code, a string signal, an integer status:
+      // the raw failure may carry registry text.
       const code = isRecord(err) && typeof err.code === "string" && SAFE_AUDIT_CODE.test(err.code) ? err.code : "none";
       const signal = isRecord(err) && typeof err.signal === "string" ? err.signal : "none";
       const status = isRecord(err) && Number.isInteger(err.status) ? err.status : "none";

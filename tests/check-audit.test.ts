@@ -271,8 +271,8 @@ describe("check-audit scoped gate (rc.50)", () => {
       })
     ).toThrow(/incomplete advisory trace/);
 
-    // C01 — a cycle with no advisory object in its closure carries no severity
-    // of its own, so the report is refused instead of being read as a
+    // C01 — a cycle with no advisory object in its closure has no severity an
+    // advisory backs, so the report is refused instead of being read as a
     // consistent graph, and the collector still reports the declared severity.
     const unanchoredCycle = {
       auditReportVersion: 2,
@@ -283,6 +283,13 @@ describe("check-audit scoped gate (rc.50)", () => {
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
     };
     expect(() => validateAuditReport(unanchoredCycle)).toThrow(/incomplete advisory trace/);
+    // Both members are reported with the severity the report declares for them,
+    // not only a package that points at itself.
+    const cycleAdvisories = reportedAdvisories(unanchoredCycle);
+    expect(cycleAdvisories).toHaveLength(2);
+    expect(cycleAdvisories[0]).toMatchObject({ id: "unanchored:@vitest/coverage-v8", severity: "moderate" });
+    expect(cycleAdvisories[1]).toMatchObject({ id: "unanchored:vitest", severity: "moderate" });
+    expect(offendingAdvisories(unanchoredCycle, { minSeverity: "moderate", allowlist: {} })).toHaveLength(2);
 
     // C01 — a package that points at itself is the degenerate cycle: it is
     // refused, and the collector reports its declared severity instead of
@@ -532,8 +539,9 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
   });
 
   it("a crash keeps the caller's fail-closed path instead of burning retries", () => {
-    // What readAuditPayload does with a non-timeout failure: no timeout payload,
-    // and no completed output either, so it refuses instead of parsing.
+    // What readAuditPayload does with a failure of this kind (a crash): no
+    // timeout payload, and no completed output either, so it refuses instead
+    // of parsing.
     const crash = { code: null, errno: null, signal: "SIGSEGV", status: null, stdout: "" };
     expect(auditAttemptTimeoutPayload(crash, 40_000)).toBeUndefined();
     expect(auditAttemptCompletedOutput(crash)).toBeUndefined();
@@ -551,10 +559,13 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
   });
 });
 
-// C01 (F-01) / C02 (F-03) / C03 (F-02) — three ways an advisory could reach the
-// gate and still leave it without a violation. The first assertion of each
-// registration is the red control: it fails on the gate that loses the
-// advisory, and the positive controls that follow must keep passing.
+// C01 (F-01) / C03 (F-02) — two ways an advisory could reach the gate and still
+// leave it without a violation. C02 (F-03) — the stdout of a killed attempt was
+// taken as if the child had exited normally. The first assertion of C01, C02
+// and C03 is the red control: it fails on the unmodified gate, and the positive
+// controls that follow must keep passing. The full-gate registration pins
+// C03 and the cross-scope merge through `evaluateAuditGate`, an export the
+// unmodified gate lacks.
 describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => {
   it("C01: a trace with no advisory object is refused and still counts as a violation (NEGATIVE control)", () => {
     const moderate = { minSeverity: "moderate", allowlist: {} };
@@ -571,8 +582,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     const lostIds = reportedAdvisories(selfVia).map((advisory: { id: string }) => advisory.id);
     expect(lostIds).toEqual(["unanchored:vitest"]);
 
-    // POSITIVE: the same cycle shape with a reachable advisory object stays a
-    // valid report, and that advisory is still counted exactly once.
+    // POSITIVE: a cycle that does reach an advisory object stays a valid
+    // report, and that advisory is still counted exactly once.
     const anchored = {
       auditReportVersion: 2,
       vulnerabilities: {
@@ -622,15 +633,15 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     expect(lowThenCritical).toHaveLength(1);
     expect(lowThenCritical[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
 
-    // POSITIVE: identical duplicates still collapse to one entry, and an
-    // advisory below the floor is still ignored.
+    // POSITIVE: duplicates with the same id and severity still collapse to one
+    // entry, and an advisory below the floor is still ignored.
     const duplicates = offendingAdvisories(conflicting("high", "high"), moderate);
     expect(duplicates).toHaveLength(1);
     expect(duplicates[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "high" });
     expect(offendingAdvisories(conflicting("low", "low"), moderate)).toEqual([]);
 
     // An unrecognised severity outranks every known one, `critical` included,
-    // so it can never be hidden by another entry of the same id.
+    // so another entry of the same id can never lower it.
     const unknownOrders = [
       offendingAdvisories(conflicting("severe", "low"), moderate),
       offendingAdvisories(conflicting("low", "severe"), moderate),
@@ -665,14 +676,15 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     const killed = auditAttemptTimeoutPayload(deadlineKill, 40_000);
     expect(retryableAuditError(killed)).toMatchObject({ code: "ETIMEDOUT" });
 
-    // POSITIVE: a normal non-zero exit that wrote output is still a report, and
-    // a fault signal is still not a timeout.
+    // POSITIVE: a normal non-zero exit that wrote output is still not a
+    // timeout, and a fault signal is still not one either.
     const faultWithOutput = { code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial };
     expect(auditAttemptTimeoutPayload({ status: 1, stdout: '{"auditReportVersion":2}' }, 40_000)).toBeUndefined();
     expect(auditAttemptTimeoutPayload(faultWithOutput, 40_000)).toBeUndefined();
 
-    // The caller must never read the output of an attempt that did not exit
-    // normally: a complete report needs a child that ran to its own exit.
+    // The caller must never take the output of an attempt that did not exit
+    // normally as a report, complete bytes included: the gate trusts a report
+    // only from a child that ran to its own exit.
     const completedText = { status: 1, signal: null, stdout: '{"auditReportVersion":2}' };
     const completedBuffer = { status: 1, stdout: Buffer.from('{"auditReportVersion":2}') };
     expect(auditAttemptCompletedOutput(completedText)).toBe('{"auditReportVersion":2}');
@@ -697,6 +709,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     expect(auditAttemptCompletedOutput({ status: 1, signal: null, killed: true, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: -1, signal: null, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: null, signal: null, stdout: complete })).toBeUndefined();
+    // A missing status refuses on its own: no signal, no error code, readable output.
+    expect(auditAttemptCompletedOutput({ signal: null, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: 9, stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: "", stdout: complete })).toBeUndefined();
     expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: [complete] })).toBeUndefined();
@@ -742,7 +756,7 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
       consumerVersion: "4.0.0"
     });
     // The gate must fail for the lost advisory alone: the allowlisted entry is
-    // observed, so nothing is stale and nothing is invalid.
+    // observed and valid, so nothing is stale and nothing is invalid.
     expect(verdict.offenders).toHaveLength(1);
     expect(verdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
     expect(verdict.staleSourceAllowlist).toEqual([]);
@@ -752,7 +766,8 @@ describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => 
     expect(verdict.allowed).toEqual([]);
 
     // The same id at a lower severity in another scope must not lower the
-    // reported one: the gate keeps the highest entry across scopes too.
+    // reported one: the gate keeps the highest surviving entry across scopes
+    // too.
     const consumerAudit = validateAuditReport({
       auditReportVersion: 2,
       vulnerabilities: {

@@ -39,9 +39,10 @@
 // fence, a thematic break, a list item, a block quote or an HTML block that can interrupt a
 // paragraph ends it. A line that omits a prefix keeps every container inside the one it omitted,
 // unread. Where no paragraph is open, a complete tag on its own opens an HTML block (type 7)
-// instead of a paragraph. A raw-text tag starts a block as CommonMark §4.6 says, and also — as
-// GitHub's cmark-gfm renderer read it through the Markdown API on 2026-12-31 — at a lone `<pre/>`
-// and at a closing `</pre>`, two starts the letter does not have. Top-level behaviour is unchanged:
+// instead of a paragraph. A raw-text tag starts a block as CommonMark §4.6 says; where no paragraph
+// is open, a lone `<pre/>` and a closing `</pre>` open one too, as GitHub's cmark-gfm renderer read
+// it through the Markdown API on 2026-12-31 — two starts the letter does not have and, like a
+// type-7 tag, neither closes an open paragraph. Top-level behaviour is unchanged:
 // `opensBlockFence("    ```")` and `opensBlockFence("\t```")` stay `false`, and a top-level state
 // keeps the `{ char, runLength }` shape every existing caller and assertion already uses. Two boundaries
 // stay as they were in v4.0.0: the lifetime of an HTML block is not tracked, so a fence-shaped line
@@ -304,12 +305,13 @@ function isAsciiAlphanumeric(code: number): boolean {
 /**
  * True when `line` at `at` starts an HTML block that can interrupt a paragraph (CommonMark §4.6,
  * types 1-6). A type-7 block cannot interrupt one, so a complete tag on its own is paragraph text
- * there; where no paragraph is open, {@link startsHtmlBlockType7} reads it as the block it starts.
+ * there; where no paragraph is open, {@link startsHtmlBlockFresh} reads it as the block it starts.
  *
  * A raw-text tag (type 1) starts a block behind a space, a tab, `>` or the end of the line, as the
- * letter of §4.6 says: `<pre>x` and `<pre/> text` are read accordingly. GitHub's cmark-gfm renderer,
- * read through the Markdown API on 2026-12-31, adds two starts the letter does not have — a lone
- * `<pre/>` and a closing `</pre>` — and this function follows it there.
+ * letter of §4.6 says: `<pre>x` and `<pre/> text` are read accordingly. The two starts GitHub's
+ * cmark-gfm renderer adds — a lone `<pre/>` and a closing `</pre>`, read through the Markdown API on
+ * 2026-12-31 — do not interrupt a paragraph there, so {@link startsHtmlBlockFresh} reads them at a
+ * fresh block start only.
  */
 function startsHtmlBlock(line: string, at: number): boolean {
   const next = line.charCodeAt(at + 1);
@@ -327,16 +329,11 @@ function startsHtmlBlock(line: string, at: number): boolean {
   const endsTag = Number.isNaN(after) || after === SPACE || after === TAB || after === GREATER_THAN;
   const selfClosing = after === SLASH && line.charCodeAt(cursor + 1) === GREATER_THAN;
   const name = line.slice(nameStart, cursor).toLowerCase();
-  if (HTML_RAW_TAGS.has(name)) {
-    if (!closing) {
-      // Type 1 starts at a space, a tab, `>` or the end of the line behind the name; GitHub's renderer
-      // adds a lone `<pre/>`, and a closing `</pre>` below.
-      return endsTag || (selfClosing && skipSpacesAndTabs(line, cursor + 2) === line.length);
-    }
-    const end = skipSpacesAndTabs(line, cursor);
-    return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
-  }
-  // Type 6 takes an opening or a closing block tag.
+  // Type 1 is an OPENING raw-text tag behind a space, a tab, `>` or the end of the line. The lone
+  // `<pre/>` and the closing `</pre>` that GitHub's renderer adds start a block only where no
+  // paragraph is open ({@link startsHtmlBlockFresh}), as a type-7 tag does.
+  if (HTML_RAW_TAGS.has(name)) return !closing && endsTag;
+  // Type 6 takes an opening or a closing block tag; GitHub's renderer admits `/>` behind the name.
   return (endsTag || selfClosing) && HTML_BLOCK_TAGS.has(name);
 }
 
@@ -370,16 +367,18 @@ function isUnquotedValueStop(code: number): boolean {
 }
 
 /**
- * True when `line` at `at` is a COMPLETE open tag or closing tag followed by nothing but
- * whitespace: the start of an HTML block of type 7 (CommonMark §4.6). The raw-text tags open types
- * 1 and 6 instead. Such a block cannot interrupt a paragraph, so only a fresh block start reads
- * it: there it opens an HTML block where {@link opensParagraph} would otherwise open a paragraph,
- * and the line behind it that omits its prefixes is then no paragraph continuation.
+ * True when `line` at `at` starts an HTML block that only a fresh block start reads, because it
+ * cannot interrupt a paragraph: a COMPLETE open tag or closing tag followed by nothing but
+ * whitespace, type 7 of CommonMark §4.6 — or, as GitHub's cmark-gfm renderer read it through the
+ * Markdown API on 2026-12-31, a lone self-closing raw-text tag (`<pre/>`) or a closing raw-text tag
+ * (`</pre>`), two starts the letter does not have. There it opens an HTML block where
+ * {@link opensParagraph} would otherwise open a paragraph, and the line behind it that omits its
+ * prefixes is then no paragraph continuation.
  *
  * The scan is linear: every pass over the attributes advances the cursor past at least one
  * character, and a quoted value ends at its quote or at the end of the line.
  */
-function startsHtmlBlockType7(line: string, at: number): boolean {
+function startsHtmlBlockFresh(line: string, at: number): boolean {
   if (line.charCodeAt(at) !== LESS_THAN) return false;
   const closing = line.charCodeAt(at + 1) === SLASH;
   const nameStart = at + (closing ? 2 : 1);
@@ -391,7 +390,18 @@ function startsHtmlBlockType7(line: string, at: number): boolean {
     if (!isAsciiAlphanumeric(code) && code !== HYPHEN) break;
     cursor += 1;
   }
-  if (HTML_RAW_TAGS.has(line.slice(nameStart, cursor).toLowerCase())) return false;
+  if (HTML_RAW_TAGS.has(line.slice(nameStart, cursor).toLowerCase())) {
+    const after = line.charCodeAt(cursor);
+    if (!closing) {
+      return (
+        after === SLASH &&
+        line.charCodeAt(cursor + 1) === GREATER_THAN &&
+        skipSpacesAndTabs(line, cursor + 2) === line.length
+      );
+    }
+    const end = skipSpacesAndTabs(line, cursor);
+    return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
+  }
   if (closing) {
     const end = skipSpacesAndTabs(line, cursor);
     return line.charCodeAt(end) === GREATER_THAN && skipSpacesAndTabs(line, end + 1) === line.length;
@@ -554,14 +564,15 @@ function continuesParagraph(line: string, from: number): boolean {
  *
  * An HTML block of type 7 cannot interrupt a paragraph, so {@link startsBlock} never reads it;
  * here, at a fresh block start, a complete tag on its own opens that block instead of a paragraph
- * (CommonMark §4.6).
+ * (CommonMark §4.6), and so do the two starts GitHub's renderer adds, a lone `<pre/>` and a
+ * closing `</pre>`.
  */
 function opensParagraph(line: string, from: number): boolean {
   let probe = from;
   while (probe < line.length && line.charCodeAt(probe) === SPACE) probe += 1;
   if (probe >= line.length) return false;
   if (probe - from >= 4) return false;
-  if (startsHtmlBlockType7(line, probe)) return false;
+  if (startsHtmlBlockFresh(line, probe)) return false;
   return !startsBlock(line, probe, false);
 }
 

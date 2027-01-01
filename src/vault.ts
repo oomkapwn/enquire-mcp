@@ -20,7 +20,7 @@ import {
   removeSensitiveArtifactTemps
 } from "./sensitive-artifact.js";
 import { type RestrictedVaultPathReason, restrictedVaultPathReason, toVaultSlashPath } from "./vault-path-policy.js";
-import { compileGlobTokens, matchWildcardTokens } from "./wildcard-match.js";
+import { compileGlobTokens, foldForMatch, matchWildcardTokens } from "./wildcard-match.js";
 import { windowsRelativePathProblem } from "./windows-path.js";
 
 /** Stable reason returned when a path is outside the public vault surface. */
@@ -381,12 +381,15 @@ export interface VaultOptions {
   maxDiskCacheBytes?: number;
   /** Glob patterns matched against vault-relative paths. Excluded paths never appear in
    *  listMarkdown(), and reads/writes against them throw. Privacy filter for users who
-   *  point an LLM at a vault but want `02_Personal/**` invisible. */
+   *  point an LLM at a vault but want `02_Personal/**` invisible. Matching folds case on
+   *  both sides, so `personal/**` also hides `Personal/**` — the spelling a case-insensitive
+   *  volume resolves to the same directory. */
   excludeGlobs?: string[];
   /** Glob patterns matched against vault-relative paths. When set, ONLY paths matching
    *  one of these patterns are visible — strict allowlist mode. Complement to
    *  excludeGlobs (cyanheads OBSIDIAN_READ_PATHS pattern). If both are set, a path
-   *  must match an allow-glob AND not match any exclude-glob. */
+   *  must match an allow-glob AND not match any exclude-glob. Matching is case-sensitive:
+   *  a pattern that differs only by case admits nothing. */
   readPaths?: string[];
 }
 
@@ -527,9 +530,11 @@ export class Vault {
       );
     }
     this.excludeGlobs = Object.freeze([...cleanExcludeGlobs]);
-    this.excludeMatchers = this.excludeGlobs.map(compileGlob);
+    // GLM-02 remainder (variant A): the denylist folds case on both sides; the allowlist
+    // below keeps the strict comparison, so a mis-cased allow-glob admits nothing.
+    this.excludeMatchers = this.excludeGlobs.map((glob) => compileGlob(glob, { caseInsensitive: true }));
     this.readPaths = Object.freeze([...cleanReadPaths]);
-    this.readPathMatchers = this.readPaths.map(compileGlob);
+    this.readPathMatchers = this.readPaths.map((glob) => compileGlob(glob));
   }
 
   /** Exact `.json` path of the configured persistent cache, or `null` before default resolution. */
@@ -2098,11 +2103,13 @@ export class Vault {
     // is the LEXICAL form of the user's input. On default macOS HFS+/APFS
     // (case-insensitive) and Windows NTFS, `personal/secret.md` resolves to
     // the same physical file as `Personal/secret.md`. If the user configured
-    // `--exclude-glob "Personal/**"` (case-sensitive glob), the lexical
+    // `--exclude-glob "Personal/**"` (a case-sensitive glob at the time), the lexical
     // predicate would MISS the lowercase variant, but the actual write would
     // land in the excluded directory. The fix is to canonicalize against the
     // nearest existing parent's realpath, then re-derive the relative form,
-    // before running the exclusion check. Linux ext4/btrfs (case-sensitive)
+    // before running the exclusion check. Since GLM-02 (variant A) the denylist
+    // folds case, so the lexical predicate catches a case variant on its own and
+    // this canonicalization keeps guarding the alias spellings it cannot see. Linux ext4/btrfs (case-sensitive)
     // is unaffected; the realpath operation is a no-op there.
     const targetRelNorm = await this.canonicalRelForPrivacyCheck(abs);
     const targetExclusion = this.writeExclusionProblem(targetRelNorm, opts.rollbackRecovery === true);
@@ -3739,6 +3746,12 @@ async function walkNotePage(
  */
 export const MAX_GLOB_PATTERN_LEN = 1024;
 
+/** Options for {@link compileGlob}. */
+export interface CompileGlobOptions {
+  /** Fold case on both sides before matching (the `--exclude-glob` denylist). */
+  caseInsensitive?: boolean;
+}
+
 /**
  * Compile a minimal glob into a NON-backtracking matcher anchored against
  * vault-relative paths (forward-slash separated). Supports:
@@ -3764,23 +3777,43 @@ export const MAX_GLOB_PATTERN_LEN = 1024;
  *
  * post-4.0.0 (M4-01 / GLM-02, privacy boundary — three independent audits of `5fbbae7`):
  * BOTH sides are normalized to NFC before the comparison — the pattern before tokenizing
- * and the path inside `.test()`. A directory whose name is stored decomposed (NFD, e.g.
- * `й` as `и` + U+0306 — what macOS hands back from `fs.readdir`) never matched a composed
- * (NFC) `--exclude-glob` / `--read-paths` pattern, so `userExclusionReason` returned
- * `null` and a note the operator excluded stayed readable, listable, indexable and
- * searchable. NFC canonicalizes Unicode form only: case sensitivity and the `*` / `**` /
- * `?` semantics are unchanged, and DQL `LIKE` — the other consumer of the shared matcher —
- * is untouched because the fold lives here and not in `matchWildcardTokens`.
+ * and the path inside `.test()` — so a name stored in one canonical form matches a pattern
+ * written in the other, whatever Unicode form the filesystem returns. A byte-for-byte
+ * comparison let a note the operator excluded stay readable, listable, indexable and
+ * searchable, because `userExclusionReason` returned `null` when no pattern matched.
+ *
+ * post-4.0.0 (GLM-02 remainder, variant A — the pattern registry): `caseInsensitive` folds
+ * case on BOTH sides with `foldForMatch` (per code point, context-free) after the NFC
+ * normalization, and only the `--exclude-glob` denylist passes it. On a case-insensitive
+ * volume the filesystem resolves `personal/` and `Personal/` to the same directory, so a
+ * denylist pattern that differs only by case has to hide the note; the allowlist keeps the
+ * strict comparison, so a mis-cased `--read-paths` pattern admits nothing. The fold lives
+ * here, so DQL `LIKE` — the other consumer of the shared matcher — is untouched, and the
+ * `*` / `**` / `?` semantics are unchanged.
+ *
+ * @param glob - The `--exclude-glob` / `--read-paths` pattern as the operator supplied it.
+ * @param opts - Optional case folding; the denylist passes `{ caseInsensitive: true }`.
+ * @returns A matcher whose `.test(path)` answers for a vault-relative path.
  */
-export function compileGlob(glob: string): { test(path: string): boolean } {
+export function compileGlob(glob: string, opts?: CompileGlobOptions): { test(path: string): boolean } {
   if (glob.length > MAX_GLOB_PATTERN_LEN) {
     throw new Error(`glob pattern too long (${glob.length} > ${MAX_GLOB_PATTERN_LEN} chars).`);
   }
-  const pattern = glob.normalize("NFC");
+  let pattern = glob.normalize("NFC");
   if (pattern.length > MAX_GLOB_PATTERN_LEN) {
     throw new Error(`glob pattern too long (${pattern.length} > ${MAX_GLOB_PATTERN_LEN} chars).`);
   }
+  const foldCase = opts?.caseInsensitive === true;
+  if (foldCase) {
+    pattern = foldForMatch(pattern);
+    if (pattern.length > MAX_GLOB_PATTERN_LEN) {
+      throw new Error(`glob pattern too long after case folding (${pattern.length} > ${MAX_GLOB_PATTERN_LEN} chars).`);
+    }
+  }
   const tokens = compileGlobTokens(pattern);
+  if (foldCase) {
+    return { test: (p: string): boolean => matchWildcardTokens(tokens, foldForMatch(p.normalize("NFC"))) };
+  }
   return { test: (p: string): boolean => matchWildcardTokens(tokens, p.normalize("NFC")) };
 }
 

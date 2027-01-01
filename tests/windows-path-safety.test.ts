@@ -2013,7 +2013,10 @@ windowsDescribe("Windows hostile-filesystem contracts", () => {
     const filtered = new Vault(root, { enableWrite: true, excludeGlobs: ["Private/**"] });
     await filtered.ensureExists();
     expect((await filtered.listMarkdown()).map((entry) => entry.relPath)).not.toContain("Private/Secret.md");
-    await expect(filtered.readFile("private/secret.md")).rejects.toThrow(/excluded.*Private\/Secret\.md/);
+    // GLM-02 (variant A): the denylist folds case, so the lexical gate refuses a case
+    // variant before the canonical-path stage; the message names the caller's spelling.
+    await expect(filtered.readFile("private/secret.md")).rejects.toThrow(/denylist: private\/secret\.md/);
+    await expect(filtered.readFile("Private/Secret.md")).rejects.toThrow(/denylist: Private\/Secret\.md/);
     await expect(filtered.writeNote("private/new.md", "blocked")).rejects.toThrow(/excluded/);
     expect(await fs.stat(path.join(root, "Private", "new.md")).catch(() => null)).toBeNull();
   });

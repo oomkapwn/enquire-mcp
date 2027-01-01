@@ -455,7 +455,7 @@ function matchLinks(text: string, embed: boolean, budget: ParserBudget, sourceOf
  * `/g` instance across modules is lastIndex-safe.
  *
  * v3.11.0-rc.10 (M1, external audit) — callers NFC-normalize the text BEFORE matching
- * (see {@link extractInlineTags}) so a macOS-APFS NFD `#café` (`e` + U+0301) composes
+ * (see {@link extractInlineTags}) so an NFD `#café` (`e` + U+0301) composes
  * to `é` (`\p{L}`) instead of truncating at the mark. NFC does not recover a combining
  * mark that has no canonical composition (`q` + U+0308 stays two code points). The
  * continuation class therefore includes `\p{M}` so those marks stay in the capture.
@@ -480,7 +480,7 @@ export function extractInlineTags(text: string, limits?: ParserLimits): string[]
 function extractInlineTagsWithBudget(text: string, budget: ParserBudget): string[] {
   const found = new Set<string>();
   // v3.11.0-rc.10 (M1) — NFC-normalize the BODY before matching so an NFD inline
-  // tag (`#café` = `cafe`+U+0301 on macOS APFS) composes to `café`. Marks with no
+  // tag (`#café` = `cafe`+U+0301 as a filesystem can store it) composes to `café`. Marks with no
   // canonical composition stay in the capture via `\p{M}` on INLINE_TAG_RE.
   for (const m of text.normalize("NFC").matchAll(INLINE_TAG_RE)) {
     // nfc() is now belt-and-suspenders (the input is already NFC); kept so a future

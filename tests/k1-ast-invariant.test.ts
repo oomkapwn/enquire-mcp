@@ -151,7 +151,7 @@ const PRODUCTION_FILE_PINS: Readonly<Record<string, ProductionFilePin>> = {
       "../embeddings.js|resolveStoredEmbeddingConfiguration|resolveStoredEmbeddingConfiguration"
     ],
     k1Opens: 1,
-    sha256: "e396194c5a49e1fd37a8e2d2e5c145a373636adf54893b4742ba317b9db47f43"
+    sha256: "0aab955e1d36d80d74e7d134e8f7d15f95bdc40096de2e76d4fd7b2ca4c0bcbe"
   }
 };
 

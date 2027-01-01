@@ -495,7 +495,7 @@ views:
 
   it("resolves an accented path across NFC/NFD forms — path/file.path startsWith+contains (rc.73 round-3 re-sweep)", async () => {
     // v3.10.0-rc.73 (post-rc.70 re-sweep, NFC sibling of rc.69): the on-disk folder is NFD (as
-    // macOS APFS returns it); the user types the NFC literal in the `.base` filter. Pre-rc.73,
+    // a filesystem can return it); the user types the NFC literal in the `.base` filter. Pre-rc.73,
     // ctx.path was raw NFD and the literal raw NFC, so `path startsWith "Café/"` returned ZERO
     // matches. The `file.name ==` twin was folded in rc.46/rc.69; this path/file.path branch was
     // the missed sibling. Both operands now NFC-normalize (NFC-only — path is case-sensitive).

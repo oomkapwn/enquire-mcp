@@ -154,7 +154,7 @@ describe("runDql", () => {
   });
 
   it("matches an accented note name across NFC/NFD forms — WHERE file.name (rc.69 round-3 re-sweep)", async () => {
-    // The on-disk basename is NFD (as macOS APFS returns it); the user types the NFC literal.
+    // The on-disk basename is NFD (as a filesystem can return it); the user types the NFC literal.
     // Pre-rc.69, file.name = stripMd(basename) was raw NFD and the literal raw NFC, so
     // `file.name = "Café"` returned ZERO rows. Now both sides NFC-normalize. (bases.ts's
     // `file.name ==` twin was folded in rc.46; this DQL sink was the missed sibling.)

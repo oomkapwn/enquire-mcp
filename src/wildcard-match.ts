@@ -28,7 +28,11 @@ export type WildcardToken =
   | { kind: "question" }; // exactly one NON-`/` char (glob `?`)
 
 export interface MatchOpts {
-  /** Fold case before comparing literals (LIKE is case-insensitive; glob is not). */
+  /**
+   * Fold case before comparing literals (DQL `LIKE` is case-insensitive). The glob path
+   * never folds here: `compileGlob` folds both sides itself for the `--exclude-glob`
+   * denylist and then calls this matcher without this option.
+   */
   caseInsensitive?: boolean;
 }
 
@@ -52,8 +56,10 @@ export interface MatchOpts {
  * a deliberate, accepted trade-off: those characters are vanishingly rare in real vaults, and a
  * custom Unicode-canonical folder is its own bug surface; it is pinned by the case-fold-contract
  * test in `tests/wildcard-match.test.ts` (which also proves the divergence is real via a
- * NEGATIVE control against the old regex). The glob path ({@link compileGlob}) is case-SENSITIVE
- * and never folds, so the privacy filter is byte-faithful to the pre-rc.71 behavior.
+ * NEGATIVE control against the old regex). This matcher stays case-SENSITIVE on the glob path:
+ * the `--exclude-glob` denylist folds case inside {@link compileGlob} before it calls this
+ * matcher, so DQL `LIKE` is unchanged and the `--read-paths` allowlist keeps the
+ * byte-faithful pre-rc.71 comparison.
  */
 export function matchWildcardTokens(tokens: readonly WildcardToken[], value: string, opts?: MatchOpts): boolean {
   const ci = opts?.caseInsensitive === true;

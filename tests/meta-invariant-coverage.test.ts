@@ -322,7 +322,7 @@ const EXPECTED_REPOSITORY_MUTATION_HELPER_CALL_ENTRIES = [
   ],
   [
     "k1-ast-invariant.test.ts",
-    { count: 4, sha256: "158ed47c7658f2eaf0315efac7625c9e7bd7781235717bb395db0a75c5115353" }
+    { count: 4, sha256: "98752571fe8567045736769580e2147f8933e311eb2f5a59c7bf6c14ac4bad78" }
   ],
   [
     "k1-class-invariant.test.ts",
@@ -1034,8 +1034,8 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
   ["K-1 statement semicolon normalization", "9bb382eb2d071464957b3c6cec271cb2a843dfeeabd9225c92e4497597d839ef"],
   ["K-1 block-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
   ["K-1 line-comment stripping", "693d87a3a5e80b88156a062d2935aa3e9e278aad769fd947ec897caffcbb4fdc"],
-  ["K-1 module-extension normalization", "668ea6317743600b90dc03ec43b892281b45183c38c11f74cf118c32f578c1ef"],
-  ["K-1 source-path separator normalization", "b53a6e5e6e9a50bdeafc468ad652f0dd18ddec901b03e7ecc0fb814f5da4166d"],
+  ["K-1 module-extension normalization", "1255c7b2e5be7718b5b72e4402efe3865aa61299d92e18a91e07dc45a01d8610"],
+  ["K-1 source-path separator normalization", "363ac1d84e401f18aaca0cb289288f540801545303eef1f0cc0f7a3ed8424a11"],
   ["line-terminator block-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["line-terminator line-comment stripping", "61bbbea7aac48eafa3a24d78998eb49e81a6e7911953f3c25ead27692923a80d"],
   ["ReDoS source-path separator normalization", "1b31e3478ce12f357ad0de08f669cdd462aef1c92b5e40ea2b7252bf483dc9bd"],

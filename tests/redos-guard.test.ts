@@ -154,6 +154,21 @@ describe("isCatastrophicRegex — safe patterns are NOT flagged (POSITIVE contro
   }
 });
 
+describe("isCatastrophicRegex — the three audited detector gaps (M4-02…M4-04)", () => {
+  // Red controls against the unmodified detector: each fails for its own defect
+  // and passes only when that defect is closed. They call the exported guard the
+  // tool itself calls, so they exercise the public surface, not a helper.
+  it("M4-02 flags an adjacent overlapping run on a char the probe alphabet missed (q*q*$)", () => {
+    expect(isCatastrophicRegex("q*q*$")).toBe(true);
+  });
+  it("M4-03 flags branches the sink's /i canonicalization folds together ((ς|σ)+$)", () => {
+    expect(isCatastrophicRegex("(ς|σ)+$")).toBe(true);
+  });
+  it("M4-04 flags an overlapping run whose absorber tail can still fail (\\w*\\w*.+b$)", () => {
+    expect(isCatastrophicRegex("\\w*\\w*.+b$")).toBe(true);
+  });
+});
+
 describe("readUnboundedQuantifier", () => {
   it("recognizes * and + as unbounded (length 1)", () => {
     expect(readUnboundedQuantifier("*", 0)).toEqual({ unbounded: true, length: 1 });

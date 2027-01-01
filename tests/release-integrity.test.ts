@@ -15161,10 +15161,10 @@ done`;
         replaceExactly(
           ci,
           "      - name: CLI smoke — the bin runs inside the image\n" +
-            "        # The assertion runs on the runner: the module reads the captured",
+            "        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under",
           "      - name: CLI smoke — the bin runs inside the image\n" +
             "        continue-on-error: true\n" +
-            "        # The assertion runs on the runner: the module reads the captured"
+            "        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under"
         ),
         pkg.engines?.node
       )

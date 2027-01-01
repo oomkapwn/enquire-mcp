@@ -32,7 +32,7 @@ jobs:
         run: |
           set -u
           manifest=.github/trusted-vitest-bootstrap.sha256
-          expected_manifest_sha=b622c450bd959c146367258809c25070ef1f322b0c36becc9a046b301f17348f
+          expected_manifest_sha=a9d87cee9cf281d24b5d79ccdf67bbbadc43623f4e4c97b34c66c76a1e9fcc1d
           expected_path_sha=5581eea048d9360a3fff43c79e1d55d40492a082ee468ee74c3738f60c2f82f9
           workflow=.github/workflows/ci.yml
           [[ -d .github && ! -L .github ]]
@@ -963,9 +963,11 @@ jobs:
       - name: Build the introspection image
         run: docker build -t enquire-mcp:ci .
       - name: CLI smoke — the bin runs inside the image
-        # The assertion runs on the runner: the module reads the captured
-        # `--help` on stdin and requires the `serve` command entry itself, so
-        # the word "server" in the program description cannot satisfy it.
+        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under
+        # the runner's `bash -e`, would abort the step even on a successful match —
+        # the reason the substring probe this step used to run was written that way.
+        # That probe is gone: the captured output now goes through the assertion
+        # module on the runner, which reads the command entry and the JSON-RPC answer.
         env:
           BASH_ENV: ""
         shell: bash

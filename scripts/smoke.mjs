@@ -410,11 +410,7 @@ try {
     stats.result.content[0].text.slice(0, 200)
   );
   if (strict) {
-    check(
-      "stats counts at least one note",
-      statsParsed.total_notes > 0,
-      `total_notes=${statsParsed.total_notes}`
-    );
+    check("stats counts at least one note", statsParsed.total_notes > 0, `total_notes=${statsParsed.total_notes}`);
     check("stats counts at least one tag", statsParsed.total_tags > 0, `total_tags=${statsParsed.total_tags}`);
     checkNonEmpty("stats lists at least one tag", statsParsed.top_tags, `top_tags=${statsParsed.top_tags?.length}`);
   }

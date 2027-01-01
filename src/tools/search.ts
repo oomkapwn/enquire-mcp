@@ -2559,7 +2559,7 @@ export type FrontmatterFilterValue = FrontmatterFilterScalar | FrontmatterFilter
 function frontmatterScalarEq(a: unknown, b: FrontmatterFilterScalar): boolean {
   // v3.11.0-rc.9 (audit re-verify sibling of rc.8 DQL nfcLower) — NFC-fold both
   // operands so an NFC `filter_frontmatter` value matches an NFD-on-disk value
-  // (macOS); case-insensitive matches the prior `.toLowerCase()` contract.
+  // (a note can hold either form); case-insensitive matches the prior `.toLowerCase()` contract.
   if (typeof b === "string") return typeof a === "string" && nfcLower(a.trim()) === nfcLower(b.trim());
   return a === b; // number / boolean — strict
 }
@@ -3140,8 +3140,8 @@ async function searchHybridPass(
           // Normalize both forms so the membership test catches either.
           // v3.10.0-rc.66 (round-3 audit) — fold through foldName (NFC + case-fold), the same
           // canonical key the other 14 rc.46 name-comparison sites + findBestMatch use. Without
-          // it, a wikilink target (NFC, user-authored) never matched a candidate path (NFD on
-          // macOS APFS), so an accented note silently lost its graph-boost in-degree tie-break.
+          // it, a wikilink target (NFC, user-authored) never matched a candidate path (NFD, as a
+          // filesystem can return it), so an accented note silently lost its graph-boost in-degree tie-break.
           // This was the one name-comparison site the rc.46 sweep missed (it used `stripMd`
           // WITHOUT `.toLowerCase()`, so the name-fold detector's signature didn't catch it).
           targets.add(foldName(wl.target));

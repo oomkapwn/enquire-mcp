@@ -994,22 +994,53 @@ export interface RunDoctorOptions {
   readPaths?: string[];
 }
 
+/** Why a pattern that matches no markdown note is reported. */
+const NO_MARKDOWN_MATCH_REASON = "no markdown note matches; check the pattern for a typo or a glob-syntax mistake";
+
+/** Why a pattern that cannot match a markdown note at all is reported (M4-28 / E2-22). */
+const NON_MARKDOWN_ONLY_REASON = "no markdown note can match this pattern; it ends in a non-markdown extension";
+
+/** Why an allowlist pattern whose every matching note is excluded is reported (M4-29). */
+const FULLY_EXCLUDED_REASON =
+  "every matching markdown note is excluded by --exclude-glob, so this pattern admits no markdown note";
+
+/**
+ * True when the anchored glob can never match a markdown note (M4-28 / E2-22): the match
+ * consumes the whole path, and the unfiltered inventory only admits `.md` files, so a
+ * pattern that ends in a different literal extension cannot match one.
+ */
+function patternCannotMatchMarkdownNote(pattern: string): boolean {
+  const match = /\.([A-Za-z0-9]+)$/.exec(pattern);
+  const extension = match?.[1];
+  return extension !== undefined && extension.toLowerCase() !== "md";
+}
+
 /**
  * Report whether every configured privacy pattern matches at least one markdown note.
  *
  * post-4.0.0 (M4-01 / GLM-02) — a privacy pattern that matches nothing excludes nothing
- * (`--exclude-glob`) or admits nothing (`--read-paths`), and the usual causes are a typo,
- * a case difference or a Unicode-form mismatch. The check enumerates the vault WITHOUT
- * the user filters — a second {@link Vault} instance, so the hidden/reserved path policy
- * still applies — and tests each configured pattern with the same {@link compileGlob}
- * matcher the runtime uses. It is advisory: it never changes `ready`, and it is not
- * emitted at all when no privacy filter is configured.
+ * (`--exclude-glob`) or admits no markdown note (`--read-paths`), and the usual causes are
+ * a typo or a glob-syntax mistake. The check enumerates the vault WITHOUT the user filters — a
+ * second {@link Vault} instance, so the hidden/reserved path policy still applies — and
+ * tests each configured pattern with the same {@link compileGlob} matcher the runtime
+ * uses: the denylist folds case, the allowlist does not.
+ *
+ * GLM-02 remainder (variant A) / G-23 / D-12 / D-13 / D-14 / M4-28 / M4-29 — the
+ * diagnostics follow the registry instead of describing the pre-#708 behaviour. A pattern
+ * that ends in a non-markdown literal extension is reported as ending in a non-markdown
+ * extension, while a pattern that could match a note and matches none is reported as a
+ * possible typo or glob-syntax mistake; an allowlist pattern whose every matching markdown
+ * note is excluded by the denylist is reported too, because it admits no markdown note; the
+ * hint no longer names a Unicode-form mismatch (both sides are NFC-normalized) and no longer
+ * prescribes the listing envelope when the unfiltered inventory cannot be completed. It is
+ * advisory: it never changes `ready`, and it is not emitted at all when no privacy filter is
+ * configured, when the filter configuration is invalid, or when the vault cannot be read.
  *
  * @param vaultRoot - Vault path exactly as the caller supplied it.
- * @param excludeGlobs - Configured `--exclude-glob` denylist patterns.
- * @param readPaths - Configured `--read-paths` allowlist patterns.
- * @returns One advisory check: `ok`, `warn` naming the patterns that match no note, or
- *   `unverified` when the unfiltered inventory does not fit the bounded listing envelope.
+ * @param excludeGlobs - `--exclude-glob` denylist patterns the {@link Vault} applies.
+ * @param readPaths - `--read-paths` allowlist patterns the {@link Vault} applies.
+ * @returns One advisory check: `ok`, `warn` naming the patterns that leave no visible note,
+ *   or `unverified` when the unfiltered inventory cannot be enumerated.
  */
 async function privacyPatternCoverageCheck(
   vaultRoot: string,
@@ -1031,20 +1062,29 @@ async function privacyPatternCoverageCheck(
       label,
       status: "unverified",
       required: false,
-      detail: `pattern coverage could not be verified against the unfiltered markdown inventory: ${msg}`,
-      hint: "Re-run doctor once the vault inventory fits the bounded listing envelope"
+      detail: `pattern coverage could not be verified: ${msg}`,
+      hint: "Resolve the failure named in the detail and re-run doctor; coverage stays unverified until then"
     };
   }
+  const denyMatchers = excludeGlobs.map((pattern) => compileGlob(pattern, { caseInsensitive: true }));
   const unmatched: string[] = [];
   for (const [flag, patterns] of [
     ["--exclude-glob", excludeGlobs],
     ["--read-paths", readPaths]
   ] as const) {
+    const isAllowlist = flag === "--read-paths";
     for (const pattern of patterns) {
-      if (pattern.trim().length === 0) continue;
-      const matcher = compileGlob(pattern);
-      if (!notePaths.some((notePath) => matcher.test(notePath))) {
-        unmatched.push(`${flag} ${JSON.stringify(pattern)}`);
+      const matcher = isAllowlist ? compileGlob(pattern) : compileGlob(pattern, { caseInsensitive: true });
+      const matching = notePaths.filter((notePath) => matcher.test(notePath));
+      if (matching.length === 0) {
+        const onlyNonMarkdown = patternCannotMatchMarkdownNote(pattern);
+        const reason = onlyNonMarkdown ? NON_MARKDOWN_ONLY_REASON : NO_MARKDOWN_MATCH_REASON;
+        unmatched.push(`${flag} ${JSON.stringify(pattern)} (${reason})`);
+        continue;
+      }
+      const denied = matching.filter((notePath) => denyMatchers.some((deny) => deny.test(notePath)));
+      if (isAllowlist && denied.length === matching.length) {
+        unmatched.push(`${flag} ${JSON.stringify(pattern)} (${FULLY_EXCLUDED_REASON})`);
       }
     }
   }
@@ -1054,7 +1094,7 @@ async function privacyPatternCoverageCheck(
       label,
       status: "ok",
       required: false,
-      detail: `every configured privacy pattern matches at least one of ${notePaths.length} markdown note(s)`
+      detail: `every configured privacy pattern matches at least one of ${notePaths.length} markdown note(s), and every --read-paths pattern still admits a markdown note`
     };
   }
   return {
@@ -1062,8 +1102,8 @@ async function privacyPatternCoverageCheck(
     label,
     status: "warn",
     required: false,
-    detail: `no markdown note matches: ${unmatched.join(", ")}`,
-    hint: "Check it for a typo, a case difference or a Unicode-form mismatch (NFC vs NFD)"
+    detail: `unmatched patterns: ${unmatched.join(", ")}`,
+    hint: "Each reason names what to check; a case difference only affects --read-paths."
   };
 }
 
@@ -1129,7 +1169,7 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorResult> {
       label: "Privacy filter active",
       status: "ok",
       required: true,
-      detail: `${opts.excludeGlobs?.length ?? 0} exclude-glob denylist · ${opts.readPaths?.length ?? 0} read-path allowlist pattern(s)`
+      detail: `${vault.excludeGlobs.length} exclude-glob denylist · ${vault.readPaths.length} read-path allowlist pattern(s)`
     });
   }
   const renderRepairHint = (
@@ -1144,8 +1184,8 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorResult> {
       vault.root,
       ...(fileOverride !== undefined ? [fileFlag, path.resolve(fileOverride)] : []),
       ...buildPrivacyArgs({
-        ...(opts.excludeGlobs ? { excludeGlobs: opts.excludeGlobs } : {}),
-        ...(opts.readPaths ? { readPaths: opts.readPaths } : {})
+        ...(vault.excludeGlobs.length > 0 ? { excludeGlobs: [...vault.excludeGlobs] } : {}),
+        ...(vault.readPaths.length > 0 ? { readPaths: [...vault.readPaths] } : {})
       })
     ];
     return `${repairPrefix} ${args.map((arg) => shellQuote(arg, opts.repairCommandPlatform)).join(" ")}`;
@@ -1185,9 +1225,10 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorResult> {
   // post-4.0.0 (M4-01 / GLM-02) — advisory coverage check for privacy patterns that match
   // no note. It runs only for a valid, active filter configuration on a readable vault: an
   // invalid configuration already produced the `privacy` error above, and this check must
-  // not enumerate vault content in that case.
+  // not enumerate vault content in that case. It receives the patterns the Vault actually
+  // applies, so a whitespace-only entry is neither counted nor tested (D-13).
   if (privacyActive && privacyConfigValid && vaultExists) {
-    checks.push(await privacyPatternCoverageCheck(opts.vault, opts.excludeGlobs ?? [], opts.readPaths ?? []));
+    checks.push(await privacyPatternCoverageCheck(opts.vault, vault.excludeGlobs, vault.readPaths));
   }
 
   // Every serve path checks the default embedding database even when the

@@ -287,7 +287,7 @@ function parsePredicate(raw: string): Predicate {
 function parseValue(raw: string): string | number | boolean | null {
   // v3.10.0-rc.69 (round-3 re-sweep, NFC) — NFC-normalize string literals so a predicate value
   // (user-authored, NFC) matches a `file.name`/`file.path` projection that is filesystem-derived
-  // (NFD on macOS APFS). Without this, `WHERE file.name = "Café"` silently returned zero rows for
+  // (NFD, as a filesystem can return it). Without this, `WHERE file.name = "Café"` silently returned zero rows for
   // an accented note. The comparators handle CASE (looseEq/contains lowercase, `like` uses `iu`),
   // so only Unicode form needs normalizing here — matching the projection's `.normalize("NFC")`.
   const strMatch = /^"([^"]*)"$/.exec(raw);
@@ -680,7 +680,7 @@ function resolveField(
 ): unknown {
   switch (field) {
     // v3.10.0-rc.69 (round-3 re-sweep, NFC) — NFC-normalize the filesystem-derived name/path
-    // (NFD on macOS APFS) so it compares equal to a NFC predicate literal (see parseValue). The
+    // (NFD, as a filesystem can return it) so it compares equal to a NFC predicate literal (see parseValue). The
     // bases.ts `file.name ==` twin was folded in rc.46; this DQL sink was the missed sibling.
     case "file.name":
       return stripMd(entry.basename).normalize("NFC");

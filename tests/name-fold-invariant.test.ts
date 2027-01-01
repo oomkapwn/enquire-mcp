@@ -5,7 +5,7 @@
 // bug live in 14 name-comparison sites across 5 files (communities.ts graph,
 // vault.ts findByTitle/findAllByTitle, bases.ts linksTo + file.name==,
 // tools/meta.ts lint_vault_wiki titleSet, tools/search.ts title 3-grams,
-// tools/write.ts suggestSimilar). The bug: macOS APFS returns filenames in NFD
+// tools/write.ts suggestSimilar). The bug: a filesystem can return filenames in NFD
 // while wikilinks/titles are usually NFC, so the cafe-with-acute name in NFC form
 // !== the same name in NFD form even after `.toLowerCase()` — accented names
 // silently fail to resolve.
@@ -102,7 +102,7 @@ describe("name-fold — foldName Unicode correctness (rc.46)", () => {
   // Built with explicit \u escapes so the bytes are deterministic regardless of
   // how this file is saved/normalized on disk. The name is "cafe" + acute accent.
   const nfc = `caf${String.fromCodePoint(0xe9)}`; // precomposed e-acute (U+00E9), NFC
-  const nfd = `cafe${String.fromCodePoint(0x301)}`; // e + combining acute (U+0301), NFD (macOS APFS)
+  const nfd = `cafe${String.fromCodePoint(0x301)}`; // e + combining acute (U+0301), NFD (as a filesystem can store it)
 
   it("folds NFC and NFD forms of the same accented name to one key (POSITIVE)", () => {
     expect(nfc).not.toBe(nfd); // raw strings differ
@@ -147,8 +147,8 @@ describe("name-fold inventory invariant (rc.46)", () => {
   // v3.10.0-rc.66 (round-3 audit) — the graph-boost in-degree membership test in searchHybrid was
   // the ONE name-comparison site the rc.46 detector couldn't catch: it used `stripMd(wl.target)`
   // WITHOUT `.toLowerCase()` (a case-SENSITIVE raw compare), so the strip+lowercase signature
-  // never matched it, yet it still mis-resolved accented names (NFC wikilink vs NFD candidate path
-  // on macOS). Now folded through `foldName`. Pin that specific block (separate assertion, mirrors
+  // never matched it, yet it still mis-resolved accented names (NFC wikilink vs an NFD candidate path,
+  // as a filesystem can return it). Now folded through `foldName`. Pin that specific block (separate assertion, mirrors
   // the resource-bound queryBase/buildWikilinkGraph pattern) so a regression dropping the fold
   // there fails CI even though the generic detector's signature doesn't reach it.
   it("searchHybrid graph-boost folds wikilink targets + candidate keys through foldName (rc.66)", () => {
@@ -210,7 +210,7 @@ describe("M1 — tag PRODUCER recovers NFD / accented / non-Latin tags (rc.10, e
   // The rc.9 consumer-side foldTag/nfc could not recover a combining mark the
   // EXTRACTION regex never captured. rc.10 NFC-normalizes the body before matching.
   const nfc4 = `caf${String.fromCodePoint(0xe9)}`; // precomposed é (NFC)
-  const nfd4 = `cafe${String.fromCodePoint(0x301)}`; // e + combining acute (NFD on macOS APFS)
+  const nfd4 = `cafe${String.fromCodePoint(0x301)}`; // e + combining acute (NFD, as a filesystem can store it)
 
   it("extractInlineTags recovers an NFD inline tag instead of truncating at the mark (POSITIVE — the bug)", () => {
     expect(nfc4).not.toBe(nfd4);
@@ -247,7 +247,7 @@ describe("M1 — tag PRODUCER recovers NFD / accented / non-Latin tags (rc.10, e
 
 describe("H1 — frontmatter KEY lookup is case/NFC-insensitive (rc.10, external audit)", () => {
   const nfc4 = `Caf${String.fromCodePoint(0xe9)}`; // NFC key
-  const nfd4 = `Cafe${String.fromCodePoint(0x301)}`; // NFD key (macOS)
+  const nfd4 = `Cafe${String.fromCodePoint(0x301)}`; // NFD key (as a filesystem can store it)
 
   it("lookupFoldedKey resolves a case-different filter key (POSITIVE)", () => {
     expect(lookupFoldedKey({ status: "active" }, "Status")).toEqual({ present: true, value: "active" });

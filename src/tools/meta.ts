@@ -3057,8 +3057,8 @@ const entryIndexCache = new WeakMap<FileEntry[], EntryIndex>();
  * v3.10.0-rc.43 (G1) — canonical lookup key for wikilink/find_path resolution:
  * strip `.md`, Unicode-normalize to NFC, then case-fold. Both the index keys (built
  * here) and every query (in findBestMatch) MUST go through this, otherwise a `[[café]]`
- * link typed NFC never resolves to a `café.md` file whose name the OS returns in NFD
- * (macOS APFS returns NFD) — `"café"` (NFC) !== `"café"` (NFD) even after toLowerCase().
+ * link typed NFC never resolves to a `café.md` file whose name the filesystem returns in
+ * the decomposed (NFD) form — `"café"` (NFC) !== `"café"` (NFD) even after toLowerCase().
  * @internal
  */
 function foldKey(s: string): string {

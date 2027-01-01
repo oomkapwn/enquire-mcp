@@ -1,5 +1,5 @@
 // v3.10.0-rc.43 (G1) — findBestMatch (the wikilink / find_path resolver) must match
-// across Unicode normalization forms. macOS APFS returns filenames in NFD (decomposed),
+// across Unicode normalization forms. A filesystem can return filenames in NFD (decomposed),
 // while a `[[café]]` link an agent types is typically NFC (composed); `"café"` (NFC) !==
 // `"café"` (NFD) even after toLowerCase(), so without NFC-folding the link silently fails
 // to resolve. foldKey() now normalizes both index keys and queries to NFC. POSITIVE +
@@ -20,7 +20,7 @@ const NFC = "café"; // "café" — single composed é (U+00E9)
 const NFD = "café"; // "café" — e + combining acute (U+0065 U+0301)
 
 describe("findBestMatch — Unicode NFC/NFD normalization (rc.43 G1)", () => {
-  it("resolves an NFC wikilink target to an NFD-named file (POSITIVE — the macOS case)", () => {
+  it("resolves an NFC wikilink target to an NFD-named file (POSITIVE — the NFD-on-disk case)", () => {
     expect(NFC).not.toBe(NFD); // sanity: the two byte sequences genuinely differ
     const m = find([entry(`${NFD}.md`)], NFC);
     expect(m?.relPath).toBe(`${NFD}.md`);

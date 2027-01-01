@@ -8,11 +8,11 @@
  * linksTo/`file.name ==`, `tools/meta.ts` lint_vault_wiki titleSet,
  * `tools/search.ts` title 3-grams, `tools/write.ts` suggestSimilar).
  *
- * The bug: macOS APFS returns filenames decomposed (NFD), while wikilinks /
+ * The bug: a filesystem can hand back a decomposed (NFD) name, while wikilinks /
  * user-typed titles / editors usually produce composed (NFC). `"café"` (NFC,
  * `café`) !== `"café"` (NFD, `café`) even after `.toLowerCase()`,
- * so any name match or name-keyed Map silently fails to resolve accented names
- * on macOS. The fix is to Unicode-normalize to a single canonical form (NFC)
+ * so any name match or name-keyed Map silently fails to resolve the same name
+ * in the other spelling. The fix is to Unicode-normalize to a single canonical form (NFC)
  * BEFORE case-folding, on BOTH sides of every comparison.
  *
  * EVERY name comparison or name-keyed Map/Set MUST route its keys through this
@@ -38,7 +38,7 @@ export function foldName(name: string): string {
  * leading `#`(s) first, then applies {@link foldName}. Tags are a user-authored
  * Unicode identity surface (Obsidian permits Unicode letters in tags), so the
  * SAME canonical-key discipline as note names applies: a `#café` tag stored NFD
- * (macOS) must match an NFC `café` query and dedupe against an NFC frontmatter
+ * (as an editor can store it) must match an NFC `café` query and dedupe against an NFC frontmatter
  * `tags: [café]`. v3.11.0-rc.9 — the NFC class's tag sibling (the rc.46 name
  * sweep + its invariant covered note names, never the parallel tag surface;
  * confirmed by an external re-audit as L-TAG-1, with ~13 unfolded tag sites).

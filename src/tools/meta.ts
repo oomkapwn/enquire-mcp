@@ -974,23 +974,42 @@ function splitTopLevelAlternation(body: string): string[] {
   return branches;
 }
 
+const foldMatcherCache = new Map<string, RegExp>();
 /**
- * Fold a character for overlap comparison the way the sink does.
- * `obsidian_open_questions` always compiles the pattern case-INSENSITIVELY
- * (`new RegExp(pattern, "i")`, no `u` flag), so two chars match the same input
- * exactly when ECMA-262 `Canonicalize` maps them to the same char: the UPPERCASE
- * mapping, kept only when it is a single code unit and does not move a non-ASCII
- * char into ASCII. `a` and `A` fold together, and so do the pairs `toLowerCase`
- * leaves apart — `ς`/`σ` (both `Σ`), `ͅ`/`ι` (both `Ι`) — which a `toLowerCase`
- * fold read as a disjoint alternation.
- * @internal v3.9.0-rc.24 — rc.21 compared case-sensitively, missing `(a|A)+`.
- * M4-03 — `toLowerCase` disagreed with the sink's uppercase canonicalization.
+ * One anchored, case-insensitive matcher for a single leading char, built from
+ * `\uXXXX` escapes so no char can change the meaning of the wrapper. Cached: the
+ * same few chars come back in every alternation.
+ * @internal M4-03 helper for {@link charsFoldTogether}.
  */
-function foldCase(ch: string): string {
-  const upper = ch.toUpperCase();
-  if (upper.length !== 1) return ch; // a multi-code-unit uppercase (`ß` → `SS`) is not a canonical form
-  if (ch.charCodeAt(0) >= 0x80 && upper.charCodeAt(0) < 0x80) return ch; // `ſ` stays itself without the `u` flag
-  return upper;
+function foldMatcher(ch: string): RegExp {
+  let re = foldMatcherCache.get(ch);
+  if (re === undefined) {
+    let source = "";
+    for (let i = 0; i < ch.length; i++) source += `\\u${ch.charCodeAt(i).toString(16).padStart(4, "0")}`;
+    re = new RegExp(`^(?:${source})$`, "i");
+    if (foldMatcherCache.size >= 512) foldMatcherCache.clear();
+    foldMatcherCache.set(ch, re);
+  }
+  return re;
+}
+
+/**
+ * True if two leading chars of two alternation branches must be treated as
+ * matching the SAME text, which makes the branches ambiguous under an unbounded
+ * quantifier. `obsidian_open_questions` compiles the pattern case-INSENSITIVELY
+ * (`new RegExp(pattern, "i")`, no `u` flag), so the first term is the sink's own
+ * decision: the engine is asked whether `^(?:a)$` with the `i` flag matches `b`.
+ * A hand-rolled fold is not enough — `toLowerCase` left `ς`/`σ` and `ͅ`/`ι`
+ * apart, and an uppercase fold can disagree with V8 for the chars whose simple
+ * and full case mappings differ (`ὐ`/`Ὑ`). The second term is the previous
+ * `toLowerCase` fold, kept as a FLOOR so the guard never accepts a pattern it
+ * refused before: its false positives (`\u212B`/`å`, `ẞ`/`ß` — joined by
+ * `toLowerCase`, apart for the sink) stay refused.
+ * @internal v3.9.0-rc.24 — rc.21 compared case-sensitively, missing `(a|A)+`.
+ * M4-03 — `toLowerCase` disagreed with the sink; the engine now decides.
+ */
+function charsFoldTogether(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase() || foldMatcher(a).test(b);
 }
 
 /**
@@ -1183,15 +1202,18 @@ function branchIsNullable(branch: string): boolean {
  *  - `{ kind: "nullable" }` — the branch can match empty (every atom optional);
  *  - `{ kind: "any" }` — the leading set is broad/unknown (`.`, a `[class]`, a
  *    class shorthand, a nested group, or an unresolved escape can start it);
- *  - `{ kind: "set", chars }` — the exact (case-folded) chars the branch can
- *    START with.
+ *  - `{ kind: "set", chars }` — the exact chars the branch can START with
+ *    (unfolded: whether two of them match the same text is {@link charsFoldTogether}'s
+ *    question, not a key lookup).
  *
  * Returning a SET (not a single token) keeps the ambiguity check PRECISE when a
  * branch has an OPTIONAL leading atom: `a?b` can start with `a` OR `b`, so its
  * set is `{a,b}`. The single-token approximation (rc.21–rc.24) either dropped
  * the `b` (UNDER-flag → the C-1 ReDoS `(a?b|b)+`) or collapsed to ANY (OVER-flag
  * → disjoint alternations like `(a?b|c)+` falsely rejected). Still a sound
- * OVER-approximation: broad atoms widen to ANY, so it never under-flags.
+ * OVER-approximation: every atom it cannot read as one char (`.`, a class, a
+ * group, a class shorthand, an unresolved or `\u{…}` escape) widens to ANY, so
+ * it never under-flags.
  * @internal v3.9.0-rc.25 — replaces the single-token `leadingAtomToken`.
  */
 type LeadingSet = { kind: "nullable" } | { kind: "any" } | { kind: "set"; chars: Set<string> };
@@ -1210,9 +1232,10 @@ function leadingAtomSet(branch: string): LeadingSet {
       const n = branch[i + 1];
       if (n === undefined) return { kind: "any" };
       if (/[dDwWsSbBpP]/.test(n)) return { kind: "any" }; // class shorthand → broad
+      if (n === "u" && branch[i + 2] === "{") return { kind: "any" }; // `\u{…}` is not one code unit for the sink
       const { char: decoded, length } = decodeEscapedChar(branch, i + 1);
       if (decoded === null) return { kind: "any" }; // unresolved escape → conservative ANY
-      chars.add(foldCase(decoded));
+      chars.add(decoded);
       const qz = quantifierMinZero(branch, i + 1 + length);
       if (qz.isQuantifier && qz.allowsZero) {
         i = i + 1 + length + qz.length; // optional → the NEXT atom can also lead
@@ -1220,7 +1243,7 @@ function leadingAtomSet(branch: string): LeadingSet {
       }
       return { kind: "set", chars }; // mandatory escaped atom → set complete
     }
-    chars.add(foldCase(c));
+    chars.add(c);
     const qz = quantifierMinZero(branch, i + 1);
     if (qz.isQuantifier && qz.allowsZero) {
       i = i + 1 + qz.length; // optional literal → include the next atom too
@@ -1237,9 +1260,10 @@ function leadingAtomSet(branch: string): LeadingSet {
  * branch is nullable. `(a|a)`, `(a|ab)`, `(.|a)`, `(a|)`, `(a?b|b)` are ambiguous
  * (→ catastrophic under `+`/`*`); `(a|b|c)`, `(cat|dog)`, `(a?b|c)` are NOT
  * (disjoint leading sets → linear). Built on {@link leadingAtomSet} (a sound
- * over-approximation: broad atoms widen to ANY), so it may over-flag a
- * shared-first-char-but-divergent group (`(cat|car)`) but never under-flags a
- * real overlap.
+ * over-approximation: every atom it cannot read as one char widens to ANY) and
+ * on {@link charsFoldTogether} (the engine's own `/i` decision, with the
+ * previous fold as a floor), so it may over-flag a shared-first-char-but-divergent
+ * group (`(cat|car)`) but never under-flags a real overlap.
  * @internal exported only for unit tests of {@link isCatastrophicRegex}.
  */
 export function alternationBodyAmbiguous(body: string): boolean {
@@ -1253,7 +1277,9 @@ export function alternationBodyAmbiguous(body: string): boolean {
       const sa = leads[a];
       const sb = leads[b];
       if (sa?.kind === "set" && sb?.kind === "set") {
-        for (const ch of sa.chars) if (sb.chars.has(ch)) return true; // leading sets intersect
+        for (const ca of sa.chars) {
+          for (const cb of sb.chars) if (charsFoldTogether(ca, cb)) return true; // leading sets intersect
+        }
       }
     }
   }
@@ -1326,16 +1352,18 @@ function allCodeUnits(): string {
 /**
  * True for an atom whose overlap with a neighbour cannot be decided by matching
  * it in isolation: a zero-width assertion (`\b`, `\B` — it depends on the chars
- * around it), a backreference (`\1`…`\9`, `\k<name>` — in isolation it is an
- * octal / identity escape, inside its own pattern it repeats a group) and a
- * `\u{…}` escape (without the `u` flag the sink reads it as the literal
- * sequence `u{…}`, not as one code unit).
+ * around it), a numbered backreference (`\1`…`\9` — in isolation it is an octal
+ * escape, inside its own pattern it repeats a group) and a `\u{…}` escape
+ * (without the `u` flag the sink does not read it as one code unit: Annex B
+ * makes the `u` an identity escape and the braces literal text or a malformed
+ * quantifier). A named backreference `\k<name>` never arrives here as one
+ * quantified atom — the splitter puts the quantifier on the closing `>`.
  * @internal M4-02 helper for {@link atomsOverlap}.
  */
 function isUndecidableAtom(atom: string): boolean {
   if (atom[0] !== "\\") return false;
   const second = atom[1];
-  if (second === "b" || second === "B" || second === "k") return true;
+  if (second === "b" || second === "B") return true;
   if (second !== undefined && second >= "1" && second <= "9") return true;
   return second === "u" && atom[2] === "{";
 }
@@ -1415,18 +1443,29 @@ function isUniversalAbsorber(src: string, start: number): boolean {
 }
 
 /**
+ * True for a NEGATIVE lookaround group — `(?!…)` or `(?<!…)`. Its body may be
+ * nullable, which {@link branchIsNullable} reads as "can match empty", but the
+ * assertion itself can always fail, so a tail that contains one is never benign.
+ * @internal M4-04 helper for {@link tailIsBenign}.
+ */
+function isNegativeLookaround(atom: string): boolean {
+  return atom.startsWith("(?!") || atom.startsWith("(?<!");
+}
+
+/**
  * True if the continuation of `branch` at `i` (everything AFTER an adjacent
  * overlapping-quantifier run) cannot force catastrophic backtracking — the run is
  * NEUTRALIZED. Walking from `i`: a `.`-greedy {@link isUniversalAbsorber} is
  * BENIGN only when NOTHING after it can fail — the tool matches line by line and
  * splits on every line terminator it recognises, so the absorber reaches the end
- * of the line and the end anchor `$` cannot fail; only `^` and min-zero / nullable
- * atoms may follow it. Everywhere else an end anchor (`$` before an absorber,
- * `\\b`/`\\B` at any point) or any mandatory non-absorbing atom is a FAILING
- * continuation (NOT benign): `\w*\w*.+b$` redistributes the run across every
- * split when the trailing `b` cannot match. Min-zero / nullable atoms and `^` are
- * transparent. This is the ONE precision the detector keeps (so the shipped
- * default + `…\\s*X?\\s*(.+)$` user patterns aren't rejected); everywhere else it
+ * of the line and the end anchor `$` cannot fail; only min-zero / nullable atoms
+ * may follow it. Everywhere else an anchor (`$` before an absorber, `^`, `\b`,
+ * `\B` at any point — `^` matches at position 0 only, which a run or an absorber
+ * has already left) or any mandatory non-absorbing atom is a FAILING continuation
+ * (NOT benign): `\w*\w*.+b$` redistributes the run across every split when the
+ * trailing `b` cannot match. Min-zero / nullable atoms are transparent. This is
+ * the ONE precision the detector keeps (so the shipped default +
+ * `…\\s*X?\\s*(.+)$` user patterns aren't rejected); everywhere else it
  * over-flags. Errs toward NOT-benign when uncertain.
  * @internal v3.10.0-rc.36 helper for {@link frameAdjacentOverlap}.
  * M4-04 — returned `true` at the FIRST absorber without reading the rest of the tail.
@@ -1436,10 +1475,7 @@ function tailIsBenign(branch: string, i: number): boolean {
   while (i < branch.length) {
     const c = branch[i];
     if (c === undefined) break;
-    if (c === "^") {
-      i++;
-      continue; // non-failing zero-width anchor
-    }
+    if (c === "^") return false; // only position 0 — the run (or the absorber) has left it
     if (c === "$") {
       if (!absorbed) return false; // failing end anchor
       i++; // the absorber already reached the end of the line → `$` cannot fail
@@ -1455,6 +1491,7 @@ function tailIsBenign(branch: string, i: number): boolean {
       i = next;
       continue;
     }
+    if (isNegativeLookaround(atomStr)) return false; // `(?!…)` / `(?<!…)` can always fail
     if ((qz.isQuantifier && qz.allowsZero) || branchIsNullable(atomStr)) {
       i = next;
       continue; // optional / nullable atom → transparent
@@ -1527,7 +1564,7 @@ function frameAdjacentOverlap(body: string, exemptByAbsorber: boolean): boolean 
  * against every line of every note, so an unvalidated regex is a remote DoS
  * on a bearer-authenticated `serve-http` (the tool is always registered).
  *
- * Catches four catastrophic shapes — each is an unbounded-quantified group
+ * Catches five catastrophic shapes — each is an unbounded-quantified group
  * (`(...)+`, `(...)*`, `(...){n,}`, `(...){0,BIG}`) whose body is "dangerous":
  *  1. **Star height ≥ 2** — the body ALSO contains an unbounded quantifier
  *     (`(a+)+`, `(.*)*`).
@@ -1538,9 +1575,10 @@ function frameAdjacentOverlap(body: string, exemptByAbsorber: boolean): boolean 
  *     `alternationBodyAmbiguous` over `leadingAtomSet` (a sound
  *     over-approximation), so a DISJOINT alternation (`(a|b|c)+`, `(cat|dog)+`,
  *     `(a?b|c)+`) stays accepted and a NON-quantified alternation (`(?:a|b)\s*`,
- *     the default pattern's shape) is never flagged. Leading chars are folded
- *     with the sink's own `/i` canonicalization, so `(a|A)+` and `(ς|σ)+` are
- *     ambiguous while `(ſ|S)+` (apart without the `u` flag) stays accepted.
+ *     the default pattern's shape) is never flagged. Whether two branches' leading
+ *     chars match the same text is decided by the engine itself (with the previous
+ *     `toLowerCase` fold kept as a floor), so `(a|A)+` and `(ς|σ)+` are ambiguous
+ *     while `(ſ|S)+` (apart without the `u` flag) stays accepted.
  *  3. **Nullable body** (v3.9.0-rc.25) — the body can match empty (`(a?)+`,
  *     `(\\s*)*`, `()+`), so each repetition can consume nothing.
  *  4. **Variable-length body** (v3.9.0-rc.25) — the body contains a

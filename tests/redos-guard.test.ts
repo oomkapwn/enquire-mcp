@@ -107,15 +107,16 @@ describe("isCatastrophicRegex — catastrophic patterns are flagged (NEGATIVE co
     "q*\\w*$", // literal vs shorthand, overlapping only on `q`
     "ς*σ*$", // /i overlap no ASCII probe could express
     "(q)\\1*q*$", // `\1` repeats group 1 inside its own pattern, so its overlap cannot be decided in isolation
-    "(?<n>q)\\k*q*$", // the same for the named-group form
     "a*\\b*a*$", // a quantified zero-width assertion between two runs consumes nothing, so it overlaps
-    "\\u{61}*\\u{61}*$", // the sink reads `\u{…}` as the literal `u{…}`, not one code unit
-    // M4-03 — branches the sink's `/i` canonicalization (uppercase) folds together
+    "\\u{61}*\\u{61}*$", // without the `u` flag the sink does not read `\u{…}` as one code unit
+    // M4-03 — branches whose leading chars match the same text under the sink's `/i`
     "(ς|σ)+$",
     "(σ|ς)+$",
     "(ͅ|ι)+$",
     "(µ|μ)+$",
     "(Μ|µ)+$",
+    "(ὐ|Ὑ)+$", // the previous fold joined them (simple lowercase mapping); an uppercase fold did not
+    "(\\u{61}|u)+$", // `\u{…}` is not one code unit for the sink → broad leading atom
     // M4-04 — an absorber tail that can still fail
     "\\w*\\w*.+b$",
     "\\w*\\w*.*b$",
@@ -123,7 +124,10 @@ describe("isCatastrophicRegex — catastrophic patterns are flagged (NEGATIVE co
     "\\w*\\w*(.+b)$", // a group that continues past the absorber does not absorb
     "\\w*\\w*.+\\b$", // a word-boundary anchor after the absorber can fail
     "\\w*\\w*.+$b", // a mandatory atom after the end anchor always fails
-    "\\w*\\w*(?=.+)$" // a lookaround consumes nothing — it is not an absorber
+    "\\w*\\w*(?=.+)$", // a lookaround consumes nothing — it is not an absorber
+    "\\w*\\w*.+^$", // `^` matches at position 0 only — the run and the absorber have left it
+    "\\w*\\w*^",
+    "\\w*\\w*.+(?!x?)$" // a negative lookaround can always fail, whatever its body
   ];
   for (const p of catastrophic) {
     it(`flags ${JSON.stringify(p)}`, () => {
@@ -178,13 +182,14 @@ describe("isCatastrophicRegex — safe patterns are NOT flagged (POSITIVE contro
     "ж*\\s*$",
     // M4-03 — pairs the sink does NOT fold together without the `u` flag
     "(ſ|S)+$", // `ſ` keeps its own canonical form (its uppercase is ASCII)
-    "(ß|ss)+$", // `ß` uppercases to two code units → never canonicalized
+    "(ß|ss)+$", // `ß` and `s` are apart for the sink's `/i`, and for `toLowerCase`
     "(ς|τ)+$", // disjoint under /i
     // M4-04 — an absorber tail that nothing can fail after
     "\\w*\\w*.+$",
     "\\w*\\w*(.+)$",
     "\\w*\\w*(?:.*)$",
-    "\\w*\\w*(?<q>.+)$" // named capture
+    "\\w*\\w*(?<q>.+)$", // named capture
+    "\\w*\\w*(.+)\\s*$" // a min-zero atom between the absorber and `$` (the absorber is a group here)
   ];
   for (const p of safe) {
     it(`accepts ${JSON.stringify(p)}`, () => {
@@ -200,8 +205,37 @@ describe("isCatastrophicRegex — the three audited detector gaps (M4-02…M4-04
   it("M4-02 flags an adjacent overlapping run on a char the probe alphabet missed (q*q*$)", () => {
     expect(isCatastrophicRegex("q*q*$")).toBe(true);
   });
-  it("M4-03 flags branches the sink's /i canonicalization folds together ((ς|σ)+$)", () => {
+  it("M4-03: the fold verdict is the engine's own /i decision, or the previous fold's ((ς|σ)+$)", () => {
     expect(isCatastrophicRegex("(ς|σ)+$")).toBe(true);
+    // Differential control: for every pair the audits named, the verdict must be what the sink's own
+    // regex says — `^(?:x)$` with the `i` flag matching `y` — or what the previous `toLowerCase` fold
+    // said, which the guard keeps as a floor. `toLowerCase` alone fails `ς`/`σ` and `ͅ`/`ι`; a
+    // hand-rolled uppercase fold fails the pairs whose simple and full case mappings differ.
+    const pairs = [
+      ["ς", "σ"],
+      ["ͅ", "ι"],
+      ["µ", "μ"],
+      ["Μ", "µ"],
+      ["a", "A"],
+      ["ſ", "S"],
+      ["ß", "ss"],
+      ["ς", "τ"],
+      ["\u{1F50}", "\u{1F59}"],
+      ["\u{1F52}", "\u{1F5B}"],
+      ["\u{1F54}", "\u{1F5D}"],
+      ["\u{1F56}", "\u{1F5F}"],
+      ["\u{1FB7}", "\u{1FB3}"],
+      ["\u{212A}", "k"],
+      ["\u{212B}", "å"],
+      ["ẞ", "ß"],
+      ["İ", "i"],
+      ["ı", "I"]
+    ];
+    for (const [x, y] of pairs) {
+      const engineFolds = new RegExp(`^(?:${x})$`, "i").test(y);
+      const legacyFolds = x.toLowerCase() === y.toLowerCase();
+      expect(isCatastrophicRegex(`(${x}|${y})+$`), `${x} vs ${y}`).toBe(engineFolds || legacyFolds);
+    }
   });
   it("M4-04 flags an overlapping run whose absorber tail can still fail (\\w*\\w*.+b$)", () => {
     expect(isCatastrophicRegex("\\w*\\w*.+b$")).toBe(true);

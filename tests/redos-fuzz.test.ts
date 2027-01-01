@@ -19,8 +19,10 @@
 // M4-02…M4-04 (audit 2026-12-29): the corpus was blind to the three gaps the
 // detector still had — every literal sat inside the old 33-char probe alphabet,
 // no branch pair differed only by case, and no absorber ever had a continuation
-// that can fail. Each gap is now a generated family, so a regression re-opens as
-// a hang instead of a silent under-flag.
+// that can fail. Each gap is now a family the corpus reaches by construction:
+// the exponential ones (case branch pairs) on the short lines, the polynomial
+// ones (non-probe runs, absorber tails) on a long line, so a regression re-opens
+// as a hang instead of a silent under-flag.
 
 import { Worker } from "node:worker_threads";
 import { describe, expect, it } from "vitest";
@@ -107,6 +109,16 @@ function execAll(pattern: string, inputs: string[], ms: number): Promise<"ok" | 
 // these is an under-flag.
 const ADVERSARIAL = [...LIT.map((ch) => `${ch.repeat(40)}!`), `${"ab".repeat(20)}!`, `${"abc".repeat(14)}!`];
 
+// M4-02: an adjacent overlapping run on chars outside the old probe alphabet.
+// Polynomial like the absorber tails, so each candidate is timed against a long
+// line of its own alphabet. A SAFE verdict here means the overlap on a non-probe
+// char is still missed.
+const NON_PROBE_RUNS = [
+  { pattern: "q*q*$", ch: "q" },
+  { pattern: "ж*ж*$", ch: "ж" },
+  { pattern: "ς*σ*$", ch: "σ" },
+  { pattern: "q*\\w*$", ch: "q" }
+];
 // M4-04: an adjacent overlapping run, a `.`-greedy absorber, and a continuation
 // that can still fail. The class is POLYNOMIAL — a 40-char line finishes in
 // microseconds — so each candidate is timed against a long line of its own
@@ -154,7 +166,7 @@ describe("ReDoS guard fuzz — no SAFE-classified pattern may hang", () => {
       if (!p.startsWith("(")) bareTopLevelSafe++;
       if (await patternHangs(p)) offenders.push(p);
     }
-    for (const { pattern, ch } of ABSORBER_TAILS) {
+    for (const { pattern, ch } of [...NON_PROBE_RUNS, ...ABSORBER_TAILS]) {
       if (offenders.length >= MAX_OFFENDERS) break;
       if (isCatastrophicRegex(pattern)) continue; // flagged → never compiled by the tool
       safeChecked++;

@@ -1559,7 +1559,7 @@ function frameAdjacentOverlap(body: string, exemptByAbsorber: boolean): boolean 
  *
  * Best-effort and conservative, NOT a completeness proof: ReDoS detection is
  * undecidable, and a shape it misses still cannot hang the server because the
- * caller pairs it with the hard worker sink-bound {@link matchLinesBounded}
+ * caller pairs it with the hard worker sink-bound `matchLinesBounded`
  * (`tests/redos-guard.test.ts` pins one such residual miss). It MAY over-flag —
  * `(cat|car)+` (shared first char), `(a?b)+` / `(\\w+\\s)+` (variable but anchored)
  * — and the `tests/redos-fuzz.test.ts` harness times every SAFE-classified

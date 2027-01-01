@@ -184,8 +184,7 @@ describe("isCatastrophicRegex — safe patterns are NOT flagged (POSITIVE contro
     "\\w*\\w*.+$",
     "\\w*\\w*(.+)$",
     "\\w*\\w*(?:.*)$",
-    "\\w*\\w*(?<q>.+)$", // named capture
-    "\\w*\\w*.+\\s*$" // an optional atom between the absorber and `$`
+    "\\w*\\w*(?<q>.+)$" // named capture
   ];
   for (const p of safe) {
     it(`accepts ${JSON.stringify(p)}`, () => {

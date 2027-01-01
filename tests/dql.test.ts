@@ -606,13 +606,13 @@ describe("DQL bounded execution", () => {
       fakeVault([{ priority: 1, value: accessor }]),
       parseDql("TABLE value SORT priority ASC LIMIT 1")
     );
-    await expect(accessorRun).rejects.toThrow(/custom toJSON behavior/u);
+    await expect(accessorRun).rejects.toThrow(/custom JSON behavior/u);
     const callable = Object.defineProperty({}, "toJSON", { value: () => "text", enumerable: true });
     const callableRun = runDql(
       fakeVault([{ priority: 1, value: callable }]),
       parseDql("TABLE value SORT priority ASC LIMIT 1")
     );
-    await expect(callableRun).rejects.toThrow(/custom toJSON behavior/u);
+    await expect(callableRun).rejects.toThrow(/custom JSON behavior/u);
   });
 
   it("validates programmatic limits before touching the vault", async () => {

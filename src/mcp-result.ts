@@ -37,6 +37,26 @@ export interface TextResultAdmissionMeasurement {
 }
 
 /**
+ * True when `value` carries an own `toJSON` property that is custom JSON behaviour — an accessor or a
+ * function, the two shapes `JSON.stringify` can observe or call. A data property of that name is
+ * ordinary data and is admitted: a frontmatter key `toJSON: text` is a key like any other, and the
+ * readers that admit parsed notes share this one rule so none of them rejects what a writer wrote
+ * (A1-06).
+ *
+ * @param value - The object whose own `toJSON` property is inspected.
+ * @returns True when the own `toJSON` property is an accessor or holds a function.
+ * @example
+ * ```ts
+ * hasCustomToJsonBehaviour({ toJSON: "text" }); // false — data
+ * hasCustomToJsonBehaviour({ toJSON: () => "text" }); // true — custom behaviour
+ * ```
+ */
+export function hasCustomToJsonBehaviour(value: object): boolean {
+  const descriptor = Object.getOwnPropertyDescriptor(value, "toJSON");
+  return descriptor !== undefined && (!("value" in descriptor) || typeof descriptor.value === "function");
+}
+
+/**
  * Validate and exactly meter a value before MCP result serialization.
  *
  * Only data with stable native JSON semantics is admitted: `null`, booleans,
@@ -176,8 +196,7 @@ export function admitTextResultPayload(
 
     if (active.has(value)) throw new Error("MCP text result contains a cycle");
     if (utilTypes.isProxy(value)) throw new Error("MCP text result contains an exotic proxy");
-    const toJsonDescriptor = Object.getOwnPropertyDescriptor(value, "toJSON");
-    if (toJsonDescriptor && (!("value" in toJsonDescriptor) || typeof toJsonDescriptor.value === "function")) {
+    if (hasCustomToJsonBehaviour(value)) {
       throw new Error("MCP text result contains custom toJSON behavior");
     }
     if (Object.getOwnPropertySymbols(value).length > 0) {

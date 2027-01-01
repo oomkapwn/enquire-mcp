@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { promises as fs, constants as fsConstants } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { hasCustomToJsonBehaviour } from "./mcp-result.js";
 import { foldName } from "./name-fold.js";
 import { type ParsedNote, parseNote } from "./parser.js";
 import { loadPeriodicConfig, type PeriodicConfig } from "./periodic.js";
@@ -3314,9 +3315,7 @@ function cloneBoundedParsedNote(parsed: ParsedNote): ParsedNote {
     // A1-06 — an own `toJSON` is custom JSON behaviour only when it is an accessor or a function; a
     // data property of that name (a frontmatter key `toJSON: text`) is ordinary data the writer may
     // have written, and rejecting it made the note unreadable through the tool.
-    const toJson = Object.getOwnPropertyDescriptor(value, "toJSON");
-    const customToJson = toJson !== undefined && (!("value" in toJson) || typeof toJson.value === "function");
-    if (customToJson || Object.getOwnPropertySymbols(value).length > 0) {
+    if (hasCustomToJsonBehaviour(value) || Object.getOwnPropertySymbols(value).length > 0) {
       throw new Error("Parsed note contains an unsupported object value");
     }
     const cloned = Object.create(prototype) as Record<string, unknown>;
@@ -3495,9 +3494,7 @@ function measureBoundedDiskCacheJson(root: unknown, maxBytes: number): DiskCache
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return "invalid";
     // A1-06 — the same admission rule the detached clone applies: a data-valued own `toJSON` is data.
-    const toJson = Object.getOwnPropertyDescriptor(value, "toJSON");
-    const customToJson = toJson !== undefined && (!("value" in toJson) || typeof toJson.value === "function");
-    if (customToJson || Object.getOwnPropertySymbols(value).length > 0) return "invalid";
+    if (hasCustomToJsonBehaviour(value) || Object.getOwnPropertySymbols(value).length > 0) return "invalid";
     if (!addBytes(1)) return "over-budget";
     let first = true;
     for (const key in value) {

@@ -999,12 +999,15 @@ function foldMatcher(ch: string): RegExp {
  * quantifier. `obsidian_open_questions` compiles the pattern case-INSENSITIVELY
  * (`new RegExp(pattern, "i")`, no `u` flag), so the first term is the sink's own
  * decision: the engine is asked whether `^(?:a)$` with the `i` flag matches `b`.
- * A hand-rolled fold is not enough — `toLowerCase` left `ς`/`σ` and `ͅ`/`ι`
- * apart, and an uppercase fold can disagree with V8 for the chars whose simple
- * and full case mappings differ (`ὐ`/`Ὑ`). The second term is the previous
- * `toLowerCase` fold, kept as a FLOOR so the guard never accepts a pattern it
- * refused before: its false positives (`\u212B`/`å`, `ẞ`/`ß` — joined by
- * `toLowerCase`, apart for the sink) stay refused.
+ * A hand-rolled fold is not kept: `toLowerCase` left `ς`/`σ` and `ͅ`/`ι` apart,
+ * and a port of the spec's `Canonicalize` (the FULL uppercase mapping, kept only
+ * when it is one code unit) is still a second implementation of the engine's
+ * rule — asking the engine is what keeps the two from diverging. The second term
+ * is the previous `toLowerCase` fold, kept as a FLOOR so the guard never accepts
+ * a pattern it refused before: its false positives (`\u212B`/`å`, `\u212A`/`k`,
+ * `ẞ`/`ß` — joined by `toLowerCase`, apart for the sink) stay refused.
+ * `tests/redos-guard.test.ts` writes out the engine's answer for every audited
+ * pair.
  * @internal v3.9.0-rc.24 — rc.21 compared case-sensitively, missing `(a|A)+`.
  * M4-03 — `toLowerCase` disagreed with the sink; the engine now decides.
  */

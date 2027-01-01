@@ -115,7 +115,7 @@ describe("isCatastrophicRegex — catastrophic patterns are flagged (NEGATIVE co
     "(ͅ|ι)+$",
     "(µ|μ)+$",
     "(Μ|µ)+$",
-    "(ὐ|Ὑ)+$", // the previous fold joined them (simple lowercase mapping); an uppercase fold did not
+    "(ὑ|Ὑ)+$", // a real case pair: `toLowerCase`, an uppercase fold and the engine all join it
     "(\\u{61}|u)+$", // `\u{…}` is not one code unit for the sink → broad leading atom
     // M4-04 — an absorber tail that can still fail
     "\\w*\\w*.+b$",
@@ -209,30 +209,31 @@ describe("isCatastrophicRegex — the three audited detector gaps (M4-02…M4-04
     expect(isCatastrophicRegex("(ς|σ)+$")).toBe(true);
     // Differential control: for every pair the audits named, the verdict must be what the sink's own
     // regex says — `^(?:x)$` with the `i` flag matching `y` — or what the previous `toLowerCase` fold
-    // said, which the guard keeps as a floor. `toLowerCase` alone fails `ς`/`σ` and `ͅ`/`ι`; a
-    // hand-rolled uppercase fold fails the pairs whose simple and full case mappings differ.
-    const pairs = [
-      ["ς", "σ"],
-      ["ͅ", "ι"],
-      ["µ", "μ"],
-      ["Μ", "µ"],
-      ["a", "A"],
-      ["ſ", "S"],
-      ["ß", "ss"],
-      ["ς", "τ"],
-      ["\u{1F50}", "\u{1F59}"],
-      ["\u{1F52}", "\u{1F5B}"],
-      ["\u{1F54}", "\u{1F5D}"],
-      ["\u{1F56}", "\u{1F5F}"],
-      ["\u{1FB7}", "\u{1FB3}"],
-      ["\u{212A}", "k"],
-      ["\u{212B}", "å"],
-      ["ẞ", "ß"],
-      ["İ", "i"],
-      ["ı", "I"]
+    // said, which the guard keeps as a floor. `toLowerCase` alone fails `ς`/`σ` and `ͅ`/`ι`. The
+    // engine's own answer is written out for each pair, so the control is a witness of what the sink
+    // does and not only a lock on the formula: a change in V8's `/i` canonicalization, or a wrong
+    // reading of it, fails here. `ὐ`/`υ` and `ᾷ`/`ᾳ` are pairs a simple uppercase mapping joins and
+    // the sink keeps apart — their full uppercase mapping is several code units.
+    const pairs: [string, string, boolean][] = [
+      ["ς", "σ", true],
+      ["ͅ", "ι", true],
+      ["µ", "μ", true],
+      ["Μ", "µ", true],
+      ["a", "A", true],
+      ["ſ", "S", false],
+      ["ß", "ss", false],
+      ["ς", "τ", false],
+      ["\u{1F51}", "\u{1F59}", true], // ὑ / Ὑ — a case pair every fold joins
+      ["\u{1F50}", "\u{03C5}", false], // ὐ / υ — apart for the sink and for `toLowerCase`
+      ["\u{1FB7}", "\u{1FB3}", false], // ᾷ / ᾳ — the same class
+      ["\u{212A}", "k", false], // the Kelvin sign: apart for the sink, joined by the floor
+      ["\u{212B}", "å", false], // Angstrom: the same
+      ["ẞ", "ß", false], // capital sharp s: the same
+      ["İ", "i", false],
+      ["ı", "I", false]
     ];
-    for (const [x, y] of pairs) {
-      const engineFolds = new RegExp(`^(?:${x})$`, "i").test(y);
+    for (const [x, y, engineFolds] of pairs) {
+      expect(new RegExp(`^(?:${x})$`, "i").test(y), `${x} vs ${y}: the engine`).toBe(engineFolds);
       const legacyFolds = x.toLowerCase() === y.toLowerCase();
       expect(isCatastrophicRegex(`(${x}|${y})+$`), `${x} vs ${y}`).toBe(engineFolds || legacyFolds);
     }

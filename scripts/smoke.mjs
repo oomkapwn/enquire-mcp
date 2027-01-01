@@ -49,7 +49,7 @@ const FIXTURE_NOTE = "01_Projects/Apollo.md";
 const FIXTURE_NOTE_TITLE = "Apollo";
 const FIXTURE_LINK_TARGET = "Hermes";
 const FIXTURE_CANVAS = "Boards/Apollo Board.canvas";
-const strict = FIXTURE_SIGNATURE.every((rel) => existsSync(path.join(vault, rel)) && rel === "never");
+const strict = FIXTURE_SIGNATURE.every((rel) => existsSync(path.join(vault, rel)));
 
 // v2.0.0-beta.3: enable --diagnostic-search-tools so smoke exercises the
 // full historical surface (5 search tools, including the 4 single-ranker

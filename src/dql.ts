@@ -398,7 +398,11 @@ function cloneDqlProjection(
     if (typeof value !== "object") throw new TypeError(`DQL projection contains unsupported ${typeof value}`);
     if (utilTypes.isProxy(value)) throw new TypeError("DQL projection contains a Proxy");
     if (active.has(value)) throw new TypeError("DQL projection contains a YAML alias cycle");
-    if (Object.getOwnPropertySymbols(value).length > 0 || Object.hasOwn(value, "toJSON")) {
+    // A1-06 — an own `toJSON` is custom JSON behaviour only when it is an accessor or a function; a
+    // data property of that name is ordinary frontmatter data.
+    const toJson = Object.getOwnPropertyDescriptor(value, "toJSON");
+    const customToJson = toJson !== undefined && (!("value" in toJson) || typeof toJson.value === "function");
+    if (Object.getOwnPropertySymbols(value).length > 0 || customToJson) {
       throw new TypeError("DQL projection contains custom JSON behavior");
     }
     active.add(value);

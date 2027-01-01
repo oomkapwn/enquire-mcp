@@ -9,6 +9,7 @@ import {
 } from "../fence.js";
 import {
   acceptedFrontmatterLineCount,
+  explicitKeysNeedingRewrite,
   hasUnterminatedFrontmatterBlock,
   parseFrontmatter,
   stringifyFrontmatter,
@@ -1157,6 +1158,9 @@ export interface FrontmatterSetArgs {
  * Reports per-key change markers in `changed_keys`: `"+key"` for added,
  * `"~key"` for updated, `"-key"` for deleted. No-op writes (every value
  * already matches) are skipped — the response still reports the empty diff.
+ * A request whose value parses equal to the block's own is not a no-op when
+ * the block's bytes may spell another number than the one the request carries
+ * (A1-35: `id: 9007199254740993` loads as 9007199254740992).
  * WRITE TOOL — only registered with `--enable-write`.
  *
  * A1-01 / GLM-01 / M4-NEW-01 — an untouched key keeps its own lines: an integer beyond 2^53 keeps its
@@ -1190,7 +1194,8 @@ export interface FrontmatterSetArgs {
  *   refused — the note's frontmatter block is never closed (the rest of
  *   the file would be replaced by the new block, so the edit is refused) —
  *   the block cannot be rebuilt without losing text the author wrote (A1-01 / GLM-01 / M4-NEW-01,
- *   L4-07, FM-01…FM-04 — nothing is written) — the rewritten note would not read back as the body
+ *   L4-07, FM-01…FM-04 — nothing is written), or a key would be created in a spelling a later call
+ *   cannot resolve (A1-36 — nothing is written) — the rewritten note would not read back as the body
  *   and the frontmatter this operation reports (DI-01 / DI-05 — nothing is
  *   written) — or the note changed on disk after this operation read it, or is
  *   no longer valid UTF-8: the whole document is rewritten from the content
@@ -1284,6 +1289,10 @@ export async function frontmatterSet(
   const before: Record<string, unknown> = Object.assign(Object.create(null), note.parsed.frontmatter);
   const after: Record<string, unknown> = Object.assign(Object.create(null), before);
   const changed: string[] = [];
+  // A1-35 — a request can parse equal to the block's own value while the author's bytes spell another
+  // number (`id: 9007199254740993` loads as 9007199254740992). Those keys are changes, not no-ops.
+  const explicitKeys = new Set(Object.keys(args.set));
+  const ambiguous = new Set(explicitKeysNeedingRewrite(note.content, args.set));
   for (const [k, v] of Object.entries(args.set)) {
     if (v === null) {
       if (Object.hasOwn(after, k)) {
@@ -1292,7 +1301,7 @@ export async function frontmatterSet(
       }
     } else {
       const prev = Object.hasOwn(after, k) ? after[k] : undefined;
-      if (JSON.stringify(prev) !== JSON.stringify(v)) {
+      if (JSON.stringify(prev) !== JSON.stringify(v) || ambiguous.has(k)) {
         Object.defineProperty(after, k, { value: v, writable: true, enumerable: true, configurable: true });
         changed.push(`${Object.hasOwn(before, k) ? "~" : "+"}${k}`);
       }
@@ -1304,8 +1313,9 @@ export async function frontmatterSet(
   // A1-01 / GLM-01 / M4-NEW-01 — the block is rebuilt from the bytes the author wrote: every key this
   // edit does not change keeps its own lines (anchors, aliases, numeric spelling, comments), and only
   // the keys the edit changes are re-serialized. The rebuild THROWS when that preservation is
-  // impossible or cannot be verified, so that refusal writes nothing.
-  let newDoc = stringifyFrontmatterPreservingUntouchedKeys(note.content, note.parsed.body, after);
+  // impossible or cannot be verified, so that refusal writes nothing. The requested keys go with it, so
+  // an explicitly requested key whose own bytes may spell another number is re-serialized (A1-35).
+  let newDoc = stringifyFrontmatterPreservingUntouchedKeys(note.content, note.parsed.body, after, explicitKeys);
   // v3.10.0-rc.48 (roundtrip-serialization-fidelity) — `stringifyFrontmatter` always
   // appends a trailing "\n" to the body (the behavior ported from gray-matter). The parser's `.body`
   // faithfully preserves the original body's trailing-newline state, so if the body had NO

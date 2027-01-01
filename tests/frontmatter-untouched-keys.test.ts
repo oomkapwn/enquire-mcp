@@ -152,19 +152,28 @@ describe("frontmatter_set keeps the keys it does not change (A1-01 / GLM-01 / M4
     const commented = await frontmatterSet(v, { path: "separator-blank-comment.md", set: { a: 3 } });
     expect(commented.changed_keys).toEqual(["~a"]);
     expect(await fs.readFile(commentedFile, "utf8")).toBe("---\na: 3 # note\n\nb: 2\n---\nBody.\n");
-    // NEGATIVE control — a value whose trailing newline the kept separator would extend is refused
-    // before any write, the refusal the comment path already produced.
+    // Control — the kept separator does not extend a block scalar the canonical dump clips: a value that
+    // ends in one line break lands, keeps the blank line and reads back exactly.
     const clipFile = path.join(root, "separator-blank-clip.md");
     await fs.writeFile(clipFile, separator);
-    const clipWrite = vi.spyOn(v, "writeNote");
+    const clipEdit = await frontmatterSet(v, { path: "separator-blank-clip.md", set: { a: "x\n" } });
+    expect(clipEdit.changed_keys).toEqual(["~a"]);
+    expect(await fs.readFile(clipFile, "utf8")).toBe("---\na: |\n  x\n\nb: 2\n---\nBody.\n");
+    const clipRead = await frontmatterGet(v, { path: "separator-blank-clip.md" });
+    expect(clipRead.frontmatter.a).toBe("x\n");
+    // NEGATIVE control — a value whose trailing newlines the canonical dump's trim removes (`|+`) is
+    // still refused before any write: a kept separator is not a licence to lose them.
+    const keepFile = path.join(root, "separator-blank-keep.md");
+    await fs.writeFile(keepFile, separator);
+    const keepWrite = vi.spyOn(v, "writeNote");
     try {
-      const clipEdit = frontmatterSet(v, { path: "separator-blank-clip.md", set: { a: "x\n" } });
-      await expect(clipEdit).rejects.toThrow(/Refusing to rewrite frontmatter/u);
-      expect(clipWrite).not.toHaveBeenCalled();
+      const keepEdit = frontmatterSet(v, { path: "separator-blank-keep.md", set: { a: "x\n\n" } });
+      await expect(keepEdit).rejects.toThrow(/Refusing to rewrite frontmatter/u);
+      expect(keepWrite).not.toHaveBeenCalled();
     } finally {
-      clipWrite.mockRestore();
+      keepWrite.mockRestore();
     }
-    expect(await fs.readFile(clipFile, "utf8")).toBe(separator);
+    expect(await fs.readFile(keepFile, "utf8")).toBe(separator);
   });
 
   it("appends a new key after the untouched keys and before the block footer", async () => {

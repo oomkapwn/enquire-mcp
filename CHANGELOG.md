@@ -6,7 +6,7 @@ All notable changes to this project will be documented here. The format follows 
 
 > **Scope note (2026-12-30):** the entries from PR #708 onward (#708…#717) are on `main` only — the published `v4.0.0` archive (annotated tag `v4.0.0` on `5fbbae7`) contains none of them, and they ship with the next tag.
 
-### The audit gate can no longer lose an advisory (C01 / C02 / C03)
+### The audit gate can no longer lose an advisory (C01 / C02 / C03, PR #720)
 
 > **TL;DR:** **An `npm audit --json` report could reach `scripts/check-audit.mjs`, declare a vulnerability and still leave the gate with no violation.** A vulnerability whose `via` closure carries no advisory object — a cycle of string `via` entries, or a package that points at itself — was accepted by the validator and contributed nothing to the collected advisories, so a package declared `critical` passed; one advisory id reported at conflicting severities kept the LAST entry, so a `critical` entry followed by a `low` one fell below the threshold; and an attempt killed by the per-attempt deadline after writing partial output was not classified as a timeout, while the caller read that output without checking the signal or the exit status. The collector now reports such a package under its own `unanchored:<package>` key with the severity the report declares and keeps the highest severity for one id in either order; the validator refuses a report whose trace never reaches an advisory object; a killed attempt is a retryable timeout whatever it wrote, unless the child died on a fault signal or its stdout cannot be read; and the caller parses stdout as a report only from a child that exited normally.
 

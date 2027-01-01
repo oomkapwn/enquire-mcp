@@ -36,7 +36,8 @@ const withFts = args.includes("--with-fts");
 // Audit C07 (G2): the synthetic fixture is recognized by its own file set, so
 // the strict assertions reach only a vault that carries those six files. On the
 // fixture the note, the canvas and the first chunk are read by fixed path, and
-// every quantity the fixture makes non-empty must come back non-empty.
+// every list and count the script checks must come back non-empty, except the
+// three the fixture itself leaves empty.
 const FIXTURE_SIGNATURE = [
   "INDEX.md",
   "01_Projects/Apollo.md",

@@ -95,10 +95,35 @@ describe("isCatastrophicRegex — catastrophic patterns are flagged (NEGATIVE co
     "\\s*\\s*$", // whitespace run + failing anchor (~12s)
     "\\s*[:\\-]?\\s*$", // optional separator is transparent → still adjacent
     "a*x?a*$", // optional `x?` between → run stays adjacent
-    "\\w*\\d*$", // cross-class overlap (\\d ⊂ \\w) — probe-based detection catches it
+    "\\w*\\d*$", // cross-class overlap (\\d ⊂ \\w) — the engine's own membership decides it
     "(a)*(a)*$", // adjacent quantified GROUPS over the same atom
     "(\\w*\\w*)x", // adjacency INSIDE a group, failing literal tail outside it
-    "a*a*b$" // adjacent run + disjoint mandatory blocker (b can fail)
+    "a*a*b$", // adjacent run + disjoint mandatory blocker (b can fail)
+    // M4-02 — an overlap on a char the old 33-char probe alphabet did not contain
+    // (`OVERLAP_PROBES` held 0-9 a-c x y z A-C X Y Z _ space \t \n \r ! # - . * : ? / > @).
+    "q*q*$", // non-probe ASCII literal
+    "ж*ж*$", // non-ASCII literal
+    "é*é*$",
+    "q*\\w*$", // literal vs shorthand, overlapping only on `q`
+    "ς*σ*$", // /i overlap no ASCII probe could express
+    "(q)\\1*q*$", // `\1` repeats group 1 inside its own pattern, so its overlap cannot be decided in isolation
+    "(?<n>q)\\k*q*$", // the same for the named-group form
+    "a*\\b*a*$", // a quantified zero-width assertion between two runs consumes nothing, so it overlaps
+    "\\u{61}*\\u{61}*$", // the sink reads `\u{…}` as the literal `u{…}`, not one code unit
+    // M4-03 — branches the sink's `/i` canonicalization (uppercase) folds together
+    "(ς|σ)+$",
+    "(σ|ς)+$",
+    "(ͅ|ι)+$",
+    "(µ|μ)+$",
+    "(Μ|µ)+$",
+    // M4-04 — an absorber tail that can still fail
+    "\\w*\\w*.+b$",
+    "\\w*\\w*.*b$",
+    "\\w*\\w*(.+)b$",
+    "\\w*\\w*(.+b)$", // a group that continues past the absorber does not absorb
+    "\\w*\\w*.+\\b$", // a word-boundary anchor after the absorber can fail
+    "\\w*\\w*.+$b", // a mandatory atom after the end anchor always fails
+    "\\w*\\w*(?=.+)$" // a lookaround consumes nothing — it is not an absorber
   ];
   for (const p of catastrophic) {
     it(`flags ${JSON.stringify(p)}`, () => {
@@ -136,16 +161,31 @@ describe("isCatastrophicRegex — safe patterns are NOT flagged (POSITIVE contro
     "^(Q|TODO|Open question):\\s*(.+)$", // a realistic capture-group override
     "(open|q)\\s*[:-]\\s*(.+)", // another realistic override (groups for capture, not repetition)
     // v3.10.0-rc.36 — adjacency precision: these MUST stay accepted (the fix must
-    // not over-flag common safe shapes; regression guards for the probe-based
+    // not over-flag common safe shapes; regression guards for the engine-decided
     // overlap + the `.`-greedy absorber tail exemption).
     "a*b*$", // adjacent but DISJOINT (different chars) → linear
     "a*b*c*$",
-    "\\d*\\s*x", // disjoint broad classes (\\d ∩ \\s = ∅) — probe overlap is empty
+    "\\d*\\s*x", // disjoint broad classes (\\d ∩ \\s = ∅) — no common code unit
     "\\w+\\s+", // word-run then whitespace-run — disjoint, extremely common
     "[#.]+\\s+", // the default pattern's inner group shape — disjoint class vs \\s
     "a*xa*$", // a MANDATORY `x` between breaks the adjacency run
     "\\s*\\s*(.+)$", // adjacent \\s* but a `.`-greedy absorber tail → benign
-    "\\s*[:\\-]?\\s*(.+)$" // the default's exact tail shape — absorber-saved
+    "\\s*[:\\-]?\\s*(.+)$", // the default's exact tail shape — absorber-saved
+    // M4-02 — scanning every code unit must not turn DISJOINT pairs into overlaps
+    "q*r*$", // non-probe literals, disjoint
+    "ж*ф*$", // non-ASCII literals, disjoint
+    "q*\\d*$", // non-probe literal vs shorthand, disjoint
+    "ж*\\s*$",
+    // M4-03 — pairs the sink does NOT fold together without the `u` flag
+    "(ſ|S)+$", // `ſ` keeps its own canonical form (its uppercase is ASCII)
+    "(ß|ss)+$", // `ß` uppercases to two code units → never canonicalized
+    "(ς|τ)+$", // disjoint under /i
+    // M4-04 — an absorber tail that nothing can fail after
+    "\\w*\\w*.+$",
+    "\\w*\\w*(.+)$",
+    "\\w*\\w*(?:.*)$",
+    "\\w*\\w*(?<q>.+)$", // named capture
+    "\\w*\\w*.+\\s*$" // an optional atom between the absorber and `$`
   ];
   for (const p of safe) {
     it(`accepts ${JSON.stringify(p)}`, () => {

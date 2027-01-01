@@ -105,7 +105,7 @@ if (args.includes("--help")) {
       responses.push({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "obsidian_read_note" }, { name: "obsidian_search" }] } });
     }
     if (scenario === "error-mentions-tool" && ids.includes(2)) {
-      const error = { code: -32603, message: 'tool "obsidian_search" is not registered' };
+      const error = { code: -32602, message: "unknown tool", data: { name: "obsidian_search" } };
       responses.push({ jsonrpc: "2.0", id: 2, error });
     }
     if (scenario === "id-mismatch") {

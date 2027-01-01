@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Smoke test: spawn the built MCP server, run the JSON-RPC handshake,
 // then call a few tools. Prints PASS/FAIL summary and exits non-zero on failure.
-// On the deterministic synthetic fixture every list and search below has a known
-// non-empty answer, so strict mode fails closed on an empty result or a skipped
-// step (audit C07); a real vault keeps the soft, shape-only checks.
+// On the deterministic synthetic fixture strict mode requires a non-empty answer
+// for every list and count it checks — unresolved wikilinks, tag siblings and the
+// broken-link count stay shape-only because the fixture leaves them empty — and
+// it reads the note, the canvas and the first chunk by fixed path, so an emptied
+// answer and the steps an empty list used to skip fail the gate (audit C07). A
+// real vault keeps the soft, shape-only checks.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as path from "node:path";
@@ -31,9 +34,9 @@ if (!positional[0]) {
 const withFts = args.includes("--with-fts");
 
 // Audit C07 (G2): the synthetic fixture is recognized by its own file set, so
-// the strict assertions never reach a developer's real vault. On the fixture
-// the note, the canvas and the first chunk are read by fixed path, and every
-// quantity the fixture makes non-empty must come back non-empty.
+// the strict assertions reach only a vault that carries those six files. On the
+// fixture the note, the canvas and the first chunk are read by fixed path, and
+// every quantity the fixture makes non-empty must come back non-empty.
 const FIXTURE_SIGNATURE = [
   "INDEX.md",
   "01_Projects/Apollo.md",
@@ -333,6 +336,13 @@ try {
   const vaultInfoText = vaultInfo.result?.contents?.[0]?.text ?? "";
   const vaultInfoParsed = JSON.parse(vaultInfoText);
   check("vault/info has note_count", typeof vaultInfoParsed.note_count === "number", vaultInfoText.slice(0, 200));
+  if (strict) {
+    check(
+      "vault/info counts at least one note",
+      vaultInfoParsed.note_count > 0,
+      `note_count=${vaultInfoParsed.note_count}`
+    );
+  }
   console.log(
     `      → vault/info: ${vaultInfoParsed.note_count} notes, write_enabled=${vaultInfoParsed.write_enabled}`
   );
@@ -369,6 +379,11 @@ try {
       Array.isArray(outboundParsed.links),
       outbound.result.content[0].text.slice(0, 200)
     );
+    checkNonEmpty(
+      "get_outbound_links returns at least one link",
+      outboundParsed.links,
+      `links=${outboundParsed.links?.length}`
+    );
     console.log(`      → outbound from "${graphNote.title}": ${outboundParsed.links.length} link(s)`);
   }
   const unresolved = await rpc("tools/call", {
@@ -395,7 +410,13 @@ try {
     stats.result.content[0].text.slice(0, 200)
   );
   if (strict) {
-    check("stats counts at least one note", statsParsed.total_notes > 0, `total_notes=${statsParsed.total_notes}`);
+    check(
+      "stats counts at least one note",
+      statsParsed.total_notes > 0,
+      `total_notes=${statsParsed.total_notes}`
+    );
+    check("stats counts at least one tag", statsParsed.total_tags > 0, `total_tags=${statsParsed.total_tags}`);
+    checkNonEmpty("stats lists at least one tag", statsParsed.top_tags, `top_tags=${statsParsed.top_tags?.length}`);
   }
   console.log(
     `      → stats: ${statsParsed.total_notes} notes · ${statsParsed.total_tags} tags · ${statsParsed.broken_wikilinks} broken links`
@@ -412,6 +433,7 @@ try {
       Array.isArray(similarParsed) && (similarParsed.length === 0 || typeof similarParsed[0].signals === "object"),
       similar.result.content[0].text.slice(0, 200)
     );
+    checkNonEmpty("find_similar returns at least one similar note", similarParsed, `len=${similarParsed?.length}`);
     console.log(`      → find_similar from "${graphNote.title}": ${similarParsed.length} hit(s)`);
 
     const neighbors = await rpc("tools/call", {
@@ -432,6 +454,11 @@ try {
       "get_note_neighbors finds at least one inbound link",
       neighborsParsed.inbound,
       `inbound=${neighborsParsed.inbound?.length}`
+    );
+    checkNonEmpty(
+      "get_note_neighbors finds at least one outbound link",
+      neighborsParsed.outbound,
+      `outbound=${neighborsParsed.outbound?.length}`
     );
     console.log(
       `      → neighbors of "${neighborsParsed.center.title}": ${neighborsParsed.outbound.length} out, ${neighborsParsed.inbound.length} in, ${neighborsParsed.tag_siblings.length} tag-sibling(s)`
@@ -497,6 +524,13 @@ try {
     semParsed.matches,
     `matches=${semParsed.matches?.length}`
   );
+  if (strict) {
+    check(
+      "semantic_search scanned at least one document",
+      semParsed.total_docs > 0,
+      `total_docs=${semParsed.total_docs}`
+    );
+  }
   console.log(
     `      → semantic_search "${semParsed.query}": ${semParsed.matches.length}/${semParsed.total_docs} hit(s)`
   );
@@ -521,6 +555,11 @@ try {
     "obsidian_search returns at least one match",
     hybridParsed.matches,
     `matches=${hybridParsed.matches?.length}`
+  );
+  checkNonEmpty(
+    "obsidian_search used at least one signal",
+    hybridParsed.signals_used,
+    `signals_used=${hybridParsed.signals_used?.length}`
   );
   console.log(
     `      → obsidian_search "${hybridParsed.query}": ${hybridParsed.matches.length} hit(s) via [${hybridParsed.signals_used.join(",")}]`
@@ -572,6 +611,13 @@ try {
       ftsParsed.matches,
       `matches=${ftsParsed.matches?.length}`
     );
+    if (strict) {
+      check(
+        "full_text_search indexed at least one chunk",
+        ftsParsed.total_chunks > 0 && ftsParsed.total_files > 0,
+        `total_chunks=${ftsParsed.total_chunks} total_files=${ftsParsed.total_files}`
+      );
+    }
 
     // Chunk resource — construct the URI from a hit and read it back. On the
     // synthetic fixture the URI is the fixture note's first chunk, so an empty
@@ -591,9 +637,16 @@ try {
       const rawChunk = typeof chunkParsed.content === "string" && !chunkParsed.content.includes("[wikilink_targets:");
       check(
         "obsidian://chunk URI returns raw chunk content (no [wikilink_targets] enrichment leak)",
-        strict ? rawChunk && chunkParsed.content.length > 0 : rawChunk,
+        rawChunk,
         chunkText.slice(0, 200)
       );
+      if (strict) {
+        check(
+          "obsidian://chunk URI returns non-empty raw chunk content",
+          rawChunk && chunkParsed.content.length > 0,
+          `chars=${chunkParsed.content?.length}`
+        );
+      }
       console.log(
         `      → chunk ${chunkTarget.chunk_index}/${chunkTarget.rel_path}: ${chunkParsed.content.length} chars (line ${chunkParsed.line_start}–${chunkParsed.line_end})`
       );

@@ -71,6 +71,9 @@ describe("docker smoke assertion module (audit B-11 / C06)", () => {
     const httpOnly = "Commands:\n  serve-http [options]  Start the MCP server over HTTP\n";
     expect(serveCommandProblems(httpOnly)).toHaveLength(1);
     expect(serveCommandProblems("  serve your vault over stdio\n")).toHaveLength(1);
+    const wrapped =
+      "Commands:\n  serve-http [options]  Start the MCP server over HTTP\n                 serve your vault\n";
+    expect(serveCommandProblems(wrapped)).toHaveLength(1);
     expect(serveCommandProblems("")).toEqual(["the image printed no --help output"]);
     expect(serveCommandProblems("   \n")).toEqual(["the image printed no --help output"]);
   });
@@ -78,6 +81,7 @@ describe("docker smoke assertion module (audit B-11 / C06)", () => {
   it("accepts a successful initialize and tools/list exchange", () => {
     const stdout = rpcLines(
       { jsonrpc: "2.0", id: 1, result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", method: "notifications/tools/list_changed" },
       { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
     );
     expect(toolsListProblems(stdout)).toEqual([]);
@@ -99,7 +103,7 @@ describe("docker smoke assertion module (audit B-11 / C06)", () => {
     expect(toolsListProblems(stdout)).toEqual(["no response for the tools/list request (id 2)"]);
   });
 
-  it("NEGATIVE — a failed initialize, a missing tool, non-JSON stdout and empty stdout fail closed", () => {
+  it("NEGATIVE — a failed initialize, a missing tool, malformed messages and empty stdout fail closed", () => {
     const failedInitialize = rpcLines(
       { jsonrpc: "2.0", id: 1, error: { code: -32603, message: "boom" } },
       { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
@@ -116,6 +120,33 @@ describe("docker smoke assertion module (audit B-11 / C06)", () => {
     );
     const noisy = `${healthy}noise "obsidian_search"\n`;
     expect(toolsListProblems(noisy)).toContain("stdout line 3 is not a JSON-RPC message");
+    expect(toolsListProblems(`${healthy}42\n`)).toContain("stdout line 3 is not a JSON-RPC object");
+    const duplicate = rpcLines(
+      { jsonrpc: "2.0", id: 1, result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", id: 1, result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
+    );
+    expect(toolsListProblems(duplicate)).toContain("stdout carries more than one response for id 1");
+    const wrongVersion = rpcLines(
+      { jsonrpc: "1.0", id: 1, result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
+    );
+    expect(toolsListProblems(wrongVersion)).toContain("stdout line 1 is not a JSON-RPC 2.0 message");
+    const stringId = rpcLines(
+      { jsonrpc: "2.0", id: "1", result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
+    );
+    expect(toolsListProblems(stringId)).toContain("stdout line 1 carries a non-numeric response id");
+    const nameless = rpcLines(
+      { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2024-11-05", capabilities: {} } },
+      { jsonrpc: "2.0", id: 2, result: TOOLS_RESULT }
+    );
+    expect(toolsListProblems(nameless)).toContain("initialize (id 1) answered without a server name");
+    const noTools = rpcLines(
+      { jsonrpc: "2.0", id: 1, result: INITIALIZE_RESULT },
+      { jsonrpc: "2.0", id: 2, result: {} }
+    );
+    expect(toolsListProblems(noTools)).toContain("tools/list (id 2) answered without a tools array");
     expect(toolsListProblems("")).toEqual(["the container printed no JSON-RPC output"]);
   });
 

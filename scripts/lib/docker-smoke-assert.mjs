@@ -17,8 +17,10 @@ import { isEntrypoint } from "./entrypoint.mjs";
 
 // A command entry as Commander prints it: at least two spaces of indent, the
 // command name, its bracketed arguments, then at least two spaces before the
-// description (or the end of the line). `serve-http`, the word `server` and a
-// wrapped sentence that happens to start with "serve" are not entries.
+// description (or the end of the line). `serve-http` and the word `server` are
+// not entries, and neither is a sentence that starts with the word `serve`
+// followed by one space: a wrapped description line in Commander's help is
+// indented to the description column and continues with a single space.
 const SERVE_COMMAND_ENTRY = /^[ \t]{2,}serve(?:[ \t]+\[[^\]]*\]|[ \t]+<[^>]*>)*(?:[ \t]{2,}\S.*)?[ \t]*$/u;
 
 /**

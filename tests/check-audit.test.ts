@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error — .mjs script, no types; we exercise the pure exported core.
 import {
   ALLOWLIST,
+  auditAttemptCompletedOutput,
   auditAttemptTimeoutPayload,
   CONSUMER_ALLOWLIST,
   consumerAllowlistForVersion,
+  evaluateAuditGate,
   invalidAllowlistEntries,
   npmProcessSpec,
   offendingAdvisories,
@@ -269,23 +271,29 @@ describe("check-audit scoped gate (rc.50)", () => {
       })
     ).toThrow(/incomplete advisory trace/);
 
-    // A cycle with no advisory object in its closure carries no severity of
-    // its own; it is accepted as a consistent graph, and it stays that way
-    // only because the members agree.
-    expect(
-      validateAuditReport({
-        auditReportVersion: 2,
-        vulnerabilities: {
-          "@vitest/coverage-v8": { severity: "moderate", via: ["vitest"] },
-          vitest: { severity: "moderate", via: ["@vitest/coverage-v8"] }
-        },
-        metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
-      })
-    ).toHaveProperty("auditReportVersion", 2);
+    // C01 — a cycle with no advisory object in its closure has no severity an
+    // advisory backs, so the report is refused instead of being read as a
+    // consistent graph, and the collector still reports the declared severity.
+    const unanchoredCycle = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "@vitest/coverage-v8": { severity: "moderate", via: ["vitest"] },
+        vitest: { severity: "moderate", via: ["@vitest/coverage-v8"] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 2, high: 0, critical: 0, total: 2 } }
+    };
+    expect(() => validateAuditReport(unanchoredCycle)).toThrow(/incomplete advisory trace/);
+    // Both members are reported with the severity the report declares for them,
+    // not only a package that points at itself.
+    const cycleAdvisories = reportedAdvisories(unanchoredCycle);
+    expect(cycleAdvisories).toHaveLength(2);
+    expect(cycleAdvisories[0]).toMatchObject({ id: "unanchored:@vitest/coverage-v8", severity: "moderate" });
+    expect(cycleAdvisories[1]).toMatchObject({ id: "unanchored:vitest", severity: "moderate" });
+    expect(offendingAdvisories(unanchoredCycle, { minSeverity: "moderate", allowlist: {} })).toHaveLength(2);
 
-    // A package that points at itself is the degenerate cycle; it resolves to
-    // its own declared severity and is accepted, and it carries no advisory
-    // object of its own.
+    // C01 — a package that points at itself is the degenerate cycle: it is
+    // refused, and the collector reports its declared severity instead of
+    // returning an empty list.
     const selfViaReport = {
       auditReportVersion: 2,
       vulnerabilities: {
@@ -293,8 +301,10 @@ describe("check-audit scoped gate (rc.50)", () => {
       },
       metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
     };
-    expect(validateAuditReport(selfViaReport)).toHaveProperty("auditReportVersion", 2);
-    expect(reportedAdvisories(selfViaReport)).toEqual([]);
+    expect(() => validateAuditReport(selfViaReport)).toThrow(/incomplete advisory trace/);
+    const selfViaAdvisories = reportedAdvisories(selfViaReport);
+    expect(selfViaAdvisories).toHaveLength(1);
+    expect(selfViaAdvisories[0]).toMatchObject({ severity: "critical", module: "vitest" });
 
     const cleanAuditReport = {
       auditReportVersion: 2,
@@ -529,14 +539,12 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
   });
 
   it("a crash keeps the caller's fail-closed path instead of burning retries", () => {
-    // What readAuditPayload does with a non-timeout empty-output failure: no
-    // timeout payload, so it falls through to the "no JSON" throw.
+    // What readAuditPayload does with a failure of this kind (a crash): no
+    // timeout payload, and no completed output either, so it refuses instead
+    // of parsing.
     const crash = { code: null, errno: null, signal: "SIGSEGV", status: null, stdout: "" };
     expect(auditAttemptTimeoutPayload(crash, 40_000)).toBeUndefined();
-    const output = crash.stdout.toString();
-    expect(() => {
-      if (!output.trim()) throw new Error(`npm audit produced no JSON: ${crash.signal}`);
-    }).toThrow(/npm audit produced no JSON: SIGSEGV/);
+    expect(auditAttemptCompletedOutput(crash)).toBeUndefined();
   });
 
   it("an unclassifiable kill stays retryable — SIGKILL is what OUR deadline sends", () => {
@@ -548,5 +556,293 @@ describe("FA-06: a process crash is not impersonated as the endpoint timeout", (
       const payload = auditAttemptTimeoutPayload({ code: null, errno: null, signal, status: null, stdout: "" }, 40_000);
       expect(retryableAuditError(payload), signal).toMatchObject({ code: "ETIMEDOUT" });
     }
+  });
+});
+
+// C01 (F-01) / C03 (F-02) — two ways an advisory could reach the gate and still
+// leave it without a violation. C02 (F-03) — the stdout of a killed attempt was
+// taken as if the child had exited normally. The first assertion of C01, C02
+// and C03 is the red control: it fails on the unmodified gate, and the positive
+// controls that follow must keep passing. The full-gate registration pins
+// C03 and the cross-scope merge through `evaluateAuditGate`, an export the
+// unmodified gate lacks.
+describe("a lost advisory can no longer pass the gate (C01 / C02 / C03)", () => {
+  it("C01: a trace with no advisory object is refused and still counts as a violation (NEGATIVE control)", () => {
+    const moderate = { minSeverity: "moderate", allowlist: {} };
+    const selfVia = {
+      auditReportVersion: 2,
+      vulnerabilities: { vitest: { severity: "critical", via: ["vitest"] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1, total: 1 } }
+    };
+    expect(() => validateAuditReport(selfVia)).toThrow(/incomplete advisory trace/);
+    const selfViaOffenders = offendingAdvisories(selfVia, moderate);
+    expect(selfViaOffenders).toHaveLength(1);
+    expect(selfViaOffenders[0]).toMatchObject({ severity: "critical", module: "vitest" });
+    // The synthetic key is pinned: it must never collide with a real advisory id.
+    const lostIds = reportedAdvisories(selfVia).map((advisory: { id: string }) => advisory.id);
+    expect(lostIds).toEqual(["unanchored:vitest"]);
+
+    // POSITIVE: a cycle that does reach an advisory object stays a valid
+    // report, and that advisory is still counted exactly once.
+    const anchored = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "@vitest/coverage-v8": { severity: "critical", via: ["vitest"] },
+        vitest: {
+          severity: "critical",
+          via: ["@vitest/coverage-v8", { source: 7, severity: "critical", title: "reachable", name: "vitest" }]
+        }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 2, total: 2 } }
+    };
+    expect(validateAuditReport(anchored)).toHaveProperty("auditReportVersion", 2);
+    const anchoredOffenders = offendingAdvisories(anchored, moderate);
+    expect(anchoredOffenders).toHaveLength(1);
+    expect(anchoredOffenders[0]).toMatchObject({ id: "npm:7", severity: "critical" });
+
+    // A severity that is not a known string can never stand in for one, even
+    // when it coerces to a known key.
+    const arraySeverity = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "array-severity": { severity: ["low"], via: [{ source: 9, severity: "low", title: "array" }] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 0, critical: 0, total: 1 } }
+    };
+    expect(() => validateAuditReport(arraySeverity)).toThrow(/incomplete advisory trace/);
+  });
+
+  it("C03: one advisory id at conflicting severities keeps the highest in both orders (NEGATIVE control)", () => {
+    const moderate = { minSeverity: "moderate", allowlist: {} };
+    const advisoryVia = (severity: string, name: string, title = "RCE") => ({
+      url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
+      severity,
+      title,
+      name
+    });
+    const conflicting = (first: string, second: string) => ({
+      vulnerabilities: {
+        "pkg-first": { severity: first, via: [advisoryVia(first, "pkg-first")] },
+        "pkg-second": { severity: second, via: [advisoryVia(second, "pkg-second")] }
+      }
+    });
+    const criticalThenLow = offendingAdvisories(conflicting("critical", "low"), moderate);
+    const lowThenCritical = offendingAdvisories(conflicting("low", "critical"), moderate);
+    expect(criticalThenLow).toHaveLength(1);
+    expect(criticalThenLow[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+    expect(lowThenCritical).toHaveLength(1);
+    expect(lowThenCritical[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+
+    // POSITIVE: duplicates with the same id and severity still collapse to one
+    // entry, and an advisory below the floor is still ignored.
+    const duplicates = offendingAdvisories(conflicting("high", "high"), moderate);
+    expect(duplicates).toHaveLength(1);
+    expect(duplicates[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "high" });
+    expect(offendingAdvisories(conflicting("low", "low"), moderate)).toEqual([]);
+
+    // An unrecognised severity outranks every known one, `critical` included,
+    // so another entry of the same id can never lower it.
+    const unknownOrders = [
+      offendingAdvisories(conflicting("severe", "low"), moderate),
+      offendingAdvisories(conflicting("low", "severe"), moderate),
+      offendingAdvisories(conflicting("severe", "critical"), moderate),
+      offendingAdvisories(conflicting("critical", "severe"), moderate)
+    ];
+    for (const offenders of unknownOrders) {
+      expect(offenders).toHaveLength(1);
+      expect(offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "severe" });
+    }
+
+    // Equal severities keep the LAST title and module, exactly as before.
+    const duplicateTitles = {
+      vulnerabilities: {
+        "pkg-first": { severity: "high", via: [advisoryVia("high", "pkg-first", "first title")] },
+        "pkg-second": { severity: "high", via: [advisoryVia("high", "pkg-second", "second title")] }
+      }
+    };
+    const titled = offendingAdvisories(duplicateTitles, moderate);
+    expect(titled).toHaveLength(1);
+    expect(titled[0]).toMatchObject({
+      id: "GHSA-cccc-bbbb-aaaa",
+      severity: "high",
+      title: "second title",
+      module: "pkg-second"
+    });
+  });
+
+  it("C02: an attempt killed after writing partial output stays a retryable timeout (NEGATIVE control)", () => {
+    const partial = '{"auditReportVersion":2,"vulnerabilities":{"vitest":{"severity":"critical"';
+    const deadlineKill = { code: "ETIMEDOUT", errno: -60, signal: "SIGKILL", status: null, stdout: partial };
+    const killed = auditAttemptTimeoutPayload(deadlineKill, 40_000);
+    expect(retryableAuditError(killed)).toMatchObject({ code: "ETIMEDOUT" });
+
+    // POSITIVE: a normal non-zero exit that wrote output is still not a
+    // timeout, and a fault signal is still not one either.
+    const faultWithOutput = { code: null, errno: null, signal: "SIGSEGV", status: null, stdout: partial };
+    expect(auditAttemptTimeoutPayload({ status: 1, stdout: '{"auditReportVersion":2}' }, 40_000)).toBeUndefined();
+    expect(auditAttemptTimeoutPayload(faultWithOutput, 40_000)).toBeUndefined();
+
+    // The caller must never take the output of an attempt that did not exit
+    // normally as a report, complete bytes included: the gate trusts a report
+    // only from a child that ran to its own exit.
+    const completedText = { status: 1, signal: null, stdout: '{"auditReportVersion":2}' };
+    const completedBuffer = { status: 1, stdout: Buffer.from('{"auditReportVersion":2}') };
+    expect(auditAttemptCompletedOutput(completedText)).toBe('{"auditReportVersion":2}');
+    expect(auditAttemptCompletedOutput(completedBuffer)).toBe('{"auditReportVersion":2}');
+    expect(auditAttemptCompletedOutput({ status: null, signal: "SIGKILL", stdout: partial })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: null, signal: "SIGSEGV", stdout: partial })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ code: "ENOENT", stdout: "" })).toBeUndefined();
+
+    // An integer status alone does not make a report: a killed, faulted or
+    // independently failed attempt is refused, and so is an output shape that
+    // cannot be read without coercion.
+    const complete = JSON.stringify({
+      auditReportVersion: 2,
+      vulnerabilities: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } }
+    });
+    expect(validateAuditReport(JSON.parse(complete))).toHaveProperty("auditReportVersion", 2);
+    const captureError = { status: 1, signal: null, code: "ENOBUFS", stdout: complete };
+    expect(auditAttemptCompletedOutput(captureError)).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: "SIGSEGV", stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: null, signal: "SIGKILL", stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: null, killed: true, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: -1, signal: null, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: null, signal: null, stdout: complete })).toBeUndefined();
+    // A missing status refuses on its own: no signal, no error code, readable output.
+    expect(auditAttemptCompletedOutput({ signal: null, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: 9, stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: "", stdout: complete })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: [complete] })).toBeUndefined();
+    expect(auditAttemptCompletedOutput({ status: 1, signal: null, stdout: { toString: 5 } })).toBeUndefined();
+    const unreadableKill = { killed: true, signal: "SIGKILL", status: null, stdout: { toString: 5 } };
+    expect(auditAttemptTimeoutPayload(unreadableKill, 40_000)).toBeUndefined();
+    // An unnamed kill is still a kill: it keeps its retries and is never a report.
+    const unnamedKill = auditAttemptTimeoutPayload({ signal: "", status: null, stdout: "" }, 40_000);
+    expect(retryableAuditError(unnamedKill)).toMatchObject({ code: "ETIMEDOUT" });
+  });
+
+  it("the full gate refuses a report whose lost advisory would otherwise pass (C03 end to end)", () => {
+    const clean = {
+      auditReportVersion: 2,
+      vulnerabilities: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } }
+    };
+    const lostAdvisory = (severity: string, name: string) => ({
+      url: "https://github.com/advisories/GHSA-cccc-bbbb-aaaa",
+      severity,
+      title: "RCE",
+      name
+    });
+    const allowlistedAdvisory = {
+      url: "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+      severity: "high",
+      title: "zod",
+      name: "zod-dev"
+    };
+    const devAudit = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "pkg-critical": { severity: "critical", via: [lostAdvisory("critical", "pkg-critical")] },
+        "pkg-low": { severity: "low", via: [lostAdvisory("low", "pkg-low")] },
+        "zod-dev": { severity: "high", via: [allowlistedAdvisory] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 1, moderate: 0, high: 1, critical: 1, total: 3 } }
+    });
+    const verdict = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    // The gate must fail for the lost advisory alone: the allowlisted entry is
+    // observed and valid, so nothing is stale and nothing is invalid.
+    expect(verdict.offenders).toHaveLength(1);
+    expect(verdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+    expect(verdict.staleSourceAllowlist).toEqual([]);
+    expect(verdict.staleConsumerAllowlist).toEqual([]);
+    expect(verdict.invalidSourceAllowlist).toEqual([]);
+    expect(verdict.invalidConsumerAllowlist).toEqual([]);
+    expect(verdict.allowed).toEqual([]);
+
+    // The same id at a lower severity in another scope must not lower the
+    // reported one: the gate keeps the highest surviving entry across scopes
+    // too.
+    const consumerAudit = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "pkg-consumer": { severity: "moderate", via: [lostAdvisory("moderate", "pkg-consumer")] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0, total: 1 } }
+    });
+    const acrossScopes = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit,
+      consumerAudit,
+      consumerVersion: "4.0.0"
+    });
+    expect(acrossScopes.offenders).toHaveLength(1);
+    expect(acrossScopes.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+
+    // POSITIVE: the same scopes carrying only the allowlisted advisory pass.
+    const cleanDev = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: { "zod-dev": { severity: "high", via: [allowlistedAdvisory] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 1, critical: 0, total: 1 } }
+    });
+    const passing = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit: cleanDev,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(passing.offenders).toEqual([]);
+    expect(passing.staleSourceAllowlist).toEqual([]);
+    expect(passing.staleConsumerAllowlist).toEqual([]);
+    expect(passing.invalidSourceAllowlist).toEqual([]);
+    expect(passing.invalidConsumerAllowlist).toEqual([]);
+
+    // A lower severity in an EARLIER scope must not win over a higher one
+    // later: the merge is by rank, not by position.
+    const prodAudit = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: { "pkg-prod": { severity: "moderate", via: [lostAdvisory("moderate", "pkg-prod")] } },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0, total: 1 } }
+    });
+    const acrossOrder = evaluateAuditGate({
+      prodAudit,
+      devAudit,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(acrossOrder.offenders).toHaveLength(1);
+    expect(acrossOrder.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "critical" });
+
+    // An offender that only the consumer scope reports must reach the verdict.
+    const consumerOnly = validateAuditReport({
+      auditReportVersion: 2,
+      vulnerabilities: {
+        "pkg-consumer-only": { severity: "moderate", via: [lostAdvisory("moderate", "pkg-consumer-only")] }
+      },
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0, total: 1 } }
+    });
+    const consumerVerdict = evaluateAuditGate({
+      prodAudit: clean,
+      devAudit: cleanDev,
+      consumerAudit: consumerOnly,
+      consumerVersion: "4.0.0"
+    });
+    expect(consumerVerdict.offenders).toHaveLength(1);
+    expect(consumerVerdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "moderate" });
+
+    // An offender that only the production scope reports must reach the verdict.
+    const prodVerdict = evaluateAuditGate({
+      prodAudit,
+      devAudit: cleanDev,
+      consumerAudit: clean,
+      consumerVersion: "4.0.0"
+    });
+    expect(prodVerdict.offenders).toHaveLength(1);
+    expect(prodVerdict.offenders[0]).toMatchObject({ id: "GHSA-cccc-bbbb-aaaa", severity: "moderate" });
   });
 });

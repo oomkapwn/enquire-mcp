@@ -202,15 +202,50 @@ function auditErrorDiagnostic(value) {
 }
 
 /**
- * Map an `execFileSync` failure that produced NO output and was killed by the
- * per-attempt timeout onto a retryable transient payload. Anything that
- * produced output, or failed for another reason, is not a timeout and returns
- * `undefined` so the caller keeps its existing fail-closed handling.
+ * Read the stdout an `execFileSync` failure carries, without trusting its shape.
+ * Only a string and a Buffer are read; anything else is refused rather than
+ * coerced through a `toString` that may not be a function.
+ *
+ * @param {unknown} err - The thrown execFileSync error.
+ * @returns {string|undefined} The stdout text, `""` when the child wrote none, `undefined` when the
+ *   shape cannot be read.
+ */
+function auditOutputText(err) {
+  const value = err.stdout;
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (Buffer.isBuffer(value)) return value.toString();
+  return undefined;
+}
+
+/**
+ * Map an `execFileSync` failure whose child was KILLED onto a retryable
+ * transient payload, whether or not that child wrote output before it died.
+ *
+ * A kill is never a report: the per-attempt deadline (the SIGKILL
+ * `readAuditPayload` pins) and any signal name we cannot attribute produce a
+ * payload the caller retries while attempts remain, and whatever partial
+ * stdout such an attempt wrote is discarded instead of being parsed. Output
+ * alone no longer decides this: an attempt that wrote half a report and was
+ * then killed used to fall through to the caller, which read that output as
+ * if the child had exited normally.
  *
  * A fault signal (SIGSEGV, SIGABRT, …) is explicitly NOT one of those reasons:
- * it means the child died, so the registry endpoint never had a chance to
- * answer, and reporting it as `ETIMEDOUT` both mislabels the cause and spends
- * the retry budget on an attempt that will die the same way.
+ * it is never attributed to the deadline. Reporting it as `ETIMEDOUT` would
+ * mislabel the cause, and a retry would spend the budget on an attempt that
+ * may die the same way. It returns `undefined`, and so does a child that
+ * exited normally with a non-zero status — npm audit exits 1 when it finds
+ * vulnerabilities, and that stdout is output to be validated, not a timeout.
+ * An output shape that cannot be read is not a timeout either: the caller
+ * fails closed instead of retrying something it cannot explain.
+ *
+ * The summary names the registry endpoint as an assumption, not a finding. For
+ * a failure record that carries no fault-signal string, the code `ETIMEDOUT`,
+ * `killed === true` or any string signal (the empty one included) makes a
+ * retryable timeout whatever ended the child — an external signal or a
+ * capture overflow included — provided stdout is a string, a Buffer or
+ * absent; its content then only selects the summary. Anything else is not a
+ * timeout, a kill whose stdout cannot be read included.
  *
  * @param {unknown} err - The thrown execFileSync error.
  * @param {number} timeoutMs - The bound that was applied.
@@ -218,24 +253,57 @@ function auditErrorDiagnostic(value) {
  * @example
  * auditAttemptTimeoutPayload({ code: "ETIMEDOUT", signal: "SIGKILL", status: null, stdout: "" }, 40_000);
  * auditAttemptTimeoutPayload({ signal: "SIGSEGV", status: null, stdout: "" }, 40_000); // undefined
+ * auditAttemptTimeoutPayload({ status: 1, stdout: '{"auditReportVersion":2}' }, 40_000); // undefined
  */
 export function auditAttemptTimeoutPayload(err, timeoutMs) {
   if (!isRecord(err)) return undefined;
-  const output = typeof err.stdout === "string" ? err.stdout : (err.stdout?.toString?.() ?? "");
-  if (output.trim()) return undefined;
-  const signal = typeof err.signal === "string" && err.signal.length > 0 ? err.signal : undefined;
-  if (signal && AUDIT_FAULT_SIGNALS.has(signal)) return undefined;
+  const signal = typeof err.signal === "string" ? err.signal : undefined;
+  if (signal !== undefined && AUDIT_FAULT_SIGNALS.has(signal)) return undefined;
   const timedOut = err.code === "ETIMEDOUT" || err.killed === true || signal !== undefined;
   if (!timedOut) return undefined;
+  const output = auditOutputText(err);
+  if (output === undefined) return undefined;
+  const seconds = Math.round(timeoutMs / 1000);
   return {
     error: {
       code: "ETIMEDOUT",
       source: AUDIT_ATTEMPT_TIMEOUT_SOURCE,
-      summary:
-        `npm audit produced no output within ${Math.round(timeoutMs / 1000)} s — ` +
-        "the registry advisory endpoint did not answer"
+      summary: output.trim()
+        ? `npm audit was killed after writing partial output within ${seconds} s — ` +
+          "the registry advisory endpoint did not finish answering"
+        : `npm audit produced no output within ${seconds} s — ` + "the registry advisory endpoint did not answer"
     }
   };
+}
+
+/**
+ * Return the stdout of an `execFileSync` failure only when the child EXITED
+ * NORMALLY, so the output of a killed attempt is never taken as a report.
+ *
+ * A report is admitted only from a child that ran to its own exit: any signal
+ * at all (the per-attempt deadline's SIGKILL, a fault signal, an unnamed or
+ * numeric signal), a missing, non-integer or negative status, `killed === true`,
+ * or a non-empty string error code (`ENOBUFS`, `ENOENT`, …) means the output may
+ * be truncated, and a truncated report that happens to parse must not reach the
+ * gate as evidence.
+ *
+ * @param {unknown} err - The thrown execFileSync error.
+ * @returns {string|undefined} The stdout of a child that exited normally (absent stdout reads as
+ *   empty), or `undefined` when the value is not a record, a signal of any kind is present, the
+ *   status is not a non-negative integer, `killed` is `true`, a non-empty string `code` is set, or
+ *   stdout is neither absent, a string nor a Buffer. Completeness is not checked here: a normal
+ *   exit is necessary, not proof.
+ * @example
+ * auditAttemptCompletedOutput({ status: 1, signal: null, stdout: '{"auditReportVersion":2}' });
+ * auditAttemptCompletedOutput({ status: null, signal: "SIGSEGV", stdout: '{"audit' }); // undefined
+ */
+export function auditAttemptCompletedOutput(err) {
+  if (!isRecord(err)) return undefined;
+  if (err.signal !== null && err.signal !== undefined) return undefined;
+  if (!Number.isInteger(err.status) || err.status < 0) return undefined;
+  if (err.killed === true) return undefined;
+  if (typeof err.code === "string" && err.code.length > 0) return undefined;
+  return auditOutputText(err);
 }
 
 /**
@@ -279,6 +347,17 @@ function sleepMs(ms) {
   if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+/**
+ * Rank a severity string exactly: only a string that names a known severity
+ * ranks, so an array or an inherited property key can never stand in for one.
+ *
+ * @param {unknown} severity - Severity as the report wrote it.
+ * @returns {number|undefined} The rank, or `undefined` for an unknown severity.
+ */
+function severityRank(severity) {
+  return typeof severity === "string" && Object.hasOwn(SEV_RANK, severity) ? SEV_RANK[severity] : undefined;
+}
+
 function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), referrerSeverity = undefined) {
   if (visiting.has(packageName)) {
     // A CYCLE is not an incomplete trace. npm reports a package and the
@@ -292,8 +371,11 @@ function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), r
     // judge: the derived rank would contain the declared severity and
     // could never disagree with it. A cycle whose members disagree is not a
     // graph npm produces, so it is refused like any other inconsistency.
+    // The cycle still has to reach an advisory object somewhere in its
+    // closure; `traceReachesAdvisoryObject` is what refuses the ones that
+    // never do.
     const revisited = vulnerabilities[packageName];
-    const revisitedRank = isRecord(revisited) ? SEV_RANK[revisited.severity] : undefined;
+    const revisitedRank = isRecord(revisited) ? severityRank(revisited.severity) : undefined;
     if (revisitedRank === undefined || referrerSeverity === undefined) return undefined;
     return revisitedRank === referrerSeverity ? revisitedRank : undefined;
   }
@@ -305,14 +387,73 @@ function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), r
   let maximum = -1;
   for (const via of vulnerability.via) {
     const rank = isRecord(via)
-      ? SEV_RANK[via.severity]
+      ? severityRank(via.severity)
       : typeof via === "string" && Object.hasOwn(vulnerabilities, via)
-        ? advisoryTraceRank(via, vulnerabilities, nextVisiting, SEV_RANK[vulnerability.severity])
+        ? advisoryTraceRank(via, vulnerabilities, nextVisiting, severityRank(vulnerability.severity))
         : undefined;
     if (rank === undefined) return undefined;
     maximum = Math.max(maximum, rank);
   }
   return maximum >= 0 ? maximum : undefined;
+}
+
+/**
+ * Whether the `via` closure of `packageName` reaches at least one advisory
+ * object. A report that declares a vulnerability and never reaches an advisory
+ * carries no evidence for the severity it declares (C01). Any `via` entry that
+ * is an object counts as one; its identity and severity are read by the
+ * collector and the rank walk, not here.
+ *
+ * @param {string} packageName - Package whose closure is walked.
+ * @param {Record<string, unknown>} vulnerabilities - The report's `vulnerabilities` map.
+ * @param {Set<string>} [visiting] - Packages already on the current path.
+ * @returns {boolean} True when an advisory object is reachable from the package.
+ */
+function traceReachesAdvisoryObject(packageName, vulnerabilities, visiting = new Set()) {
+  if (visiting.has(packageName)) return false;
+  const vulnerability = vulnerabilities[packageName];
+  if (!isRecord(vulnerability) || !Array.isArray(vulnerability.via)) return false;
+  const nextVisiting = new Set(visiting).add(packageName);
+  for (const via of vulnerability.via) {
+    if (isRecord(via)) return true;
+    if (typeof via !== "string" || !Object.hasOwn(vulnerabilities, via)) continue;
+    if (traceReachesAdvisoryObject(via, vulnerabilities, nextVisiting)) return true;
+  }
+  return false;
+}
+
+/**
+ * Rank a severity for merging. An unrecognised severity ranks above every
+ * known one, so a future severity still fails closed instead of being hidden by
+ * a lower entry of the same advisory id.
+ *
+ * @param {unknown} severity - Severity string as the report wrote it.
+ * @returns {number} Merge rank; `Number.POSITIVE_INFINITY` for an unknown severity.
+ */
+function advisoryMergeRank(severity) {
+  const known = severityRank(severity);
+  return known === undefined ? Number.POSITIVE_INFINITY : known;
+}
+
+/**
+ * Record one advisory, keeping the HIGHEST severity seen for its id.
+ *
+ * C03 — the collector used to overwrite an id with the last entry it saw, so a
+ * `critical` advisory followed by a `low` copy of the same id disappeared below
+ * the threshold. A strictly LOWER severity is now refused, and a strictly
+ * HIGHER one replaces the recorded entry; equal severities still collapse to a
+ * single entry with the last title and module, exactly as before.
+ *
+ * @param {Map<string, {id: string, severity: string, title: string, module: string}>} found - Accumulator by id.
+ * @param {{id: string, severity: string, title: string, module: string}} advisory - Candidate entry.
+ * @returns {void}
+ */
+function recordAdvisory(found, advisory) {
+  const previous = found.get(advisory.id);
+  if (previous !== undefined && advisoryMergeRank(previous.severity) > advisoryMergeRank(advisory.severity)) {
+    return;
+  }
+  found.set(advisory.id, advisory);
 }
 
 /**
@@ -325,12 +466,21 @@ function advisoryTraceRank(packageName, vulnerabilities, visiting = new Set(), r
  * indistinguishable, so a legitimate dev-only waiver on a moderate advisory
  * was reported stale and the gate demanded its removal.
  *
+ * Two losses are closed here. C01: a package whose whole `via` closure carries
+ * no advisory object has nothing to collect, so it is reported under its own
+ * `unanchored:<package>` key with the severity the report declares for it, `unknown` when that is
+ * not a string —
+ * that is what let a `critical` package inside a string-`via` cycle reach the
+ * gate with an empty list. C03: one id at conflicting severities keeps the
+ * highest entry in either order.
+ *
  * @param {object} auditJson - parsed `npm audit --json`
  * @returns {Array<{id:string, severity:string, title:string, module:string}>}
  */
 export function reportedAdvisories(auditJson) {
   const found = new Map();
-  for (const [pkg, v] of Object.entries(auditJson?.vulnerabilities ?? {})) {
+  const vulnerabilities = auditJson?.vulnerabilities ?? {};
+  for (const [pkg, v] of Object.entries(vulnerabilities)) {
     for (const via of v?.via ?? []) {
       if (via && typeof via === "object") {
         const url = typeof via.url === "string" ? via.url : "";
@@ -341,9 +491,19 @@ export function reportedAdvisories(auditJson) {
         // advisory must still fail closed instead of disappearing from the gate.
         const id = ghsa ?? source ?? (url ? `url:${url}` : `unidentified:${pkg}:${via.title ?? "advisory"}`);
         const sev = typeof (via.severity ?? v.severity) === "string" ? (via.severity ?? v.severity) : "unknown";
-        found.set(id, { id, severity: sev, title: via.title ?? "", module: via.name ?? pkg });
+        recordAdvisory(found, { id, severity: sev, title: via.title ?? "", module: via.name ?? pkg });
       }
     }
+  }
+  for (const [pkg, v] of Object.entries(vulnerabilities)) {
+    if (traceReachesAdvisoryObject(pkg, vulnerabilities)) continue;
+    const severity = typeof v?.severity === "string" ? v.severity : "unknown";
+    recordAdvisory(found, {
+      id: `unanchored:${pkg}`,
+      severity,
+      title: "no advisory object in the via closure",
+      module: pkg
+    });
   }
   return [...found.values()];
 }
@@ -359,7 +519,7 @@ export function reportedAdvisories(auditJson) {
 export function offendingAdvisories(auditJson, { minSeverity, allowlist }) {
   const floor = SEV_RANK[minSeverity] ?? 2;
   return reportedAdvisories(auditJson).filter((advisory) => {
-    const rank = SEV_RANK[advisory.severity];
+    const rank = severityRank(advisory.severity);
     // Unknown future severities fail closed. Known severities below the
     // configured floor retain the existing scoped behavior.
     if (rank !== undefined && rank < floor) return false;
@@ -371,6 +531,12 @@ export function offendingAdvisories(auditJson, { minSeverity, allowlist }) {
  * Reject npm error payloads and malformed/truncated output before advisory
  * extraction. npm may exit non-zero with JSON for either real findings or a
  * registry/network failure; only an audit report is safe to inspect.
+ *
+ * A report is also refused when a vulnerability's `via` closure never reaches
+ * an advisory object (C01): the severity such a package declares has no
+ * evidence behind it, and accepting the graph used to leave the gate with an
+ * empty advisory list. A cycle whose members DO reach an advisory object stays
+ * eligible here; the rank and metadata checks below still apply to it.
  *
  * @param {unknown} value - Parsed npm JSON output.
  * @returns {object} Valid npm audit report.
@@ -393,8 +559,12 @@ export function validateAuditReport(value) {
   let traceIsValid = true;
   for (const name of vulnerabilityNames) {
     const vulnerability = value.vulnerabilities[name];
-    const declaredRank = isRecord(vulnerability) ? SEV_RANK[vulnerability.severity] : undefined;
-    if (declaredRank === undefined || advisoryTraceRank(name, value.vulnerabilities) !== declaredRank) {
+    const declaredRank = isRecord(vulnerability) ? severityRank(vulnerability.severity) : undefined;
+    if (
+      declaredRank === undefined ||
+      advisoryTraceRank(name, value.vulnerabilities) !== declaredRank ||
+      !traceReachesAdvisoryObject(name, value.vulnerabilities)
+    ) {
       traceIsValid = false;
       break;
     }
@@ -530,7 +700,7 @@ export function consumerAllowlistForVersion(version, allowlist) {
 /**
  * Find exceptions whose advisory has disappeared from the resolved graph.
  *
- * @param {Array<{id:string}>} advisories - Current thresholded advisories.
+ * @param {Array<{id:string}>} advisories - Every advisory the reports carry, unfiltered by threshold.
  * @param {Record<string,string>} allowlist - Expected temporary exceptions.
  * @returns {string[]} Stale GHSA ids that must be removed.
  */
@@ -570,6 +740,53 @@ export function invalidAllowlistEntries(allowlist) {
     .map(([id]) => id);
 }
 
+/**
+ * Pure core — decide the whole gate from three already-validated reports.
+ *
+ * The entrypoint prints and exits from this verdict, so the thresholds, the
+ * dev-only source allowlist and the RC-only consumer allowlist have exactly one
+ * definition. Exported so a test can prove that a lost advisory fails the gate
+ * for its own reason and not for a stale or invalid exception.
+ *
+ * @param {{prodAudit: object, devAudit: object, consumerAudit: object, consumerVersion: string}} scopes - Validated
+ *   reports.
+ * @returns {{offenders: Array<{id: string, severity: string, title: string, module: string}>, allowed: string[],
+ *   staleSourceAllowlist: string[], staleConsumerAllowlist: string[], invalidSourceAllowlist: string[],
+ *   invalidConsumerAllowlist: string[]}} The verdict.
+ * @example
+ * // `clean` is any report `validateAuditReport` already accepted.
+ * evaluateAuditGate({ prodAudit: clean, devAudit: clean, consumerAudit: clean, consumerVersion: "4.0.0" });
+ */
+export function evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumerVersion }) {
+  // A source exception is DEV-ONLY by construction. Passing ALLOWLIST to the prod
+  // call too (it used to) let a waiver silently cover the production graph as well, so a
+  // dependency that later became production-reachable would have been allowed without
+  // anyone changing the allowlist.
+  const prod = offendingAdvisories(prodAudit, { minSeverity: "moderate", allowlist: {} });
+  const dev = offendingAdvisories(devAudit, { minSeverity: "high", allowlist: ALLOWLIST });
+  const effectiveConsumerAllowlist = consumerAllowlistForVersion(consumerVersion, CONSUMER_ALLOWLIST);
+  const consumer = offendingAdvisories(consumerAudit, {
+    minSeverity: "moderate",
+    allowlist: effectiveConsumerAllowlist
+  });
+  // One id that survives two scopes' filters keeps its highest severity here too (C03).
+  const merged = new Map();
+  for (const advisory of [...prod, ...dev, ...consumer]) recordAdvisory(merged, advisory);
+  // Staleness asks "did this advisory disappear?", so it must see every reported
+  // advisory, not only the ones at or above each graph's threshold: a dev-only
+  // waiver on a moderate advisory is still live and must not be reported stale.
+  const sourceReported = [...reportedAdvisories(prodAudit), ...reportedAdvisories(devAudit)];
+  const consumerReported = reportedAdvisories(consumerAudit);
+  return {
+    offenders: [...merged.values()],
+    allowed: Object.keys(effectiveConsumerAllowlist),
+    staleSourceAllowlist: staleAllowlistEntries(sourceReported, ALLOWLIST),
+    staleConsumerAllowlist: staleAllowlistEntries(consumerReported, CONSUMER_ALLOWLIST),
+    invalidSourceAllowlist: invalidAllowlistEntries(ALLOWLIST),
+    invalidConsumerAllowlist: invalidAllowlistEntries(CONSUMER_ALLOWLIST)
+  };
+}
+
 function runNpm(args, options) {
   const { command, argsPrefix } = npmProcessSpec();
   return execFileSync(command, [...argsPrefix, ...args], {
@@ -591,11 +808,25 @@ function readAuditPayload(scopeFlag, cwd) {
       killSignal: "SIGKILL"
     });
   } catch (err) {
-    // A silent hang killed by the per-attempt bound is a transient, not a report.
+    // A silent hang killed by the per-attempt bound is a transient, not a report
+    // — and so is a non-fault kill that already wrote partial output (C02).
     const timedOut = auditAttemptTimeoutPayload(err, AUDIT_ATTEMPT_TIMEOUT_MS);
     if (timedOut) return timedOut;
-    // npm audit exits non-zero when vulns exist; the JSON is still on stdout.
-    output = err?.stdout?.toString() ?? "";
+    // npm audit exits non-zero when vulns exist; the JSON is still on stdout —
+    // but only the output of a child that exited normally is trusted as complete.
+    const completed = auditAttemptCompletedOutput(err);
+    if (completed === undefined) {
+      // Only validated fields are echoed — a safe code, a string signal, an integer status:
+      // the raw failure may carry registry text.
+      const code = isRecord(err) && typeof err.code === "string" && SAFE_AUDIT_CODE.test(err.code) ? err.code : "none";
+      const signal = isRecord(err) && typeof err.signal === "string" ? err.signal : "none";
+      const status = isRecord(err) && Number.isInteger(err.status) ? err.status : "none";
+      throw new Error(
+        `npm audit did not exit normally (code=${code}, signal=${signal}, status=${status}); ` +
+          "refusing to treat its output as a report"
+      );
+    }
+    output = completed;
     if (!output.trim()) throw new Error(`npm audit produced no JSON: ${err?.message ?? err}`);
   }
   let parsed;
@@ -660,43 +891,22 @@ if (isEntrypoint(import.meta.url)) {
   // Same thresholds as the bare gate this replaces: prod ≥ moderate, dev ≥ high.
   const prodAudit = runAudit("--omit=dev", REPO_ROOT, "source-prod");
   const devAudit = runAudit("--include=dev", REPO_ROOT, "source-dev");
-  // A source exception is DEV-ONLY by construction. Passing ALLOWLIST to the prod
-  // call too (it used to) let a waiver silently cover the production graph as well, so a
-  // dependency that later became production-reachable would have been allowed without
-  // anyone changing the allowlist.
-  const prod = offendingAdvisories(prodAudit, { minSeverity: "moderate", allowlist: {} });
-  const dev = offendingAdvisories(devAudit, { minSeverity: "high", allowlist: ALLOWLIST });
   const { audit: consumerAudit, version: consumerVersion } = runPublishedConsumerAudit();
-  const effectiveConsumerAllowlist = consumerAllowlistForVersion(consumerVersion, CONSUMER_ALLOWLIST);
-  const consumer = offendingAdvisories(consumerAudit, {
-    minSeverity: "moderate",
-    allowlist: effectiveConsumerAllowlist
-  });
-  const offenders = [...new Map([...prod, ...dev, ...consumer].map((a) => [a.id, a])).values()];
-  const allowed = Object.keys(effectiveConsumerAllowlist);
-  // Staleness asks "did this advisory disappear?", so it must see every reported
-  // advisory, not only the ones at or above each graph's threshold: a dev-only
-  // waiver on a moderate advisory is still live and must not be reported stale.
-  const sourceReported = [...reportedAdvisories(prodAudit), ...reportedAdvisories(devAudit)];
-  const consumerReported = reportedAdvisories(consumerAudit);
-  const staleSourceAllowlist = staleAllowlistEntries(sourceReported, ALLOWLIST);
-  const staleConsumerAllowlist = staleAllowlistEntries(consumerReported, CONSUMER_ALLOWLIST);
-  const invalidSourceAllowlist = invalidAllowlistEntries(ALLOWLIST);
-  const invalidConsumerAllowlist = invalidAllowlistEntries(CONSUMER_ALLOWLIST);
-  if (offenders.length > 0) {
+  const verdict = evaluateAuditGate({ prodAudit, devAudit, consumerAudit, consumerVersion });
+  if (verdict.offenders.length > 0) {
     console.error("[check-audit] FAIL — advisories not in the documented allowlist:");
-    for (const a of offenders) console.error(`  ${a.id} (${a.severity}) ${a.module} — ${a.title}`);
+    for (const a of verdict.offenders) console.error(`  ${a.id} (${a.severity}) ${a.module} — ${a.title}`);
     console.error(
       "\nFix the dependency, or add the advisory ID to the source allowlist or RC-only consumer allowlist."
     );
     process.exit(1);
   }
-  if (staleSourceAllowlist.length > 0 || staleConsumerAllowlist.length > 0) {
+  if (verdict.staleSourceAllowlist.length > 0 || verdict.staleConsumerAllowlist.length > 0) {
     console.error(
       `[check-audit] FAIL — stale allowlist entries (advisory absent from current audit report): ` +
         [
-          staleSourceAllowlist.length ? `source=${staleSourceAllowlist.join(",")}` : "",
-          staleConsumerAllowlist.length ? `consumer=${staleConsumerAllowlist.join(",")}` : ""
+          verdict.staleSourceAllowlist.length ? `source=${verdict.staleSourceAllowlist.join(",")}` : "",
+          verdict.staleConsumerAllowlist.length ? `consumer=${verdict.staleConsumerAllowlist.join(",")}` : ""
         ]
           .filter(Boolean)
           .join(" ")
@@ -704,12 +914,12 @@ if (isEntrypoint(import.meta.url)) {
     console.error("Remove the currently unobserved exception instead of carrying a silent permanent waiver.");
     process.exit(1);
   }
-  if (invalidSourceAllowlist.length > 0 || invalidConsumerAllowlist.length > 0) {
+  if (verdict.invalidSourceAllowlist.length > 0 || verdict.invalidConsumerAllowlist.length > 0) {
     console.error(
       `[check-audit] FAIL — exceptions lack a removal instruction or upstream URL: ` +
         [
-          invalidSourceAllowlist.length ? `source=${invalidSourceAllowlist.join(",")}` : "",
-          invalidConsumerAllowlist.length ? `consumer=${invalidConsumerAllowlist.join(",")}` : ""
+          verdict.invalidSourceAllowlist.length ? `source=${verdict.invalidSourceAllowlist.join(",")}` : "",
+          verdict.invalidConsumerAllowlist.length ? `consumer=${verdict.invalidConsumerAllowlist.join(",")}` : ""
         ]
           .filter(Boolean)
           .join(" ")
@@ -718,6 +928,6 @@ if (isEntrypoint(import.meta.url)) {
   }
   console.log(
     `[check-audit] OK — source tree and published-consumer resolution have no un-allowlisted advisories ` +
-      `(prod ≥ moderate, dev ≥ high). Temporary consumer-only upstream exceptions: ${allowed.join(", ")}.`
+      `(prod ≥ moderate, dev ≥ high). Temporary consumer-only upstream exceptions: ${verdict.allowed.join(", ")}.`
   );
 }

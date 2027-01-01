@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { frontmatterGet, frontmatterSearch, frontmatterSet } from "../src/tools/index.js";
+import { appendToNote, frontmatterGet, frontmatterSearch, frontmatterSet } from "../src/tools/index.js";
 import { Vault } from "../src/vault.js";
 
 let root: string;
@@ -261,6 +261,33 @@ describe("frontmatter_set", () => {
     expect(oneTrailing.changed_keys).toEqual(["~status"]);
     const oneTrailingReread = await frontmatterGet(v, { path: "one-trailing-newline.md" });
     expect(oneTrailingReread.frontmatter.note).toBe("Текст\n");
+
+    // M4-23 / A1-04 — a note that is nothing but frontmatter keeps the terminator of its closing
+    // delimiter. The rebuild keeps everything from the closing delimiter onwards verbatim, so
+    // that terminator is the document's last byte and belongs to the delimiter line, not to the
+    // body. Cutting it left `---` with no line break at all for LF, and the next append with an
+    // empty separator glued its text onto the delimiter line, so the block stopped closing the
+    // frontmatter and every key vanished from reads; for CRLF it left a bare CR, which this
+    // parser still reads as a line break — the keys survived there, but the file lost the
+    // terminator it was written with.
+    await fs.writeFile(path.join(root, "fm-only.md"), "---\nstatus: draft\n---\n");
+    await frontmatterSet(v, { path: "fm-only.md", set: { status: "done" } });
+    expect(await fs.readFile(path.join(root, "fm-only.md"), "utf8")).toBe("---\nstatus: done\n---\n");
+    await appendToNote(v, { path: "fm-only.md", content: "Text", separator: "" });
+    expect((await frontmatterGet(v, { path: "fm-only.md" })).frontmatter.status).toBe("done");
+
+    // The same note written with CRLF terminators keeps them: the delimiter's own `\r\n` is not
+    // a body newline either, and a lone CR is not the terminator the file was written with.
+    await fs.writeFile(path.join(root, "fm-only-crlf.md"), "---\r\nstatus: draft\r\n---\r\n");
+    await frontmatterSet(v, { path: "fm-only-crlf.md", set: { status: "done" } });
+    expect(await fs.readFile(path.join(root, "fm-only-crlf.md"), "utf8")).toBe("---\r\nstatus: done\r\n---\r\n");
+
+    // NEGATIVE control — a frontmatter-only note saved WITHOUT a final terminator must not gain
+    // one: the edit writes back exactly the bytes it read, and the document it rebuilt already
+    // ends with the delimiter line itself.
+    await fs.writeFile(path.join(root, "fm-only-no-nl.md"), "---\nstatus: draft\n---");
+    await frontmatterSet(v, { path: "fm-only-no-nl.md", set: { status: "done" } });
+    expect(await fs.readFile(path.join(root, "fm-only-no-nl.md"), "utf8")).toBe("---\nstatus: done\n---");
   });
 
   it("refuses to edit a note whose existing frontmatter is malformed YAML (rc.61 WRITE-2)", async () => {

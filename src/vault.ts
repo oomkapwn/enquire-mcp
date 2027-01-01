@@ -2149,11 +2149,18 @@ export class Vault {
       // `abs`, never the tmp leaf). An attacker who can drop `victim.md.tmp` as a symlink
       // to an out-of-vault file would redirect the write outside the vault AND leave the
       // note as a symlink. O_EXCL refuses to open an existing path (incl. a symlink), and
-      // the random suffix means the path can't be pre-planted; together they close it.
+      // the random name means the path can't be pre-planted; together they close it.
       // (The random name also fixes the rc.12 stale-`.tmp` footgun — a leftover tmp from a
       // crashed write no longer blocks future overwrites under a fixed `wx` name.)
       const tmpMode = targetLstat ? targetLstat.mode & 0o777 : 0o666;
-      const tmp = `${abs}.${randomBytes(8).toString("hex")}.tmp`;
+      // A2-18 — the transport's own name must not grow with the destination's basename: appending
+      // a nonce to it made the component 21 bytes longer, so a legal 235-byte basename produced a
+      // 256-byte temporary name that no filesystem accepts (NAME_MAX is 255 bytes on the common
+      // ones), and the atomic overwrite of such a note failed with ENAMETOOLONG — the backlink
+      // rewrite of a rename that had already moved its source included. A short random name in the
+      // same already-validated directory keeps every guarantee above (same filesystem, exclusive
+      // create, unpredictable, unlinked on failure) and always fits a path component.
+      const tmp = path.join(path.dirname(abs), `${randomBytes(8).toString("hex")}.tmp`);
       let fh: import("node:fs/promises").FileHandle | undefined;
       // Exclusive-open can fail before this invocation creates `tmp`. Unlink
       // only a leaf we actually opened — a collision must not delete a foreign
@@ -2269,7 +2276,7 @@ export class Vault {
    *
    * The tmp file is an internal transport: it is opened beside the already-validated
    * target, filled, and renamed onto it. Its admission is the target's admission, not its
-   * own — `Dest.md.<nonce>.tmp` ends in `.tmp`, so a read-paths allow-glob that admits
+   * own — the transport's name ends in `.tmp`, so a read-paths allow-glob that admits
    * `Dest.md` itself (an `*.md` glob, at any depth) cannot admit it, while an `*.tmp`
    * exclude-glob — which bites only at the vault root unless written depth-spanning —
    * refuses the transport while the destination it serves stays public. Before rc.8 that

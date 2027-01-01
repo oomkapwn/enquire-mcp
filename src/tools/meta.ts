@@ -1401,7 +1401,8 @@ function isUniversalAbsorber(src: string, start: number): boolean {
   if (src[start] !== "(") return false;
   let body = start + 1; // first char of the group body
   if (src[body] === "?") {
-    if (src[body + 1] === ":") body += 2; // non-capturing
+    // group prefix: non-capturing, named capture, or lookaround
+    if (src[body + 1] === ":") body += 2;
     else if (src[body + 1] === "<" && src[body + 2] !== "=" && src[body + 2] !== "!") {
       const close = src.indexOf(">", body);
       if (close === -1) return false;

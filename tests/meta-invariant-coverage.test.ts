@@ -1073,9 +1073,9 @@ const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES = [
     "watcher startup validation whitespace normalization",
     "cc3b4b08d762b89edf67eb7bd624c03c6935f8e965808fe4d8aa53e531380ede"
   ],
-  ["release case-id normalization", "a83cee3513bd0a4cd4e65480add995774000506d91a89247f27ac2e2cb13cff7"],
-  ["release expectation-id normalization", "5a7a82e008b2fe05fcd716f83e0137aeff45573b5ae03f836b4282b14ecc37bc"],
-  ["release root-id normalization", "d2f6083ccd8570cfd403131fef394275c823acf4e4903314feac994930446828"]
+  ["release case-id normalization", "d8c03c77474deb893583ad8566ef32058230e2af6a8109b2c52ba1dadb3a0fda"],
+  ["release expectation-id normalization", "7345bd9766862e3f7e2bcb3efa18ce4506c31ddcf567c3e11db447f5ad1496c1"],
+  ["release root-id normalization", "e1682f2d1675bbb7f2db88497fad3065524543335a4fb64d55f211745debc807"]
 ] as const satisfies readonly (readonly [ReviewedOrdinaryTransformId, string])[];
 const EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256 = new Map<ReviewedOrdinaryTransformId, string>(
   EXPECTED_REVIEWED_ORDINARY_OWNER_SHA256_ENTRIES

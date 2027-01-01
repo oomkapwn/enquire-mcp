@@ -78,43 +78,42 @@ const HELP_LINES = {
 
 if (args.includes("--help")) {
   const lines = HELP_LINES[scenario] || HELP_LINES.healthy;
-  process.stdout.write(lines.join("\n") + "\n");
-  process.exit(0);
-}
-
-let input = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  input += chunk;
-});
-process.stdin.on("end", () => {
-  const ids = [];
-  for (const line of input.split("\n")) {
-    if (line.trim() === "") continue;
-    try {
-      const message = JSON.parse(line);
-      if (message.id !== undefined) ids.push(message.id);
-    } catch {
-      // a malformed request is not what this stub is here to test
+  process.stdout.write(lines.join("\n") + "\n", () => process.exit(0));
+} else {
+  let input = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => {
+    input += chunk;
+  });
+  process.stdin.on("end", () => {
+    const ids = [];
+    for (const line of input.split("\n")) {
+      if (line.trim() === "") continue;
+      try {
+        const message = JSON.parse(line);
+        if (message.id !== undefined) ids.push(message.id);
+      } catch {
+        // a malformed request is not what this stub is here to test
+      }
     }
-  }
-  const responses = [];
-  if (ids.includes(1)) {
-    const initialize = { protocolVersion: "2024-11-05", capabilities: {}, serverInfo: { name: "enquire", version: "4.0.0" } };
-    responses.push({ jsonrpc: "2.0", id: 1, result: initialize });
-  }
-  if (scenario === "healthy" && ids.includes(2)) {
-    responses.push({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "obsidian_read_note" }, { name: "obsidian_search" }] } });
-  }
-  if (scenario === "error-mentions-tool" && ids.includes(2)) {
-    const error = { code: -32603, message: "tool obsidian_search is not registered" };
-    responses.push({ jsonrpc: "2.0", id: 2, error });
-  }
-  if (scenario === "id-mismatch") {
-    responses.push({ jsonrpc: "2.0", id: 3, result: { tools: [{ name: "obsidian_search" }] } });
-  }
-  process.stdout.write(responses.map((response) => JSON.stringify(response)).join("\n") + "\n");
-});
+    const responses = [];
+    if (ids.includes(1)) {
+      const initialize = { protocolVersion: "2024-11-05", capabilities: {}, serverInfo: { name: "enquire", version: "4.0.0" } };
+      responses.push({ jsonrpc: "2.0", id: 1, result: initialize });
+    }
+    if (scenario === "healthy" && ids.includes(2)) {
+      responses.push({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "obsidian_read_note" }, { name: "obsidian_search" }] } });
+    }
+    if (scenario === "error-mentions-tool" && ids.includes(2)) {
+      const error = { code: -32603, message: 'tool "obsidian_search" is not registered' };
+      responses.push({ jsonrpc: "2.0", id: 2, error });
+    }
+    if (scenario === "id-mismatch") {
+      responses.push({ jsonrpc: "2.0", id: 3, result: { tools: [{ name: "obsidian_search" }] } });
+    }
+    process.stdout.write(responses.map((response) => JSON.stringify(response)).join("\n") + "\n");
+  });
+}
 `;
 
 const DOCKER_SHIM_SOURCE = ["#!/bin/sh", 'exec "$DOCKER_STUB_NODE" "$DOCKER_STUB_SCRIPT" "$@"', ""].join("\n");

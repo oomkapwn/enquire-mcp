@@ -5414,7 +5414,7 @@ function nodeFloorCiProblems(workflow: string, enginesNode: unknown): string[] {
       "  printf '%s\\n' \"$out\" | tail -c 600",
       "  exit 1",
       "fi",
-      'grep -qi \'serve\' <<<"$out" || { echo "::error::--help did not list the serve subcommand"; printf \'%s\\n\' "$out" | tail -c 600; exit 1; }',
+      "printf '%s\\n' \"$out\" | node scripts/lib/docker-smoke-assert.mjs help || { printf '%s\\n' \"$out\" | tail -c 600; exit 1; }",
       'echo "OK — bin runs in image; --help lists serve"'
     ].join("\n");
     const expectedMcpDockerRun = [
@@ -5429,7 +5429,7 @@ function nodeFloorCiProblems(workflow: string, enginesNode: unknown): string[] {
       "  printf '%s\\n' \"$out\" | tail -c 1000",
       "  exit 1",
       "fi",
-      'grep -q \'"obsidian_search"\' <<<"$out" || { echo "::error::tools/list did not return obsidian_search from the container"; printf \'%s\\n\' "$out" | tail -c 1000; exit 1; }',
+      "printf '%s\\n' \"$out\" | node scripts/lib/docker-smoke-assert.mjs tools-list || { printf '%s\\n' \"$out\" | tail -c 1000; exit 1; }",
       'echo "OK — tools/list returned obsidian_search over stdio"'
     ].join("\n");
     if (
@@ -15161,10 +15161,10 @@ done`;
         replaceExactly(
           ci,
           "      - name: CLI smoke — the bin runs inside the image\n" +
-            "        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under",
+            "        # The assertion runs on the runner: the module reads the captured",
           "      - name: CLI smoke — the bin runs inside the image\n" +
             "        continue-on-error: true\n" +
-            "        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under"
+            "        # The assertion runs on the runner: the module reads the captured"
         ),
         pkg.engines?.node
       )

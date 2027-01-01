@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Smoke test: spawn the built MCP server, run the JSON-RPC handshake,
 // then call a few tools. Prints PASS/FAIL summary and exits non-zero on failure.
+// On the deterministic synthetic fixture every list and search below has a known
+// non-empty answer, so strict mode fails closed on an empty result or a skipped
+// step (audit C07); a real vault keeps the soft, shape-only checks.
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOL_MANIFEST } from "../dist/tool-manifest.js";
@@ -26,6 +30,24 @@ if (!positional[0]) {
 }
 const withFts = args.includes("--with-fts");
 
+// Audit C07 (G2): the synthetic fixture is recognized by its own file set, so
+// the strict assertions never reach a developer's real vault. On the fixture
+// the note, the canvas and the first chunk are read by fixed path, and every
+// quantity the fixture makes non-empty must come back non-empty.
+const FIXTURE_SIGNATURE = [
+  "INDEX.md",
+  "01_Projects/Apollo.md",
+  "01_Projects/Hermes.md",
+  "99_Daily/2026-05-02.md",
+  "Boards/Apollo Board.canvas",
+  ".obsidian/daily-notes.json"
+];
+const FIXTURE_NOTE = "01_Projects/Apollo.md";
+const FIXTURE_NOTE_TITLE = "Apollo";
+const FIXTURE_LINK_TARGET = "Hermes";
+const FIXTURE_CANVAS = "Boards/Apollo Board.canvas";
+const strict = FIXTURE_SIGNATURE.every((rel) => existsSync(path.join(vault, rel)));
+
 // v2.0.0-beta.3: enable --diagnostic-search-tools so smoke exercises the
 // full historical surface (5 search tools, including the 4 single-ranker
 // diagnostics gated behind the new flag in v2.0.0-beta.3+).
@@ -37,6 +59,7 @@ if (withFts) {
 } else {
   console.log("=== smoke variant: scan (no --persistent-index) ===");
 }
+console.log(strict ? "=== assertions: strict (synthetic fixture) ===" : "=== assertions: soft (real vault) ===");
 
 const proc = spawn("node", serveArgs, {
   stdio: ["pipe", "pipe", "pipe"]
@@ -94,6 +117,10 @@ function check(label, ok, detail) {
     failures.push(label);
   }
 }
+// Audit C07: an emptiness assertion that exists only on the synthetic fixture.
+function checkNonEmpty(label, value, detail) {
+  if (strict) check(label, Array.isArray(value) && value.length > 0, detail);
+}
 
 try {
   const init = await rpc("initialize", {
@@ -150,6 +177,7 @@ try {
   const listText = listNotes.result?.content?.[0]?.text ?? "";
   const listParsed = JSON.parse(listText);
   check("list_notes returns array", Array.isArray(listParsed), listText.slice(0, 200));
+  checkNonEmpty("list_notes returns at least one note", listParsed, `len=${listParsed?.length}`);
   console.log(
     `      → first 3: ${listParsed
       .slice(0, 3)
@@ -173,12 +201,37 @@ try {
       typeof searchParsed.scanned_notes === "number",
     searchText.slice(0, 200)
   );
+  if (strict) {
+    check(
+      "search_text returns at least one match",
+      searchParsed.matches?.length > 0 && searchParsed.scanned_notes > 0,
+      `matches=${searchParsed.matches?.length} scanned_notes=${searchParsed.scanned_notes}`
+    );
+  }
   console.log(
     `      → search hits: ${searchParsed.matches.length} of ${searchParsed.scanned_notes} scanned (mode=${searchParsed.mode})`
   );
 
-  // Read the first listed note round-trip.
-  if (listParsed[0]) {
+  // Read a note round-trip. On the synthetic fixture the path is fixed and the
+  // note must come back with its title and its wikilink, so an emptied list can
+  // no longer skip the read (audit C07); a real vault reads the first listed note.
+  let fixtureNote = null;
+  if (strict) {
+    const read = await rpc("tools/call", {
+      name: "obsidian_read_note",
+      arguments: { path: FIXTURE_NOTE }
+    });
+    const readText = read.result?.content?.[0]?.text ?? "";
+    fixtureNote = JSON.parse(readText);
+    const links = Array.isArray(fixtureNote.wikilinks) ? fixtureNote.wikilinks : [];
+    check(
+      "read_note round-trip",
+      fixtureNote.path === FIXTURE_NOTE &&
+        fixtureNote.title === FIXTURE_NOTE_TITLE &&
+        links.some((link) => link.target === FIXTURE_LINK_TARGET),
+      `path=${fixtureNote.path} title=${fixtureNote.title} wikilinks=${links.length}`
+    );
+  } else if (listParsed[0]) {
     const read = await rpc("tools/call", {
       name: "obsidian_read_note",
       arguments: { path: listParsed[0].path }
@@ -188,17 +241,28 @@ try {
     check("read_note round-trip", readParsed.title === listParsed[0].title, `title=${readParsed.title}`);
   }
 
-  // Try resolving the first wikilink we see in any note.
+  // Resolve a wikilink. On the synthetic fixture the sample is the fixture note's
+  // own first wikilink and it must resolve (audit C07); a real vault keeps the
+  // opportunistic scan over the first batch.
   let wikilinkSample = null;
-  for (const note of listParsed) {
-    const r = await rpc("tools/call", {
-      name: "obsidian_read_note",
-      arguments: { path: note.path }
-    });
-    const p = JSON.parse(r.result.content[0].text);
-    if (p.wikilinks?.length) {
-      wikilinkSample = { from: note.path, link: p.wikilinks[0] };
-      break;
+  if (strict) {
+    const link = Array.isArray(fixtureNote?.wikilinks) ? fixtureNote.wikilinks[0] : undefined;
+    if (link) {
+      wikilinkSample = { from: FIXTURE_NOTE, link };
+    } else {
+      check("resolve_wikilink finds the fixture target", false, `${FIXTURE_NOTE} came back without a wikilink`);
+    }
+  } else {
+    for (const note of listParsed) {
+      const r = await rpc("tools/call", {
+        name: "obsidian_read_note",
+        arguments: { path: note.path }
+      });
+      const p = JSON.parse(r.result.content[0].text);
+      if (p.wikilinks?.length) {
+        wikilinkSample = { from: note.path, link: p.wikilinks[0] };
+        break;
+      }
     }
   }
   if (wikilinkSample) {
@@ -210,20 +274,30 @@ try {
     console.log(
       `      → wikilink "[[${wikilinkSample.link.target}]]" from ${wikilinkSample.from}: found=${parsed.found} path=${parsed.path}`
     );
-    check("resolve_wikilink returns shape", typeof parsed.found === "boolean", JSON.stringify(parsed).slice(0, 200));
-  } else {
+    if (strict) {
+      check("resolve_wikilink finds the fixture target", parsed.found === true, JSON.stringify(parsed).slice(0, 200));
+    } else {
+      check("resolve_wikilink returns shape", typeof parsed.found === "boolean", JSON.stringify(parsed).slice(0, 200));
+    }
+  } else if (!strict) {
     console.log("      (no wikilinks found in first batch — skipping resolve test)");
   }
 
-  // Pick a target with at least one inbound link from our list_notes scan and try backlinks.
-  if (listParsed[0]) {
+  // The graph tools below run against one note: the fixed fixture note on the
+  // synthetic vault, so an emptied list can no longer skip them (audit C07), or
+  // the first listed note on a real vault.
+  const graphNote = strict ? { path: FIXTURE_NOTE, title: FIXTURE_NOTE_TITLE } : listParsed[0];
+
+  // Pick a target with at least one inbound link and try backlinks.
+  if (graphNote) {
     const back = await rpc("tools/call", {
       name: "obsidian_get_backlinks",
-      arguments: { path: listParsed[0].path, limit: 5 }
+      arguments: { path: graphNote.path, limit: 5 }
     });
     const backParsed = JSON.parse(back.result.content[0].text);
     check("get_backlinks returns array", Array.isArray(backParsed), back.result.content[0].text.slice(0, 200));
-    console.log(`      → backlinks to "${listParsed[0].title}": ${backParsed.length} hits`);
+    checkNonEmpty("get_backlinks finds at least one inbound link", backParsed, `len=${backParsed?.length}`);
+    console.log(`      → backlinks to "${graphNote.title}": ${backParsed.length} hits`);
   }
 
   // Run a tiny dataview query.
@@ -233,6 +307,7 @@ try {
   });
   const dqlParsed = JSON.parse(dql.result.content[0].text);
   check("dataview_query returns rows", Array.isArray(dqlParsed.rows), dql.result.content[0].text.slice(0, 200));
+  checkNonEmpty("dataview_query returns at least one row", dqlParsed.rows, `rows=${dqlParsed.rows?.length}`);
   console.log(`      → dql top 3 by mtime: ${dqlParsed.rows.map((r) => r["file.name"]).join(", ")}`);
 
   // List tags.
@@ -242,6 +317,7 @@ try {
   });
   const tagsParsed = JSON.parse(tags.result.content[0].text);
   check("list_tags returns array", Array.isArray(tagsParsed), tags.result.content[0].text.slice(0, 200));
+  checkNonEmpty("list_tags returns at least one tag", tagsParsed, `len=${tagsParsed?.length}`);
   console.log(`      → top tags: ${tagsParsed.map((t) => `#${t.tag}(${t.count})`).join(" ")}`);
 
   // Resources: vault info.
@@ -282,10 +358,10 @@ try {
   console.log(`      → prompts: ${promptNames.join(", ")}`);
 
   // Sanity-check the new D / E tools.
-  if (listParsed[0]) {
+  if (graphNote) {
     const outbound = await rpc("tools/call", {
       name: "obsidian_get_outbound_links",
-      arguments: { path: listParsed[0].path, include_unresolved: true }
+      arguments: { path: graphNote.path, include_unresolved: true }
     });
     const outboundParsed = JSON.parse(outbound.result.content[0].text);
     check(
@@ -293,7 +369,7 @@ try {
       Array.isArray(outboundParsed.links),
       outbound.result.content[0].text.slice(0, 200)
     );
-    console.log(`      → outbound from "${listParsed[0].title}": ${outboundParsed.links.length} link(s)`);
+    console.log(`      → outbound from "${graphNote.title}": ${outboundParsed.links.length} link(s)`);
   }
   const unresolved = await rpc("tools/call", {
     name: "obsidian_get_unresolved_wikilinks",
@@ -318,14 +394,17 @@ try {
       typeof statsParsed.broken_wikilinks === "number",
     stats.result.content[0].text.slice(0, 200)
   );
+  if (strict) {
+    check("stats counts at least one note", statsParsed.total_notes > 0, `total_notes=${statsParsed.total_notes}`);
+  }
   console.log(
     `      → stats: ${statsParsed.total_notes} notes · ${statsParsed.total_tags} tags · ${statsParsed.broken_wikilinks} broken links`
   );
 
-  if (listParsed[0]) {
+  if (graphNote) {
     const similar = await rpc("tools/call", {
       name: "obsidian_find_similar",
-      arguments: { path: listParsed[0].path, limit: 5 }
+      arguments: { path: graphNote.path, limit: 5 }
     });
     const similarParsed = JSON.parse(similar.result.content[0].text);
     check(
@@ -333,11 +412,11 @@ try {
       Array.isArray(similarParsed) && (similarParsed.length === 0 || typeof similarParsed[0].signals === "object"),
       similar.result.content[0].text.slice(0, 200)
     );
-    console.log(`      → find_similar from "${listParsed[0].title}": ${similarParsed.length} hit(s)`);
+    console.log(`      → find_similar from "${graphNote.title}": ${similarParsed.length} hit(s)`);
 
     const neighbors = await rpc("tools/call", {
       name: "obsidian_get_note_neighbors",
-      arguments: { path: listParsed[0].path }
+      arguments: { path: graphNote.path }
     });
     const neighborsParsed = JSON.parse(neighbors.result.content[0].text);
     check(
@@ -349,15 +428,20 @@ try {
         Array.isArray(neighborsParsed.tag_siblings),
       neighbors.result.content[0].text.slice(0, 200)
     );
+    checkNonEmpty(
+      "get_note_neighbors finds at least one inbound link",
+      neighborsParsed.inbound,
+      `inbound=${neighborsParsed.inbound?.length}`
+    );
     console.log(
       `      → neighbors of "${neighborsParsed.center.title}": ${neighborsParsed.outbound.length} out, ${neighborsParsed.inbound.length} in, ${neighborsParsed.tag_siblings.length} tag-sibling(s)`
     );
   }
 
-  // v1.7 — canvas tools. The CI synthetic vault has Boards/Apollo Board.canvas;
-  // a developer's real vault may have zero canvases. Both paths are smoke-OK
-  // — we just verify the tool returns an array, and exercise read_canvas only
-  // when at least one canvas exists.
+  // v1.7 — canvas tools. The CI synthetic vault has Boards/Apollo Board.canvas,
+  // and there the canvas must exist and carry nodes and edges (audit C07); a
+  // developer's real vault may have zero canvases, so there the shape check
+  // stays and read_canvas runs only when at least one canvas exists.
   const canvases = await rpc("tools/call", { name: "obsidian_list_canvases", arguments: {} });
   const canvasesParsed = JSON.parse(canvases.result.content[0].text);
   check(
@@ -365,11 +449,13 @@ try {
     Array.isArray(canvasesParsed) && (canvasesParsed.length === 0 || canvasesParsed[0].path?.endsWith(".canvas")),
     canvases.result.content[0].text.slice(0, 200)
   );
+  checkNonEmpty("list_canvases lists at least one canvas", canvasesParsed, `len=${canvasesParsed?.length}`);
   console.log(`      → list_canvases: ${canvasesParsed.length} .canvas file(s)`);
-  if (canvasesParsed[0]?.path) {
+  const canvasPath = strict ? FIXTURE_CANVAS : canvasesParsed[0]?.path;
+  if (canvasPath) {
     const canvas = await rpc("tools/call", {
       name: "obsidian_read_canvas",
-      arguments: { path: canvasesParsed[0].path }
+      arguments: { path: canvasPath }
     });
     const canvasParsed = JSON.parse(canvas.result.content[0].text);
     check(
@@ -380,6 +466,13 @@ try {
         typeof canvasParsed.summary === "object",
       canvas.result.content[0].text.slice(0, 200)
     );
+    if (strict) {
+      check(
+        "read_canvas has at least one node and one edge",
+        canvasParsed.nodes?.length > 0 && canvasParsed.edges?.length > 0,
+        `nodes=${canvasParsed.nodes?.length} edges=${canvasParsed.edges?.length}`
+      );
+    }
     console.log(
       `      → canvas "${canvasParsed.name}": ${canvasParsed.nodes.length} nodes (${Object.entries(canvasParsed.summary)
         .filter(([, v]) => v > 0)
@@ -398,6 +491,11 @@ try {
     "semantic_search returns tfidf-cosine matches",
     typeof semParsed === "object" && semParsed.method === "tfidf-cosine" && Array.isArray(semParsed.matches),
     sem.result.content[0].text.slice(0, 200)
+  );
+  checkNonEmpty(
+    "semantic_search returns at least one match",
+    semParsed.matches,
+    `matches=${semParsed.matches?.length}`
   );
   console.log(
     `      → semantic_search "${semParsed.query}": ${semParsed.matches.length}/${semParsed.total_docs} hit(s)`
@@ -418,6 +516,11 @@ try {
       Array.isArray(hybridParsed.signals_used) &&
       Array.isArray(hybridParsed.matches),
     hybridText.slice(0, 200)
+  );
+  checkNonEmpty(
+    "obsidian_search returns at least one match",
+    hybridParsed.matches,
+    `matches=${hybridParsed.matches?.length}`
   );
   console.log(
     `      → obsidian_search "${hybridParsed.query}": ${hybridParsed.matches.length} hit(s) via [${hybridParsed.signals_used.join(",")}]`
@@ -464,21 +567,35 @@ try {
     console.log(
       `      → fts5 hits: ${ftsParsed.matches.length} of ${ftsParsed.total_chunks} chunks across ${ftsParsed.total_files} files`
     );
+    checkNonEmpty(
+      "full_text_search returns at least one match",
+      ftsParsed.matches,
+      `matches=${ftsParsed.matches?.length}`
+    );
 
-    // Chunk resource — construct URI from a hit and read it back.
-    if (ftsParsed.matches.length > 0) {
-      const m = ftsParsed.matches[0];
-      const chunkUri = `obsidian://chunk/${m.chunk_index}/${m.rel_path}`;
+    // Chunk resource — construct the URI from a hit and read it back. On the
+    // synthetic fixture the URI is the fixture note's first chunk, so an empty
+    // search can no longer skip the read (audit C07), and that chunk must carry
+    // text; a real vault keeps the first hit.
+    let chunkTarget = null;
+    if (strict) {
+      chunkTarget = { chunk_index: 0, rel_path: FIXTURE_NOTE };
+    } else if (ftsParsed.matches.length > 0) {
+      chunkTarget = ftsParsed.matches[0];
+    }
+    if (chunkTarget) {
+      const chunkUri = `obsidian://chunk/${chunkTarget.chunk_index}/${chunkTarget.rel_path}`;
       const chunk = await rpc("resources/read", { uri: chunkUri });
       const chunkText = chunk.result?.contents?.[0]?.text ?? "";
       const chunkParsed = JSON.parse(chunkText);
+      const rawChunk = typeof chunkParsed.content === "string" && !chunkParsed.content.includes("[wikilink_targets:");
       check(
         "obsidian://chunk URI returns raw chunk content (no [wikilink_targets] enrichment leak)",
-        typeof chunkParsed.content === "string" && !chunkParsed.content.includes("[wikilink_targets:"),
+        strict ? rawChunk && chunkParsed.content.length > 0 : rawChunk,
         chunkText.slice(0, 200)
       );
       console.log(
-        `      → chunk ${m.chunk_index}/${m.rel_path}: ${chunkParsed.content.length} chars (line ${chunkParsed.line_start}–${chunkParsed.line_end})`
+        `      → chunk ${chunkTarget.chunk_index}/${chunkTarget.rel_path}: ${chunkParsed.content.length} chars (line ${chunkParsed.line_start}–${chunkParsed.line_end})`
       );
     }
 

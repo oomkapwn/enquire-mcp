@@ -32,7 +32,7 @@ jobs:
         run: |
           set -u
           manifest=.github/trusted-vitest-bootstrap.sha256
-          expected_manifest_sha=1f8cecfaf330e2d5b6159814ae61bc330e0c6f4af82ea7158c62d205066e8185
+          expected_manifest_sha=b622c450bd959c146367258809c25070ef1f322b0c36becc9a046b301f17348f
           expected_path_sha=5581eea048d9360a3fff43c79e1d55d40492a082ee468ee74c3738f60c2f82f9
           workflow=.github/workflows/ci.yml
           [[ -d .github && ! -L .github ]]
@@ -963,8 +963,9 @@ jobs:
       - name: Build the introspection image
         run: docker build -t enquire-mcp:ci .
       - name: CLI smoke — the bin runs inside the image
-        # here-string `grep <<<` avoids the `grep -q` early-close EPIPE that, under
-        # the runner's `bash -e`, would abort the step even on a successful match.
+        # The assertion runs on the runner: the module reads the captured
+        # `--help` on stdin and requires the `serve` command entry itself, so
+        # the word "server" in the program description cannot satisfy it.
         env:
           BASH_ENV: ""
         shell: bash
@@ -976,7 +977,7 @@ jobs:
             printf '%s\n' "$out" | tail -c 600
             exit 1
           fi
-          grep -qi 'serve' <<<"$out" || { echo "::error::--help did not list the serve subcommand"; printf '%s\n' "$out" | tail -c 600; exit 1; }
+          printf '%s\n' "$out" | node scripts/lib/docker-smoke-assert.mjs help || { printf '%s\n' "$out" | tail -c 600; exit 1; }
           echo "OK — bin runs in image; --help lists serve"
       - name: MCP tools/list smoke — stdio introspection (what Glama does)
         env:
@@ -994,5 +995,5 @@ jobs:
             printf '%s\n' "$out" | tail -c 1000
             exit 1
           fi
-          grep -q '"obsidian_search"' <<<"$out" || { echo "::error::tools/list did not return obsidian_search from the container"; printf '%s\n' "$out" | tail -c 1000; exit 1; }
+          printf '%s\n' "$out" | node scripts/lib/docker-smoke-assert.mjs tools-list || { printf '%s\n' "$out" | tail -c 1000; exit 1; }
           echo "OK — tools/list returned obsidian_search over stdio"

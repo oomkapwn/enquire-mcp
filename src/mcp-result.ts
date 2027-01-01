@@ -38,10 +38,10 @@ export interface TextResultAdmissionMeasurement {
 
 /**
  * True when `value` carries an own `toJSON` property that is custom JSON behaviour — an accessor or a
- * function, the two shapes `JSON.stringify` can observe or call. A data property of that name is
- * ordinary data and is admitted: a frontmatter key `toJSON: text` is a key like any other, and the
- * readers that admit parsed notes share this one rule so none of them rejects what a writer wrote
- * (A1-06).
+ * function, the two shapes `JSON.stringify` can observe or call. A data property of that name whose
+ * value is not a function is ordinary data and is admitted: a frontmatter key `toJSON: text` is a key
+ * like any other, and the readers that admit parsed notes share this one rule so none of them rejects
+ * what a writer wrote (A1-06).
  *
  * @param value - The object whose own `toJSON` property is inspected.
  * @returns True when the own `toJSON` property is an accessor or holds a function.

@@ -1,5 +1,4 @@
 import { types as utilTypes } from "node:util";
-import { hasCustomToJsonBehaviour } from "./mcp-result.js";
 import { foldTag, lookupFoldedKey, nfcLower } from "./name-fold.js";
 import type { FileEntry, Vault } from "./vault.js";
 import { compileLikeTokens, matchWildcardTokens } from "./wildcard-match.js";
@@ -399,11 +398,7 @@ function cloneDqlProjection(
     if (typeof value !== "object") throw new TypeError(`DQL projection contains unsupported ${typeof value}`);
     if (utilTypes.isProxy(value)) throw new TypeError("DQL projection contains a Proxy");
     if (active.has(value)) throw new TypeError("DQL projection contains a YAML alias cycle");
-    // A1-06 — an own `toJSON` is custom JSON behaviour only when it is an accessor or a function; a
-    // data property of that name is ordinary frontmatter data. An array that carries one stays rejected.
-    const arrayToJson = Array.isArray(value) && Object.hasOwn(value, "toJSON");
-    const customToJson = hasCustomToJsonBehaviour(value) || arrayToJson;
-    if (Object.getOwnPropertySymbols(value).length > 0 || customToJson) {
+    if (Object.getOwnPropertySymbols(value).length > 0 || Object.hasOwn(value, "toJSON")) {
       throw new TypeError("DQL projection contains custom JSON behavior");
     }
     active.add(value);

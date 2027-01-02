@@ -95,10 +95,39 @@ describe("isCatastrophicRegex — catastrophic patterns are flagged (NEGATIVE co
     "\\s*\\s*$", // whitespace run + failing anchor (~12s)
     "\\s*[:\\-]?\\s*$", // optional separator is transparent → still adjacent
     "a*x?a*$", // optional `x?` between → run stays adjacent
-    "\\w*\\d*$", // cross-class overlap (\\d ⊂ \\w) — probe-based detection catches it
+    "\\w*\\d*$", // cross-class overlap (\\d ⊂ \\w) — the engine's own membership decides it
     "(a)*(a)*$", // adjacent quantified GROUPS over the same atom
     "(\\w*\\w*)x", // adjacency INSIDE a group, failing literal tail outside it
-    "a*a*b$" // adjacent run + disjoint mandatory blocker (b can fail)
+    "a*a*b$", // adjacent run + disjoint mandatory blocker (b can fail)
+    // M4-02 — an overlap on a char the old 33-char probe alphabet did not contain
+    // (`OVERLAP_PROBES` held 0-9 a-c x y z A-C X Y Z _ space \t \n \r ! # - . * : ? / > @).
+    "q*q*$", // non-probe ASCII literal
+    "ж*ж*$", // non-ASCII literal
+    "é*é*$",
+    "q*\\w*$", // literal vs shorthand, overlapping only on `q`
+    "ς*σ*$", // /i overlap no ASCII probe could express
+    "(q)\\1*q*$", // `\1` repeats group 1 inside its own pattern, so its overlap cannot be decided in isolation
+    "a*\\b*a*$", // a quantified zero-width assertion between two runs consumes nothing, so it overlaps
+    "\\u{61}*\\u{61}*$", // without the `u` flag the sink does not read `\u{…}` as one code unit
+    // M4-03 — branches whose leading chars match the same text under the sink's `/i`
+    "(ς|σ)+$",
+    "(σ|ς)+$",
+    "(ͅ|ι)+$",
+    "(µ|μ)+$",
+    "(Μ|µ)+$",
+    "(ὑ|Ὑ)+$", // a real case pair: `toLowerCase`, an uppercase fold and the engine all join it
+    "(\\u{61}|u)+$", // `\u{…}` is not one code unit for the sink → broad leading atom
+    // M4-04 — an absorber tail that can still fail
+    "\\w*\\w*.+b$",
+    "\\w*\\w*.*b$",
+    "\\w*\\w*(.+)b$",
+    "\\w*\\w*(.+b)$", // a group that continues past the absorber does not absorb
+    "\\w*\\w*.+\\b$", // a word-boundary anchor after the absorber can fail
+    "\\w*\\w*.+$b", // a mandatory atom after the end anchor always fails
+    "\\w*\\w*(?=.+)$", // a lookaround consumes nothing — it is not an absorber
+    "\\w*\\w*.+^$", // `^` matches at position 0 only — the run and the absorber have left it
+    "\\w*\\w*^",
+    "\\w*\\w*.+(?!x?)$" // a negative lookaround can always fail, whatever its body
   ];
   for (const p of catastrophic) {
     it(`flags ${JSON.stringify(p)}`, () => {
@@ -136,22 +165,82 @@ describe("isCatastrophicRegex — safe patterns are NOT flagged (POSITIVE contro
     "^(Q|TODO|Open question):\\s*(.+)$", // a realistic capture-group override
     "(open|q)\\s*[:-]\\s*(.+)", // another realistic override (groups for capture, not repetition)
     // v3.10.0-rc.36 — adjacency precision: these MUST stay accepted (the fix must
-    // not over-flag common safe shapes; regression guards for the probe-based
+    // not over-flag common safe shapes; regression guards for the engine-decided
     // overlap + the `.`-greedy absorber tail exemption).
     "a*b*$", // adjacent but DISJOINT (different chars) → linear
     "a*b*c*$",
-    "\\d*\\s*x", // disjoint broad classes (\\d ∩ \\s = ∅) — probe overlap is empty
+    "\\d*\\s*x", // disjoint broad classes (\\d ∩ \\s = ∅) — no common code unit
     "\\w+\\s+", // word-run then whitespace-run — disjoint, extremely common
     "[#.]+\\s+", // the default pattern's inner group shape — disjoint class vs \\s
     "a*xa*$", // a MANDATORY `x` between breaks the adjacency run
     "\\s*\\s*(.+)$", // adjacent \\s* but a `.`-greedy absorber tail → benign
-    "\\s*[:\\-]?\\s*(.+)$" // the default's exact tail shape — absorber-saved
+    "\\s*[:\\-]?\\s*(.+)$", // the default's exact tail shape — absorber-saved
+    // M4-02 — scanning every code unit must not turn DISJOINT pairs into overlaps
+    "q*r*$", // non-probe literals, disjoint
+    "ж*ф*$", // non-ASCII literals, disjoint
+    "q*\\d*$", // non-probe literal vs shorthand, disjoint
+    "ж*\\s*$",
+    // M4-03 — pairs the sink does NOT fold together without the `u` flag
+    "(ſ|S)+$", // `ſ` keeps its own canonical form (its uppercase is ASCII)
+    "(ß|ss)+$", // `ß` and `s` are apart for the sink's `/i`, and for `toLowerCase`
+    "(ς|τ)+$", // disjoint under /i
+    // M4-04 — an absorber tail that nothing can fail after
+    "\\w*\\w*.+$",
+    "\\w*\\w*(.+)$",
+    "\\w*\\w*(?:.*)$",
+    "\\w*\\w*(?<q>.+)$", // named capture
+    "\\w*\\w*(.+)\\s*$" // a min-zero atom between the absorber and `$` (the absorber is a group here)
   ];
   for (const p of safe) {
     it(`accepts ${JSON.stringify(p)}`, () => {
       expect(isCatastrophicRegex(p)).toBe(false);
     });
   }
+});
+
+describe("isCatastrophicRegex — the three audited detector gaps (M4-02…M4-04)", () => {
+  // Red controls against the unmodified detector: each fails for its own defect
+  // and passes only when that defect is closed. They call the exported guard the
+  // tool itself calls, so they exercise the public surface, not a helper.
+  it("M4-02 flags an adjacent overlapping run on a char the probe alphabet missed (q*q*$)", () => {
+    expect(isCatastrophicRegex("q*q*$")).toBe(true);
+  });
+  it("M4-03: the fold verdict is the engine's own /i decision, or the previous fold's ((ς|σ)+$)", () => {
+    expect(isCatastrophicRegex("(ς|σ)+$")).toBe(true);
+    // Differential control: for every pair the audits named, the verdict must be what the sink's own
+    // regex says — `^(?:x)$` with the `i` flag matching `y` — or what the previous `toLowerCase` fold
+    // said, which the guard keeps as a floor. `toLowerCase` alone fails `ς`/`σ` and `ͅ`/`ι`. The
+    // engine's own answer is written out for each pair, so the control is a witness of what the sink
+    // does and not only a lock on the formula: a change in V8's `/i` canonicalization, or a wrong
+    // reading of it, fails here. `ὐ`/`υ` and `ᾷ`/`ᾳ` are pairs a simple uppercase mapping joins and
+    // the sink keeps apart — their full uppercase mapping is several code units.
+    const pairs: [string, string, boolean][] = [
+      ["ς", "σ", true],
+      ["ͅ", "ι", true],
+      ["µ", "μ", true],
+      ["Μ", "µ", true],
+      ["a", "A", true],
+      ["ſ", "S", false],
+      ["ß", "ss", false],
+      ["ς", "τ", false],
+      ["\u{1F51}", "\u{1F59}", true], // ὑ / Ὑ — a case pair every fold joins
+      ["\u{1F50}", "\u{03C5}", false], // ὐ / υ — apart for the sink and for `toLowerCase`
+      ["\u{1FB7}", "\u{1FB3}", false], // ᾷ / ᾳ — the same class
+      ["\u{212A}", "k", false], // the Kelvin sign: apart for the sink, joined by the floor
+      ["\u{212B}", "å", false], // Angstrom: the same
+      ["ẞ", "ß", false], // capital sharp s: the same
+      ["İ", "i", false],
+      ["ı", "I", false]
+    ];
+    for (const [x, y, engineFolds] of pairs) {
+      expect(new RegExp(`^(?:${x})$`, "i").test(y), `${x} vs ${y}: the engine`).toBe(engineFolds);
+      const legacyFolds = x.toLowerCase() === y.toLowerCase();
+      expect(isCatastrophicRegex(`(${x}|${y})+$`), `${x} vs ${y}`).toBe(engineFolds || legacyFolds);
+    }
+  });
+  it("M4-04 flags an overlapping run whose absorber tail can still fail (\\w*\\w*.+b$)", () => {
+    expect(isCatastrophicRegex("\\w*\\w*.+b$")).toBe(true);
+  });
 });
 
 describe("readUnboundedQuantifier", () => {

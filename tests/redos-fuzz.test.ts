@@ -15,6 +15,14 @@
 // Deterministic (seeded PRNG, fixed input) so a failure is reproducible. Only the
 // SAFE-classified candidates spawn a worker (flagged ones cost a microsecond), so
 // the wall-clock is bounded by the handful near the safe/catastrophic boundary.
+//
+// M4-02…M4-04 (audit 2026-12-29): the corpus was blind to the three gaps the
+// detector still had — every literal sat inside the old 33-char probe alphabet,
+// no branch pair differed only by case, and no absorber ever had a continuation
+// that can fail. Each gap is now a family the corpus reaches by construction:
+// the exponential ones (case branch pairs) on the short lines, the polynomial
+// ones (non-probe runs, absorber tails) on a long line, so a regression re-opens
+// as a hang instead of a silent under-flag.
 
 import { Worker } from "node:worker_threads";
 import { describe, expect, it } from "vitest";
@@ -28,10 +36,23 @@ function makeRng(seed: number): () => number {
     return s / 0x100000000;
   };
 }
-const LIT = ["a", "b", "c"];
+// `a`/`b`/`c` sit inside the old probe alphabet; `q` and `ж` do not; `ς` and `σ`
+// are distinct chars the sink's `/i` canonicalization folds together.
+const LIT = ["a", "b", "c", "q", "ж", "ς", "σ"];
+// Branch pairs that differ only by case: four fold together under the sink's
+// `/i`, while `ſ`/`S` stays apart without the `u` flag (a positive control).
+const CASE_PAIRS = [
+  ["ς", "σ"],
+  ["µ", "μ"],
+  ["ͅ", "ι"],
+  ["a", "A"],
+  ["ſ", "S"]
+];
 const QUANT = ["", "", "?", "*", "+", "{0,3}", "{2,5}", "{0,}", "??", "*?"];
 function genPattern(rnd: () => number): string {
   const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)] as T;
+  // M4-03: a quantified alternation of two case variants, reached by construction.
+  if (rnd() < 0.04) return `(${pick(CASE_PAIRS).join("|")})${pick(["+", "*"])}$`;
   const atom = (depth: number): string => {
     const r = rnd();
     if (depth < 2 && r < 0.25) {
@@ -83,18 +104,43 @@ function execAll(pattern: string, inputs: string[], ms: number): Promise<"ok" | 
 
 // The adversarial input must MATCH the pattern's alphabet to trigger its worst
 // case (an all-`a` string can't make a `b`-based pattern backtrack). The
-// generator's alphabet is {a,b,c}, so probe a few uniform/repeating runs + a
-// forcing-fail tail. A pattern that hangs on ANY of these is an under-flag.
-const ADVERSARIAL = [`${"a".repeat(40)}!`, `${"b".repeat(40)}!`, `${"ab".repeat(20)}!`, `${"abc".repeat(14)}!`];
+// generator's alphabet is LIT, so probe a uniform run of EVERY literal plus two
+// mixed runs, each with a forcing-fail tail. A pattern that hangs on ANY of
+// these is an under-flag.
+const ADVERSARIAL = [...LIT.map((ch) => `${ch.repeat(40)}!`), `${"ab".repeat(20)}!`, `${"abc".repeat(14)}!`];
+
+// M4-02: an adjacent overlapping run on chars outside the old probe alphabet.
+// Polynomial like the absorber tails, so each candidate is timed against a long
+// line of its own alphabet. A SAFE verdict here means the overlap on a non-probe
+// char is still missed.
+const NON_PROBE_RUNS = [
+  { pattern: "q*q*$", ch: "q" },
+  { pattern: "ж*ж*$", ch: "ж" },
+  { pattern: "ς*σ*$", ch: "σ" },
+  { pattern: "q*\\w*$", ch: "q" }
+];
+// M4-04: an adjacent overlapping run, a `.`-greedy absorber, and a continuation
+// that can still fail. The class is POLYNOMIAL — a 40-char line finishes in
+// microseconds — so each candidate is timed against a long line of its own
+// alphabet. A SAFE verdict here means the detector still exempts a run the
+// absorber does not neutralize.
+const ABSORBER_TAILS = [
+  { pattern: "\\w*\\w*.+b$", ch: "a" },
+  { pattern: "q*q*.+b$", ch: "q" },
+  { pattern: "ж*ж*.+b$", ch: "ж" },
+  { pattern: "ς*σ*.+b$", ch: "σ" },
+  { pattern: "a*\\w*.+b$", ch: "a" }
+];
+const LONG_RUN = 200_000;
 
 // A genuine catastrophic hang runs for many seconds (2^40-ish on these inputs); a
 // linear pattern finishes in <1ms. Under full-suite parallel load a worker can be
 // CPU-starved, so a single short timeout would FLAKE. We RE-CONFIRM any timeout
 // with a calm 5s budget: a real hang survives it, a starved-linear pattern
 // completes. Only a double-timeout counts as an under-flag.
-async function patternHangs(pattern: string): Promise<boolean> {
-  if ((await execAll(pattern, ADVERSARIAL, 1200)) !== "timeout") return false; // fast path: completed
-  return (await execAll(pattern, ADVERSARIAL, 5000)) === "timeout"; // re-confirm: genuine hang or load?
+async function patternHangs(pattern: string, inputs: string[] = ADVERSARIAL): Promise<boolean> {
+  if ((await execAll(pattern, inputs, 1200)) !== "timeout") return false; // fast path: completed
+  return (await execAll(pattern, inputs, 5000)) === "timeout"; // re-confirm: genuine hang or load?
 }
 
 describe("ReDoS guard fuzz — no SAFE-classified pattern may hang", () => {
@@ -102,11 +148,12 @@ describe("ReDoS guard fuzz — no SAFE-classified pattern may hang", () => {
     const rnd = makeRng(0x5eed1234);
     const N = 2000;
     const MAX_SAFE_EXEC = 150; // bound wall-clock (one worker per safe pattern)
+    const MAX_OFFENDERS = 4; // one under-flag already fails; every confirmed hang costs a full re-confirm budget
     const offenders: string[] = [];
     let safeChecked = 0;
     let bareTopLevelSafe = 0; // v3.10.0-rc.36: SAFE patterns that are a BARE top-level
     // concatenation (the rc.36 adjacency shape), not a wrapping quantified group.
-    for (let k = 0; k < N && safeChecked < MAX_SAFE_EXEC; k++) {
+    for (let k = 0; k < N && safeChecked < MAX_SAFE_EXEC && offenders.length < MAX_OFFENDERS; k++) {
       const p = genPattern(rnd);
       if (p.length > 200) continue; // mirror MAX_QUESTION_PATTERN_LEN
       try {
@@ -118,6 +165,12 @@ describe("ReDoS guard fuzz — no SAFE-classified pattern may hang", () => {
       safeChecked++;
       if (!p.startsWith("(")) bareTopLevelSafe++;
       if (await patternHangs(p)) offenders.push(p);
+    }
+    for (const { pattern, ch } of [...NON_PROBE_RUNS, ...ABSORBER_TAILS]) {
+      if (offenders.length >= MAX_OFFENDERS) break;
+      if (isCatastrophicRegex(pattern)) continue; // flagged → never compiled by the tool
+      safeChecked++;
+      if (await patternHangs(pattern, [`${ch.repeat(LONG_RUN)}!`])) offenders.push(pattern);
     }
     expect(offenders).toEqual([]); // any offender is an under-flag the guard must catch
     // v3.10.0-rc.36 (finding #10): the corpus must EXERCISE a healthy number of SAFE
@@ -136,5 +189,10 @@ describe("ReDoS guard fuzz — no SAFE-classified pattern may hang", () => {
     // run of `b`s (each `b` matches two ways → 2^n). `patternHangs` probes the
     // alphabet (incl. "bbbb…!"), proving the timer fires on a real hang.
     expect(await patternHangs("(a?b|b)+$")).toBe(true);
-  }, 30_000);
+    // M4-04: the absorber-tail class only shows on a LONG line, so this is the
+    // control for the long-line arm above …
+    expect(await patternHangs("\\w*\\w*.+b$", [`${"a".repeat(LONG_RUN)}!`])).toBe(true);
+    // … and a tail nothing can fail after stays fast on the same line.
+    expect(await patternHangs("\\w*\\w*.+$", [`${"a".repeat(LONG_RUN)}!`])).toBe(false);
+  }, 60_000);
 });

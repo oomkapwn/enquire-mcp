@@ -90,6 +90,15 @@
 // written, and a comment never changes whether it parses); and a blank line does not break the
 // contiguity between a comment and the key below it, while a comment that belongs to no key keeps
 // its place above every key.
+//
+// BYTE EXACTNESS OF THE EDIT ITSELF (A1-35 / GLM-24 ≡ M4-26 / A1-36 / A1-37 / G-22, audits of
+// 2026-12-29) — an explicitly requested key whose own bytes may spell an integer other than the one
+// the request carries (`id: 9007199254740993`, which loads as 9007199254740992) is re-serialized
+// although the parsed values are equal; a blank line that only separates a changed or deleted key
+// from the entry below it is kept whether or not that region carried a comment; a note that opens no
+// block keeps its BOM and is refused a key whose canonical dump has no key line a later edit can
+// resolve, so the tool never creates a key it can neither change nor delete; and the classification
+// ceiling is counted, and reported, in UTF-16 code units.
 
 import { dump, load } from "js-yaml";
 
@@ -394,7 +403,10 @@ interface BlockLine {
   raw: string;
 }
 
-/** Hard ceiling on a frontmatter block whose comments the rebuild preserves. */
+/**
+ * Hard ceiling on a frontmatter block whose comments the rebuild preserves, counted in UTF-16 code
+ * units (`String.prototype.length`) — G-22: not bytes, so a multi-lingual block may be larger in UTF-8.
+ */
 const MAX_COMMENT_BLOCK_CHARS = 64 * 1024;
 
 /** Hard ceiling on comment-looking occurrences one block may classify (one YAML parse each). */
@@ -876,6 +888,43 @@ function isOpaqueEntryLine(rest: string): boolean {
   return true;
 }
 
+/**
+ * The block's root indentation: the leading separation of its first entry line. A comment or a blank
+ * line does not define it, and an ordinary block has none.
+ *
+ * @param lines - {@link blockLogicalLines} of the raw block.
+ * @returns The root indentation; `""` when the block carries no entry line.
+ */
+function rootIndentOf(lines: readonly BlockLine[]): string {
+  for (const line of lines) {
+    if (isBlankYamlLine(line.text)) continue;
+    const { indent, rest } = splitIndent(line.text);
+    if (rest.charCodeAt(0) === 0x23) continue;
+    return indent;
+  }
+  return "";
+}
+
+/**
+ * The key an entry line at the root indentation declares: the key the LOADER reads from that spelling
+ * when the block's own mapping has it, otherwise the canonical form. An entry line whose spelling
+ * resolves to no key of the block is an OPAQUE entry: it bounds the region above it and is never
+ * replaced, so a key it declares cannot be changed or deleted by this edit. A deeper line continues
+ * the entry above it.
+ *
+ * @param rest - The logical line without its leading YAML separation.
+ * @param sourceMapping - The block's own top-level mapping.
+ * @returns The top-level key the line declares, or `null`.
+ */
+function declaredKeyOfEntryLine(rest: string, sourceMapping: Record<string, unknown>): string | null {
+  const captured = TOP_LEVEL_KEY_RE.exec(rest)?.[1];
+  if (captured === undefined) return null;
+  const loader = loaderKeyOf(captured);
+  if (loader !== null && Object.hasOwn(sourceMapping, loader)) return loader;
+  const canonical = canonicalYamlKey(captured);
+  return Object.hasOwn(sourceMapping, canonical) ? canonical : null;
+}
+
 /** The refusal for a comment that sits inside a value this edit has to replace. */
 function nestedValueCommentError(lineText: string): string {
   return (
@@ -897,6 +946,17 @@ function unregionedKeyError(key: string): string {
   return `Refusing to rewrite frontmatter — the canonical dump has no region for every requested key: ${key}`;
 }
 
+/**
+ * The refusal for a key the FIRST write would create in a spelling a later edit cannot recognize, so
+ * the tool would have written a key it can neither change nor delete (A1-36).
+ */
+function unwritableKeyError(key: string): string {
+  return (
+    "Refusing to rewrite frontmatter — this key cannot be written in a spelling a later edit can recognize, " +
+    `so writing it now would create a key this tool could neither change nor delete: ${key}`
+  );
+}
+
 /** The refusal for a neighbouring comment whose attachment would change with the key's shape. */
 function reattachedCommentError(key: string): string {
   return (
@@ -910,35 +970,118 @@ function reattachedCommentError(key: string): string {
  *
  * @param key - The top-level key to serialize.
  * @param value - The value to serialize.
+ * @param refuse - The refusal this function throws with; the first-write caller names its own (A1-36).
  * @returns The region's logical lines, without terminators.
  * @throws {Error} When the dumper cannot emit the region, its first line is not a key line for `key`,
  *   or the region does not parse back to exactly this key and value.
  */
-function dumpedRegionLines(key: string, value: unknown): string[] {
+function dumpedRegionLines(
+  key: string,
+  value: unknown,
+  refuse: (key: string) => string = unregionedKeyError
+): string[] {
   const normalized = normalizeDateOnly(value);
   let dumped: string;
   try {
     dumped = dump({ [key]: normalized }).trim();
   } catch {
-    throw new Error(unregionedKeyError(key));
+    throw new Error(refuse(key));
   }
   const regionLines = blockLines(dumped);
   const first = regionLines[0];
   const captured = first === undefined ? undefined : TOP_LEVEL_KEY_RE.exec(first)?.[1];
-  if (captured === undefined) throw new Error(unregionedKeyError(key));
-  if (loaderKeyOf(captured) !== key && canonicalYamlKey(captured) !== key) throw new Error(unregionedKeyError(key));
+  if (captured === undefined) throw new Error(refuse(key));
+  if (loaderKeyOf(captured) !== key && canonicalYamlKey(captured) !== key) throw new Error(refuse(key));
   let parsed: Record<string, unknown>;
   try {
     parsed = parseBlockMapping(dumped);
   } catch {
-    throw new Error(unregionedKeyError(key));
+    throw new Error(refuse(key));
   }
   const keys = Object.keys(parsed);
   const [firstKey] = keys;
   if (keys.length !== 1 || firstKey !== key || JSON.stringify(parsed[key]) !== JSON.stringify(normalized)) {
-    throw new Error(unregionedKeyError(key));
+    throw new Error(refuse(key));
   }
   return regionLines;
+}
+
+/**
+ * A1-35 — true when a value and the block's own value for the same key are the same integer OUTSIDE
+ * the safe range, so the loader may have rounded the author's number to the double both carry and the
+ * equality proves nothing about the author's bytes.
+ *
+ * @param source - The block's own value for the key.
+ * @param target - The requested value.
+ * @returns True when the two are the same integer beyond `Number.MAX_SAFE_INTEGER`.
+ */
+function isRoundedIntegerEquality(source: unknown, target: unknown): boolean {
+  return (
+    typeof source === "number" &&
+    typeof target === "number" &&
+    Number.isInteger(source) &&
+    !Number.isSafeInteger(source) &&
+    source === target
+  );
+}
+
+/**
+ * A1-35 — true when a key's own line already spells `target` as its scalar, so an explicit request
+ * that parses equal to the block's own value is a no-op after all.
+ *
+ * @param line - The key's own logical line, or `undefined` when the rebuild cannot locate it.
+ * @param target - The requested value.
+ * @returns True when the line's scalar text is exactly the requested number's own spelling.
+ */
+function keyLineSpellsValue(line: BlockLine | undefined, target: unknown): boolean {
+  if (line === undefined) return false;
+  const { rest } = splitIndent(line.text);
+  const captured = TOP_LEVEL_KEY_RE.exec(rest)?.[1];
+  if (captured === undefined) return false;
+  const scalar = rest.slice(captured.length + 1);
+  let start = 0;
+  while (start < scalar.length && isYamlSpace(scalar.charCodeAt(start))) start += 1;
+  return trimYamlTrailingSpace(scalar.slice(start)) === String(target);
+}
+
+/**
+ * A1-35 — the explicitly requested keys whose own bytes in `source` may spell a number other than the
+ * one the request carries, so a request that parses equal to the block's own value is still a change.
+ * `frontmatter_set` reports exactly these keys in `changed_keys` and passes the requested keys to
+ * {@link stringifyFrontmatterPreservingUntouchedKeys}, which applies the same rule to their regions.
+ *
+ * @param source - Raw note text whose frontmatter block is read (a leading BOM is ignored).
+ * @param requests - The explicitly requested values, keyed by top-level key.
+ * @returns The requested keys the rebuild must rewrite, in request order.
+ * @example
+ * ```ts
+ * explicitKeysNeedingRewrite("---\nid: 9007199254740993\n---\n", { id: 9007199254740992 }); // ["id"]
+ * ```
+ */
+export function explicitKeysNeedingRewrite(source: string, requests: Readonly<Record<string, unknown>>): string[] {
+  const out: string[] = [];
+  const input = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
+  const bounds = input === "" ? null : frontmatterBounds(input);
+  if (bounds === null || bounds.closeStart === -1) return out;
+  const rawBlock = input.slice(bounds.matterStart, bounds.closeStart);
+  let sourceMapping: Record<string, unknown>;
+  try {
+    sourceMapping = parseBlockMapping(rawBlock);
+  } catch {
+    return out;
+  }
+  const lines = blockLogicalLines(rawBlock);
+  const rootIndentLength = rootIndentOf(lines).length;
+  for (const key of Object.keys(requests)) {
+    if (!Object.hasOwn(sourceMapping, key)) continue;
+    if (!isRoundedIntegerEquality(sourceMapping[key], requests[key])) continue;
+    const keyLine = lines.findIndex((line) => {
+      const { indent, rest } = splitIndent(line.text);
+      return indent.length === rootIndentLength && declaredKeyOfEntryLine(rest, sourceMapping) === key;
+    });
+    if (!keyLineSpellsValue(lines[keyLine], requests[key])) out.push(key);
+  }
+  return out;
 }
 
 /**
@@ -949,15 +1092,29 @@ function dumpedRegionLines(key: string, value: unknown): string[] {
  * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
  * @param body - The exact post-frontmatter body the result must end with.
  * @param data - Target frontmatter object.
- * @returns The rebuilt document; the canonical document when `source` opens no frontmatter block.
+ * @param explicitKeys - The keys the caller requested explicitly; see {@link explicitKeysNeedingRewrite}.
+ * @returns The rebuilt document; the canonical document, BOM included, when `source` opens no block.
  * @throws {Error} When a key this edit changes cannot be located or replaced without losing text the
- *   author wrote, or when the rebuilt document cannot be verified.
+ *   author wrote, when a key would be created in a spelling a later edit cannot recognize, or when the
+ *   rebuilt document cannot be verified.
  */
-function rebuildFrontmatterPreservingUntouched(source: string, body: string, data: Record<string, unknown>): string {
+function rebuildFrontmatterPreservingUntouched(
+  source: string,
+  body: string,
+  data: Record<string, unknown>,
+  explicitKeys?: ReadonlySet<string>
+): string {
   const bom = source.charCodeAt(0) === 0xfeff ? "\ufeff" : "";
   const input = bom === "" ? source : source.slice(1);
   const bounds = input === "" ? null : frontmatterBounds(input);
-  if (bounds === null) return stringifyFrontmatter(body, data);
+  if (bounds === null) {
+    // A1-36 — the first write is held to the rule every later edit applies: a key whose canonical dump
+    // has no key line this rebuild can resolve would be written here and could then be neither changed
+    // nor deleted.
+    for (const key of Object.keys(data)) dumpedRegionLines(key, data[key], unwritableKeyError);
+    // GLM-24 / M4-26 — the BOM the note opened with survives this path as it survives a rebuild.
+    return `${bom}${stringifyFrontmatter(body, data)}`;
+  }
   const { matterStart, closeStart } = bounds;
   if (closeStart === -1) {
     throw new Error("Refusing to rewrite frontmatter — the block is never closed, so its keys cannot be preserved");
@@ -974,14 +1131,7 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
 
   // The block's root indentation: the leading separation of its first entry line. A comment or a blank
   // line does not define it, and an ordinary block has none.
-  let rootIndent = "";
-  for (const line of lines) {
-    if (isBlankYamlLine(line.text)) continue;
-    const { indent, rest } = splitIndent(line.text);
-    if (rest.charCodeAt(0) === 0x23) continue;
-    rootIndent = indent;
-    break;
-  }
+  const rootIndent = rootIndentOf(lines);
   const rootIndentLength = rootIndent.length;
   const isCommentLine = (text: string): boolean => splitIndent(text).rest.charCodeAt(0) === 0x23;
   const isTopLevelCommentLine = (text: string): boolean =>
@@ -997,19 +1147,7 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
   const regions: KeyRegion[] = [];
   for (const [index, line] of lines.entries()) {
     const { indent, rest } = splitIndent(line.text);
-    let key: string | null = null;
-    if (indent.length === rootIndentLength) {
-      const captured = TOP_LEVEL_KEY_RE.exec(rest)?.[1];
-      if (captured !== undefined) {
-        const loader = loaderKeyOf(captured);
-        const canonical = canonicalYamlKey(captured);
-        if (loader !== null && Object.hasOwn(sourceMapping, loader)) {
-          key = loader;
-        } else if (Object.hasOwn(sourceMapping, canonical)) {
-          key = canonical;
-        }
-      }
-    }
+    const key = indent.length === rootIndentLength ? declaredKeyOfEntryLine(rest, sourceMapping) : null;
     if (key !== null) {
       regions.push({ key, keyLine: index, end: lines.length, valueEnd: lines.length });
     } else if (indent.length <= rootIndentLength && isOpaqueEntryLine(rest)) {
@@ -1021,21 +1159,29 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
     region.end = next === undefined ? lines.length : next.keyLine;
     region.valueEnd = region.end;
   }
-  const declared = new Set<string>();
+  const regionByKey = new Map<string, KeyRegion>();
   for (const region of regions) {
     if (region.key === null) continue;
-    if (declared.has(region.key)) {
+    if (regionByKey.has(region.key)) {
       throw new Error(
         `Refusing to rewrite frontmatter — two key lines resolve to the same top-level key: ${region.key}`
       );
     }
-    declared.add(region.key);
+    regionByKey.set(region.key, region);
   }
   const isDeleted = (key: string | null): boolean => key !== null && !Object.hasOwn(data, key);
-  const isTouched = (key: string | null): boolean =>
-    key !== null && !isDeleted(key) && JSON.stringify(sourceMapping[key]) !== JSON.stringify(data[key]);
+  const isTouched = (key: string | null): boolean => {
+    if (key === null || isDeleted(key)) return false;
+    if (JSON.stringify(sourceMapping[key]) !== JSON.stringify(data[key])) return true;
+    // A1-35 — an explicitly requested key whose own bytes may spell another number than the one the
+    // request carries is changed even though the parsed values are equal.
+    if (explicitKeys === undefined || !explicitKeys.has(key)) return false;
+    if (!isRoundedIntegerEquality(sourceMapping[key], data[key])) return false;
+    const region = regionByKey.get(key);
+    return !keyLineSpellsValue(lines[region?.keyLine ?? -1], data[key]);
+  };
   for (const key of Object.keys(sourceMapping)) {
-    if (!declared.has(key) && (isDeleted(key) || isTouched(key))) throw new Error(unlocatedKeyError(key));
+    if (!regionByKey.has(key) && (isDeleted(key) || isTouched(key))) throw new Error(unlocatedKeyError(key));
   }
   const appendedKeys = Object.keys(data).filter((key) => !Object.hasOwn(sourceMapping, key));
 
@@ -1043,7 +1189,6 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
   // only a key the edit changes or deletes needs to know which of its `#` occurrences are comments.
   const candidates = commentCandidates(lines);
   const spans: Array<readonly [number, number]> = [];
-  const analysed = new Set<KeyRegion>();
   for (const region of regions) {
     if (!isDeleted(region.key) && !isTouched(region.key)) continue;
     const hasCandidate = candidates.some(
@@ -1051,7 +1196,6 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
     );
     if (!hasCandidate) continue;
     spans.push([region.keyLine, region.end]);
-    analysed.add(region);
   }
   const firstRegion = regions[0];
   const headerEnd = firstRegion === undefined ? lines.length : firstRegion.keyLine;
@@ -1064,7 +1208,7 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
   if (selected.length > 0) {
     if (rawBlock.length > MAX_COMMENT_BLOCK_CHARS) {
       throw new Error(
-        `Refusing to rewrite frontmatter — the block is longer than ${MAX_COMMENT_BLOCK_CHARS} characters`
+        `Refusing to rewrite frontmatter — the block is longer than ${MAX_COMMENT_BLOCK_CHARS} UTF-16 code units`
       );
     }
     let real: boolean[];
@@ -1080,7 +1224,11 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
       if (real[index] === true) realByLine.set(candidate.line, candidate);
     }
   }
-  for (const region of analysed) {
+  // A1-37 — the value's end is recomputed for EVERY region this edit changes or deletes, whether or not
+  // its comments had to be classified: a blank line that only separates the region from the entry below
+  // is not part of the value, so the replacement must not swallow it.
+  for (const region of regions) {
+    if (!isDeleted(region.key) && !isTouched(region.key)) continue;
     let valueEnd = region.keyLine + 1;
     for (let index = region.keyLine + 1; index < region.end; index += 1) {
       const line = lines[index];
@@ -1296,7 +1444,9 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  * re-serializes ONLY the keys whose value differs from the block's own mapping; a key this edit deletes
  * is removed, and a key it adds is appended after the lines that belong to the last value (its
  * trailing blank lines and a nested comment included) and before the top-level comments that stay in
- * the block footer.
+ * the block footer. A key the caller names in `explicitKeys` is also re-serialized when its own bytes
+ * may spell an integer other than the one `data` carries for it (A1-35), and a blank line that only
+ * separates a changed or deleted key from the entry below it is kept (A1-37).
  *
  * A comment that belongs to a key this edit does not change is preserved with that key, and a key the
  * edit keeps verbatim is never classified, so no classification ceiling bounds what an untouched key
@@ -1310,7 +1460,10 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  * quoted key that contains a colon, an explicit `? key`) bounds the region above it and is never
  * replaced, so a key such an entry declares can be neither changed nor deleted by this edit. The
  * block's own root indentation is honoured: an entry line is one at that indentation, and a deeper
- * line continues the entry above it.
+ * line continues the entry above it. A note that opens no block is held to the same rule before its
+ * canonical document is written: a key whose canonical dump has no key line this rebuild can resolve
+ * is refused instead of created (A1-36), and the BOM the note opened with is preserved (GLM-24 /
+ * M4-26).
  *
  * The result is verified before it is returned: the rebuilt document must re-parse to exactly `data`
  * with `coerced === false`, its body must equal `body`, every alias shared by untouched keys must still
@@ -1320,14 +1473,18 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
  * @param source - Raw note text whose frontmatter block is rebuilt (a leading BOM is preserved).
  * @param body - The exact post-frontmatter body the result must end with.
  * @param data - Target frontmatter object.
+ * @param explicitKeys - The keys the caller requested explicitly; an explicitly requested key whose
+ *   own bytes may spell an integer other than the one `data` carries for it is re-serialized even
+ *   though the parsed values are equal (A1-35, see {@link explicitKeysNeedingRewrite}).
  * @returns The rebuilt document; the canonical {@link stringifyFrontmatter} document when `source`
  *   opens no frontmatter block (there is nothing to preserve).
  * @throws {Error} When the block is never closed or is not a YAML mapping, when a key this edit changes
- *   or deletes has no key line the rebuild can resolve, when a comment sits inside a key this edit
+ *   or deletes has no key line the rebuild can resolve, when a key would be created in a spelling a
+ *   later edit cannot recognize, when a comment sits inside a key this edit
  *   changes (including one that closes a value continuing below the key line), when a neighbouring
  *   comment would come back attached to another entry, when a key this edit changes needs more than
  *   {@link MAX_CLASSIFIED_COMMENTS} classifications or its block is longer than
- *   {@link MAX_COMMENT_BLOCK_CHARS} characters, or when the rebuilt document fails verification.
+ *   {@link MAX_COMMENT_BLOCK_CHARS} UTF-16 code units, or when the rebuilt document fails verification.
  * @example
  * ```ts
  * const doc = stringifyFrontmatterPreservingUntouchedKeys(
@@ -1341,14 +1498,15 @@ function rebuildFrontmatterPreservingUntouched(source: string, body: string, dat
 export function stringifyFrontmatterPreservingUntouchedKeys(
   source: string,
   body: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  explicitKeys?: ReadonlySet<string>
 ): string {
-  const rebuilt = rebuildFrontmatterPreservingUntouched(source, body, data);
+  const rebuilt = rebuildFrontmatterPreservingUntouched(source, body, data, explicitKeys);
   const input = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
   if (input === "" || frontmatterBounds(input) === null) return rebuilt;
   let reread: string;
   try {
-    reread = rebuildFrontmatterPreservingUntouched(rebuilt, body, data);
+    reread = rebuildFrontmatterPreservingUntouched(rebuilt, body, data, explicitKeys);
   } catch (err) {
     throw new Error(
       "Refusing to rewrite frontmatter — the rewritten block could not be read back: " +

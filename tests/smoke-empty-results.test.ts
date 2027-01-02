@@ -18,6 +18,12 @@
 // marker file, so a run that silently used the real server can never pass as a
 // control.
 //
+// Every strict assertion the gate makes on the synthetic fixture is named by
+// its own FAIL line in the negative controls, so removing any one of them from
+// scripts/smoke.mjs fails this file. No list can trip two of them — the umbrella
+// search's signal list and the fixture note read — so on the emptied server the
+// stub also answers without a signal and returns that note without its wikilink.
+//
 // The populated variant is the positive control: the same stub with non-empty
 // results must pass, so the negative controls can only fail for emptiness.
 
@@ -41,6 +47,9 @@ const EMPTIED_SCAN_TOOLS = [
   "list_notes",
   "search_text",
   "resolve_wikilink",
+  "get_backlinks",
+  "dataview_query",
+  "list_tags",
   "vault/info",
   "get_outbound_links",
   "find_similar",
@@ -53,6 +62,33 @@ const EMPTIED_SCAN_TOOLS = [
 ];
 // The FTS-only surface: the search itself and the chunk resource it used to skip.
 const EMPTIED_FTS_TOOLS = ["full_text_search", "obsidian://chunk"];
+// Strict assertions that a tool prefix above does not single out — where two
+// strict checks share one tool — and the fixture note read. Each is named by
+// its exact label, so its own removal from the gate fails the control.
+const EMPTIED_SCAN_LABELS = [
+  "read_note round-trip",
+  "get_note_neighbors finds at least one inbound link",
+  "get_note_neighbors finds at least one outbound link",
+  "stats counts at least one note",
+  "stats counts at least one tag",
+  "stats lists at least one tag",
+  "semantic_search returns at least one match",
+  "semantic_search scanned at least one document",
+  "obsidian_search returns at least one match",
+  "obsidian_search used at least one signal"
+];
+const EMPTIED_FTS_LABELS = [
+  "full_text_search returns at least one match",
+  "full_text_search indexed at least one chunk"
+];
+
+// The gate prints `FAIL  <label> — <detail>`. Match the label up to its dash or
+// the end of the line, so one label cannot be satisfied by another that starts
+// with the same words.
+function failLine(label: string): RegExp {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^FAIL\\s+${escaped}(?=\\s+—|$)`, "m");
+}
 
 const NODE_SHIM_SOURCE = [
   "#!/bin/sh",
@@ -67,8 +103,8 @@ const NODE_SHIM_SOURCE = [
 // The stub answers one JSON-RPC request per line on stdin. The tool manifest is
 // the built one, so `tools/list` matches what smoke derives from it; `get_recent_edits`
 // keeps one entry because the gate has always required it, and the daily-note alias
-// still resolves — the emptied lists and searches are the whole difference between
-// the two modes.
+// still resolves — the emptied lists, searches, signal list and note read are the
+// whole difference between the two modes.
 const STUB_SERVER_SOURCE = String.raw`
 import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -204,7 +240,7 @@ const TOOL_RESULTS = {
   obsidian_search: () => ({
     query: "Apollo project",
     method: "rrf",
-    signals_used: ["tfidf"],
+    signals_used: emptyOr(["tfidf"], []),
     matches: emptyOr([{ ...APOLLO, score: 0.03 }], [])
   }),
   obsidian_full_text_search: () => ({
@@ -219,7 +255,9 @@ const TOOL_RESULTS = {
 function readNote(args) {
   if (typeof args.title === "string") return mapNote(DAILY);
   if (args.path === APOLLO.path) {
-    return fullNote(APOLLO, "Apollo links to [[Hermes]] and embeds ![[INDEX]].\n", [{ target: "Hermes" }], ["project"]);
+    return populated
+      ? fullNote(APOLLO, "Apollo links to [[Hermes]] and embeds ![[INDEX]].\n", [{ target: "Hermes" }], ["project"])
+      : fullNote(APOLLO, "", [], []);
   }
   if (args.path === HERMES.path) {
     return fullNote(HERMES, "Hermes mentions search-target-ABC inline.\n#review\n", [], ["project", "archive", "review"]);
@@ -348,6 +386,9 @@ describe("smoke gate on an emptied server (audit C07)", () => {
     for (const tool of EMPTIED_SCAN_TOOLS) {
       expect(run.output, `no FAIL line names ${tool}:\n${run.output}`).toMatch(new RegExp(`^FAIL\\s+${tool}`, "m"));
     }
+    for (const label of EMPTIED_SCAN_LABELS) {
+      expect(run.output, `no FAIL line names "${label}":\n${run.output}`).toMatch(failLine(label));
+    }
   }, 90_000);
 
   it("NEGATIVE — the FTS path fails when the index search is empty and the chunk read is skipped", async (ctx) => {
@@ -357,6 +398,9 @@ describe("smoke gate on an emptied server (audit C07)", () => {
     expect(run.status, `smoke accepted a server whose index search is empty:\n${run.output}`).not.toBe(0);
     for (const tool of EMPTIED_FTS_TOOLS) {
       expect(run.output, `no FAIL line names ${tool}:\n${run.output}`).toMatch(new RegExp(`^FAIL\\s+${tool}`, "m"));
+    }
+    for (const label of EMPTIED_FTS_LABELS) {
+      expect(run.output, `no FAIL line names "${label}":\n${run.output}`).toMatch(failLine(label));
     }
   }, 90_000);
 
